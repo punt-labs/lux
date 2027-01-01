@@ -8,13 +8,16 @@ and any foreign (unexpected) pixels.
 The RoomMarkers class takes two distinct RGB tuples: ``expected`` is the
 marker colour we are looking for, and ``foreign`` is the colour we expect
 nowhere in the image.  ``assert_only_expected`` succeeds only when
-``expected > 0`` (at least one expected marker pixel) and ``foreign == 0``
-(no unexpected pixels).
+``expected > 0`` (at least one opaque expected pixel) and ``foreign == 0``
+(no foreign RGB matches at any opacity).
 """
 
 from __future__ import annotations
 
 import io
+import struct
+import zlib
+from functools import reduce
 from typing import TYPE_CHECKING
 
 from PIL import Image, ImageChops
@@ -61,27 +64,50 @@ def _validated_color(label: str, color: object) -> RGB:
     return (color[0], color[1], color[2])
 
 
-def _exact_match_count(image: Image.Image, color: RGB) -> int:
+def _decode_png(png: bytes) -> Image.Image:
+    """Check chunk integrity, then decode pixels including tRNS transparency."""
+    # Pillow's verify() stops at the IEND type, before checking its CRC.
+    if not png.endswith(b"\x00\x00\x00\x00IEND\xae\x42\x60\x82"):
+        raise AssertionError("invalid PNG: missing or damaged IEND")
+    try:
+        with Image.open(io.BytesIO(png), formats=("PNG",)) as image:
+            image.verify()
+        # verify() consumes the stream without decompressing the pixels.
+        with Image.open(io.BytesIO(png), formats=("PNG",)) as image:
+            return image.convert("RGBA")
+    except (
+        OSError,
+        SyntaxError,
+        ValueError,
+        EOFError,
+        struct.error,
+        zlib.error,
+        Image.DecompressionBombError,
+    ) as exc:
+        raise AssertionError("invalid PNG screenshot") from exc
+
+
+def _exact_match_count(
+    image: Image.Image, color: RGB | tuple[int, int, int, int]
+) -> int:
     """Count the pixels of *image* exactly equal to *color*.
 
     Everything runs at C level: subtract a solid *color* image from
-    *image* with ``ImageChops.difference``, fold the three difference
-    channels together with ``ImageChops.lighter`` (the per-channel
-    maximum, applied twice over the three channels), and read histogram
-    bucket 0.  A pixel lands in bucket 0 exactly when all three
+    *image* with ``ImageChops.difference``, fold the difference channels
+    together with ``ImageChops.lighter`` (the per-channel maximum), and
+    read histogram bucket 0. A pixel lands there exactly when all
     differences are 0 — when it equals *color* exactly; a near-miss
     differs in at least one channel and never reaches bucket 0.
 
     Parameters:
-        image: the decoded image, in RGB mode.
-        color: the exact RGB color to count.
+        image: the decoded image, in RGB or RGBA mode.
+        color: the exact color to count, including alpha for RGBA.
 
     Returns:
         The number of pixels exactly equal to *color*.
     """
-    difference = ImageChops.difference(image, Image.new("RGB", image.size, color))
-    red, green, blue = difference.split()
-    worst = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    difference = ImageChops.difference(image, Image.new(image.mode, image.size, color))
+    worst = reduce(ImageChops.lighter, difference.split())
     return worst.histogram()[0]
 
 
@@ -96,7 +122,7 @@ class RoomMarkers:
         markers.assert_only_expected(png_bytes)
 
     On success the method returns normally (no return value).
-    On failure it raises ``AssertionError`` whose message carries both
+    On a marker mismatch it raises ``AssertionError`` carrying both
     counts, e.g. ``expected=12 foreign=1``.
 
     Tiny PNGs can be generated in memory with ``PIL.Image.new`` and
@@ -150,15 +176,13 @@ class RoomMarkers:
                  ``PIL.Image.save`` into a ``BytesIO`` buffer.
 
         Raises:
-            AssertionError: with message
+            AssertionError: for an invalid PNG, or with message
                 ``f"expected={expected_count} foreign={foreign_count}"``
                 when the counts do not match the contract.
         """
-        with Image.open(io.BytesIO(png)) as img:
-            # Work in RGB so we ignore alpha channel differences.
-            rgb_img = img.convert("RGB")
-        expected_count = _exact_match_count(rgb_img, self._expected)
-        foreign_count = _exact_match_count(rgb_img, self._foreign)
+        rgba = _decode_png(png)
+        expected_count = _exact_match_count(rgba, (*self._expected, 255))
+        foreign_count = _exact_match_count(rgba.convert("RGB"), self._foreign)
 
         if expected_count == 0 or foreign_count > 0:
             raise AssertionError(f"expected={expected_count} foreign={foreign_count}")

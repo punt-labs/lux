@@ -25,8 +25,12 @@ def _png_2x2(mode: str, pixels: list[tuple[int, int, int]]) -> bytes:
     for idx, rgb in enumerate(pixels):
         color = (*rgb, 255) if mode == "RGBA" else rgb
         img.putpixel((idx % 2, idx // 2), color)
+    return _encode(img)
+
+
+def _encode(img: Image.Image, file_format: str = "PNG") -> bytes:
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf, format=file_format)
     return buf.getvalue()
 
 
@@ -60,6 +64,67 @@ class TestRoomMarkers:
         png = _png_2x2(mode, [GOLD, GOLD, GOLD, BLUE])
         with pytest.raises(AssertionError, match=r"^expected=3 foreign=1$"):
             markers.assert_only_expected(png)
+
+
+class TestMarkerOpacity:
+    """Only fully opaque matches prove presence; any foreign match fails."""
+
+    @pytest.mark.parametrize("alpha", [0, 127, 254])
+    def test_nonopaque_gold_is_not_evidence(self, alpha: int) -> None:
+        image = Image.new("RGBA", (1, 1), (*GOLD, alpha))
+        with pytest.raises(AssertionError, match=r"^expected=0 foreign=0$"):
+            GOLD_MARKER.assert_only_expected(_encode(image))
+
+    @pytest.mark.parametrize("mode", ["RGB", "P"])
+    def test_transparency_chunk_hides_gold(self, mode: str) -> None:
+        image = Image.new(mode, (1, 1))
+        if mode == "P":
+            image.putpalette(bytes(GOLD))
+            image.info["transparency"] = bytes([127])
+        else:
+            image.putpixel((0, 0), GOLD)
+            image.info["transparency"] = GOLD
+        with pytest.raises(AssertionError, match=r"^expected=0 foreign=0$"):
+            GOLD_MARKER.assert_only_expected(_encode(image))
+
+    @pytest.mark.parametrize("alpha", [0, 127])
+    def test_foreign_rgb_still_counts(self, alpha: int) -> None:
+        image = Image.new("RGBA", (3, 1), (*GOLD, 255))
+        image.putpixel((1, 0), (*GOLD, alpha))
+        image.putpixel((2, 0), (*BLUE, alpha))
+        with pytest.raises(AssertionError, match=r"^expected=1 foreign=1$"):
+            GOLD_MARKER.assert_only_expected(_encode(image))
+
+    def test_translucent_background_is_allowed(self) -> None:
+        image = Image.new("RGBA", (2, 1), (*NEUTRAL, 127))
+        image.putpixel((0, 0), (*GOLD, 255))
+        GOLD_MARKER.assert_only_expected(_encode(image))
+
+
+class TestInvalidScreenshot:
+    """Require a complete PNG even if Pillow can recover the marker pixels."""
+
+    def test_unidentified_bytes(self) -> None:
+        with pytest.raises(AssertionError, match="invalid PNG"):
+            GOLD_MARKER.assert_only_expected(b"not a picture")
+
+    def test_other_image_format(self) -> None:
+        bmp = _encode(Image.new("RGB", (1, 1), GOLD), "BMP")
+        with pytest.raises(AssertionError, match="invalid PNG"):
+            GOLD_MARKER.assert_only_expected(bmp)
+
+    @pytest.mark.parametrize("missing", [1, 12, 24])
+    def test_truncated_png(self, missing: int) -> None:
+        png = _png_2x2("RGB", [GOLD] * 4)
+        with pytest.raises(AssertionError, match="invalid PNG"):
+            GOLD_MARKER.assert_only_expected(png[:-missing])
+
+    @pytest.mark.parametrize("offset", [-13, -1], ids=["IDAT", "IEND"])
+    def test_corrupt_chunk_checksum(self, offset: int) -> None:
+        png = bytearray(_png_2x2("RGB", [GOLD] * 4))
+        png[offset] ^= 1
+        with pytest.raises(AssertionError, match="invalid PNG"):
+            GOLD_MARKER.assert_only_expected(bytes(png))
 
 
 class TestMarkersConvenienceFunctions:
