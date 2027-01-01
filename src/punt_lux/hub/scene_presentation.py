@@ -64,6 +64,15 @@ class ScenePresentationRegistry:
         if held.frame_id != presentation.frame_id:
             del self._presentations[scene_id]
         self._presentations[scene_id] = presentation
+        if presentation.frame_title:
+            self._retitle(presentation.frame_id, presentation.frame_title)
+
+    def _retitle(self, frame_id: str, title: str) -> None:
+        """Keep the last supplied heading on every scene for reads and resends."""
+        for sid, held in self._presentations.items():
+            if held.frame_id != frame_id or held.frame_title == title:
+                continue
+            self._presentations[sid] = replace(held, frame_title=title)
 
     def framed_from(
         self,
@@ -75,7 +84,12 @@ class ScenePresentationRegistry:
         """Preserve origin for a lifetime, trusting saved facts only on Hub replay."""
         held = next(iter(self._live(presentation.frame_id, holds_roots)), None)
         if held is not None:
-            return replace(presentation, origin=held.origin, provenance=held.provenance)
+            return replace(
+                presentation,
+                origin=held.origin,
+                provenance=held.provenance,
+                frame_title=presentation.frame_title or held.frame_title,
+            )
         if scope.provenance == "on_behalf_of" and presentation.provenance is not None:
             return presentation
         source = (
@@ -113,9 +127,13 @@ class ScenePresentationRegistry:
         self, scene_id: SceneId
     ) -> scene_presentation.ScenePresentation:
         """Return the scene's recorded presentation, or a self-framed default."""
-        default = scene_presentation.ScenePresentation(frame_id=str(scene_id))
-        asking = self._asking.get(scene_id)
-        return asking or self._presentations.get(scene_id, default)
+        return self._asking.get(scene_id) or self.recorded(scene_id)
+
+    def recorded(self, scene_id: SceneId) -> scene_presentation.ScenePresentation:
+        """Read persistent facts independently of a one-shot notification in flight."""
+        return self._presentations.get(
+            scene_id
+        ) or scene_presentation.ScenePresentation(frame_id=str(scene_id))
 
     def scenes_in_frame(self, frame_id: str) -> list[SceneId]:
         """Return every recorded scene shown in ``frame_id``, oldest entrant first."""

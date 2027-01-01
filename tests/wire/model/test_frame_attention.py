@@ -52,6 +52,16 @@ def test_a_delivered_ask_is_not_sent_again() -> None:
     assert not registry.presentation_for(_SCENE).worth_a_look
 
 
+def test_another_scene_retitle_cannot_repeat_a_delivered_ask() -> None:
+    registry = ScenePresentationRegistry()
+    registry.record(_SCENE, _shown(worth_a_look=True))
+    sent = registry.presentation_for(_SCENE)
+    registry.record(SceneId("other"), ScenePresentation("frame", frame_title="New"))
+    registry.delivered(_SCENE, sent)
+    assert not registry.presentation_for(_SCENE).worth_a_look
+    assert registry.presentation_for(_SCENE).frame_title == "New"
+
+
 def test_an_undelivered_ask_outlives_a_quiet_reshow() -> None:
     registry = ScenePresentationRegistry()
     registry.record(_SCENE, _shown(worth_a_look=True))

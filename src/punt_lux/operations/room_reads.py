@@ -81,7 +81,7 @@ class RoomReads:
         return live.get(placed.frame_id, [])
 
     def _summary(self, placed: PlacedFrame, scenes: list[SceneId]) -> RoomFrame:
-        held = self._store.frames.presentation_for(scenes[0])
+        held = self._store.frames.recorded(scenes[0])
         if held.provenance is None:
             raise RuntimeError("unattributed frame passed the read gate")
         return RoomFrame(

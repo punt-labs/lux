@@ -113,6 +113,7 @@ class PublicScene:
         if isinstance(element, PlotElement):
             series = element.series
             axes = {
+                **element.view.to_dict(),
                 "title": element.title,
                 "x_label": element.x_label,
                 "y_label": element.y_label,
@@ -132,6 +133,8 @@ class PublicScene:
     @classmethod
     def _table(cls, table: TableElement) -> Callable[[], dict[str, object]]:
         rows = table.rows
+        selected = table.selected_row_ids
+        styles = table.style.cell_styles
         props = {
             "columns": list(table.columns),
             "row_count": len(rows),
@@ -139,9 +142,17 @@ class PublicScene:
             "column_align": list(table.style.column_align),
             "column_colors": list(table.style.column_colors),
             "flags": table.flags.to_wire(),
+            "selection_mode": table.selection_mode,
+            "anchor_row_id": table.anchor_row_id,
+            "scroll_reserve_lines": table.scroll_reserve_lines,
             "tooltip": table.tooltip,
         }
-        return lambda: {**props, "rows": [[cls._cell(v) for v in row] for row in rows]}
+        return lambda: {
+            **props,
+            "selected_row_ids": sorted(selected),
+            "cell_styles": [style.to_wire() for style in styles],
+            "rows": [[cls._cell(v) for v in row] for row in rows],
+        }
 
     @staticmethod
     def _tree(tree: TreeElement) -> Callable[[], dict[str, object]]:
@@ -150,6 +161,8 @@ class PublicScene:
         props = {
             "label": tree.label,
             "flat": tree.flat,
+            "filter": tree.filter,
+            "anchor_node_id": tree.anchor_node_id,
             "selection_mode": tree.selection_mode,
             "tooltip": tree.tooltip,
         }

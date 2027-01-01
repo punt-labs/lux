@@ -372,6 +372,11 @@ class FrameLifecycle:
         with self._lock.read():
             return self._frames.presentation_for(scene_id)
 
+    def recorded(self, scene_id: SceneId) -> ScenePresentation:
+        """Read the current heading and attribution without replaying an event."""
+        with self._lock.read():
+            return self._frames.recorded(scene_id)
+
     def scenes_in_frame(self, frame_id: str) -> list[SceneId]:
         """Return ``frame_id``'s scenes, oldest entrant first, read under lock."""
         with self._lock.read():

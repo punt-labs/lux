@@ -67,6 +67,8 @@ def test_publication() -> None:
     assert SceneMessage.from_dict(wire).frame_provenance == held.provenance
     scene = PublicScene.capture(sid, store.display.scene_roots(sid)).read()
     assert scene.elements[0].resolved_props["rows"] == [["test_save"]]
+    assert scene.elements[0].resolved_props["selection_mode"] == "none"
+    assert scene.elements[0].resolved_props["selected_row_ids"] == []
     assert scene.elements[2].children[0].resolved_props["label"] == "Send"
     assert "publish" not in scene.model_dump_json()
     assert "secret" not in scene.model_dump_json()
@@ -99,6 +101,8 @@ def test_datasets_remain_readable_after_the_store_replaces_the_scene() -> None:
     assert client.delete("/scenes/history").is_success
     plot, log, tree = snapshot.read().elements
     assert plot.resolved_props["series"] == [series]
+    assert "x_axis" in plot.resolved_props
+    assert "filter" in tree.resolved_props
     assert "failed" in log.model_dump_json()
     assert "suite" in tree.model_dump_json()
 
@@ -150,11 +154,13 @@ def test_reader_sees_only_live_placed_output() -> None:
     assert str(DEFAULT_CONNECTION) not in frame["frame_id"]
     assert frame["minimized"] is True
     assert frame["provenance"]["client"] == "rest-test"
+    assert frame["title"] == "details"
     legacy = reader.get("/display/frames").json()
     assert legacy["frames"][0]["visibility"] == "docked"
     assert legacy["frames"][0]["scene_ids"] == ["results", "details"]
     path = "/frames/" + quote(frame["frame_id"])
     inspected = reader.get(path).json()
+    assert inspected["title"] == "details"
     assert [scene["scene_id"] for scene in inspected["scenes"]] == [
         "results",
         "details",
