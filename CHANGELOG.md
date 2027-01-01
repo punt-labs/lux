@@ -20,6 +20,9 @@
 - The optional `lux-test` applet shows live test results beside the Lux terminal.
   Its first runner is pytest. Rerun one failure, all failures, or the original
   run from the results frame.
+- Executable Z specifications for Room membership, frame ownership,
+  disconnected placement and shared blackboards. Run the design checks
+  with `bash scripts/verify_rooms_model.sh`.
 - Open web links from a terminal. Hold Ctrl (Cmd on macOS) and point at an
   address to underline it; click to open it in your browser. It works inside
   programs that take the mouse, such as Claude Code, and for links a program
@@ -255,6 +258,11 @@
 
 ### Fixed
 
+- Starting or stopping a second terminal service or a second Hub under your
+  account no longer closes your terminal windows. A second Hub on another port
+  leaves the running Hub's port file alone, while your installed Hub, on port
+  8430, always writes it. A second terminal service on its own socket is listed
+  apart, as **Terminals (2)**, but its terminals open only under a Hub of its own.
 - The Lux window no longer closes and restarts when a floating window comes back
   after more than a minute out of sight, for example in another Room.
 - Double-clicking or dragging past the edge of a terminal that a program had made

@@ -261,6 +261,11 @@ class Sandbox:
         return self._root / "private" / "pty.sock"
 
     @property
+    def default_socket(self) -> Path:
+        """The socket a daemon under this ``HOME`` takes when none is named."""
+        return self._root / ".punt-labs" / "lux" / "pty" / "luxd-pty.sock"
+
+    @property
     def display_socket(self) -> Path:
         """A display socket nothing listens on; the Hub never spawns a Display."""
         return self._root / "display.sock"
@@ -626,20 +631,27 @@ class HubProcess:
     _child: ChildProcess
     __slots__ = ("_child", "_sandbox")
 
-    def __new__(cls, sandbox: Sandbox, extra_environment: Mapping[str, str]) -> Self:
+    def __new__(
+        cls,
+        sandbox: Sandbox,
+        extra_environment: Mapping[str, str],
+        *,
+        port: int = 0,
+        label: str = "hub",
+    ) -> Self:
         """Start a Hub whose environment is the sandbox's plus ``extra_environment``."""
         self = super().__new__(cls)
         self._sandbox = sandbox
         environment = {**sandbox.environment(), **extra_environment}
         code = (
             "import sys; from punt_lux.hub.luxd import main; "
-            "sys.argv = ['luxd-hub', '--port', '0']; main()"
+            f"sys.argv = ['luxd-hub', '--port', '{port}']; main()"
         )
         self._child = ChildProcess(
             "luxd-hub",
             [sys.executable, "-c", code],
             environment,
-            sandbox.log_for("hub"),
+            sandbox.log_for(label),
         )
         return self
 
@@ -654,6 +666,11 @@ class HubProcess:
         return cls(sandbox, {GRACE_ENVIRONMENT: str(seconds)})
 
     @property
+    def pid(self) -> int:
+        """The Hub's process id."""
+        return self._child.pid
+
+    @property
     def _port_file(self) -> Path:
         return self._sandbox.home / ".punt-labs" / "lux" / "hub.port"
 
@@ -662,6 +679,20 @@ class HubProcess:
         self._child.wait_for(
             lambda: port_published(self._port_file), "luxd-hub publishing its port"
         )
+
+    def wait_serving(self, port: int) -> None:
+        """Block until the Hub accepts on ``port``, whoever's port is published."""
+
+        def _accepts() -> bool:
+            with socket.socket() as probe:
+                probe.settimeout(_PROBE_TIMEOUT_S)
+                return probe.connect_ex(("127.0.0.1", port)) == 0
+
+        self._child.wait_for(_accepts, f"{port} accepting connections")
+
+    def kill(self) -> None:
+        """SIGKILL the Hub, so it removes none of its files."""
+        self._child.kill()
 
     def stop(self) -> None:
         """Stop the Hub, and check it ended."""
@@ -675,7 +706,8 @@ class DaemonProcess:
     _sandbox: Sandbox
     _child: ChildProcess
     _family: ProcessFamily
-    __slots__ = ("_child", "_family", "_sandbox")
+    _socket: Path
+    __slots__ = ("_child", "_family", "_sandbox", "_socket")
 
     def __new__(
         cls,
@@ -685,6 +717,7 @@ class DaemonProcess:
         label: str,
         unnamed: bool = False,
         menu: bool = True,
+        default_socket: bool = False,
     ) -> Self:
         """Start a daemon and wait for it to accept connections.
 
@@ -694,7 +727,10 @@ class DaemonProcess:
         """
         self = super().__new__(cls)
         self._sandbox = sandbox
-        sandbox.daemon_socket.parent.mkdir(mode=0o700, exist_ok=True)
+        self._socket = (
+            sandbox.default_socket if default_socket else sandbox.daemon_socket
+        )
+        self._socket.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         environment = sandbox.environment(
             hostname=hostname, quiet_shell=True, unnamed=unnamed
         )
@@ -702,7 +738,7 @@ class DaemonProcess:
             environment["LUX_PTY_NO_MENU"] = "1"
         self._child = ChildProcess(
             f"luxd-pty {label}",
-            [sys.executable, "-c", _DAEMON_MAIN, str(sandbox.daemon_socket)],
+            [sys.executable, "-c", _DAEMON_MAIN, str(self._socket)],
             environment,
             sandbox.log_for(f"daemon-{label}"),
         )
@@ -733,7 +769,7 @@ class DaemonProcess:
         A killed daemon leaves its socket file behind, so the file's existence
         says nothing about the new instance.
         """
-        return accepts_connections(self._sandbox.daemon_socket)
+        return accepts_connections(self._socket)
 
     def open_terminal(self) -> str:
         """Start a shell that reads no startup file; return its session id.
@@ -743,7 +779,7 @@ class DaemonProcess:
                 session would be running the account's own login shell.
         """
         before = self.shell_pids()
-        client = WireClient(self._sandbox.daemon_socket)
+        client = WireClient(self._socket)
         try:
             hello = HelloRequest(1, WIRE_VERSION, snapshot_version())
             assert isinstance(client.request(hello), SuccessReply)

@@ -1,0 +1,127 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: two residents sharing a blackboard}
+\author{Target for local membership and shared notes}
+\date{}
+\maketitle
+All participants in a Room can read its blackboard and append rows.
+The Hub records the calling process as the row's sole owner. Ownership
+records authorship only. Even the owner cannot edit or delete a row.
+Each Hub has one terminal with an agent. Both can independently move,
+dock and post. In this bound each Hub represents exactly one writer.
+Its identity stands for that client, never all clients of the Hub.
+Each writer has one representative immutable note per
+Room. The pair stands for a unique entry ID with immutable origin and Room.
+In production persist the pair (Hub instance ID, increasing sequence)
+atomically with each entry. A retry retains its ID. A correction is a new
+entry referencing its predecessor. Sort for display by time then ID.
+Only entries replicate in this model. Placement of each
+terminal is local to its Hub and each read uses that local seat.
+
+\begin{zed}
+  HUB ::= pembroke | okinos
+\end{zed}
+\begin{zed}
+  ROOM ::= blue | gold
+\end{zed}
+\begin{zed}
+  LINK ::= linked | split | catchingUp
+\end{zed}
+\begin{zed}
+  ENTRY == HUB \cross ROOM
+\end{zed}
+\begin{schema}{Board}
+  seat : HUB \pfun ROOM \\
+  a, b : \power ENTRY \\
+  link : LINK \\
+  bad : 0 \upto 1
+\end{schema}
+\begin{schema}{Init}
+  Board'
+\where
+  seat' = \emptyset \land a' = \emptyset \land b' = \emptyset \\
+  link' = linked \land bad' = 0
+\end{schema}
+\begin{schema}{Place}
+  \Delta Board \\ h? : HUB \\ r? : ROOM
+\where
+  seat' = seat \oplus \{h? \mapsto r?\} \\
+  a' = a \land b' = b \land link' = link \land bad' = bad
+\end{schema}
+\begin{schema}{Dock}
+  \Delta Board \\ h? : HUB
+\where
+  h? \in \dom seat \land seat' = \{h?\} \ndres seat \\
+  a' = a \land b' = b \land link' = link \land bad' = bad
+\end{schema}
+\begin{schema}{Post}
+  \Delta Board \\ h? : HUB \\ r? : ROOM
+\where
+  (h? \mapsto r?) \in seat \\
+  a' = \IF h? = pembroke \THEN a \cup \{h? \mapsto r?\} \ELSE a \\
+  b' = \IF h? = okinos \THEN b \cup \{h? \mapsto r?\} \ELSE b \\
+  bad' = \IF (h? \mapsto r?) \in seat \\
+  \quad~ \land a' \cup b' = a \cup b \cup \{h? \mapsto r?\} \\
+  \quad~ \land (h? = pembroke \implies b' = b) \\
+  \quad~ \land (h? = okinos \implies a' = a) \THEN bad \ELSE 1 \\
+  seat' = seat \land link' = link
+\end{schema}
+\begin{schema}{Read}
+  \Delta Board \\ h? : HUB \\ r? : ROOM \\
+  entries! : \power ENTRY \\ status! : LINK
+\where
+  (h? \mapsto r?) \in seat \\
+  entries! = (\IF h? = pembroke \THEN a \ELSE b) \rres \{r?\} \\
+  status! = link \\
+  bad' = \IF status! = link \land (h? \mapsto r?) \in seat \\
+  \quad~ \land (h? = pembroke \implies entries! = a \rres \{r?\}) \\
+  \quad~ \land (h? = okinos \implies entries! = b \rres \{r?\}) \\
+  \quad~ \THEN bad \ELSE 1 \\
+  seat' = seat \land link' = link \land a' = a \land b' = b
+\end{schema}
+\section{Partial delivery and repair}
+Use the grow-only set of Shapiro et al., INRIA RR-7506, section 3.3.1.
+Union is idempotent, commutative and associative. Arrival order does not
+affect contents. Deletion and compaction require separate designs.
+A full exchange is a completed comparison and transfer of missing IDs,
+with no intervening writes. Linked means connected, never a promise of
+instantaneous global freshness. Split and catchingUp are visible warnings.
+\begin{schema}{Partition}
+  \Delta Board
+\where
+  link \neq split \land link' = split \\
+  seat' = seat \land a' = a \land b' = b \land bad' = bad
+\end{schema}
+\begin{schema}{Reconnect}
+  \Delta Board
+\where
+  link = split \land link' = catchingUp \\
+  seat' = seat \land a' = a \land b' = b \land bad' = bad
+\end{schema}
+\begin{schema}{Deliver}
+  \Delta Board \\ e? : ENTRY
+\where
+  link \neq split \land e? \in a \cup b \\
+  a' = a \cup \{e?\} \land b' = b \cup \{e?\} \\
+  seat' = seat \land link' = link \\
+  bad' = \IF a \subseteq a' \land b \subseteq b' \\
+  \quad~ \land a' \cup b' = a \cup b \THEN bad \ELSE 1
+\end{schema}
+\begin{schema}{Repair}
+  \Delta Board
+\where
+  link \neq split \land link' = linked \land seat' = seat \\
+  a' = a \cup b \land b' = a \cup b \\
+  bad' = \IF a' = b' \land a' = a \cup b \THEN bad \ELSE 1
+\end{schema}
+\section{Checks}
+\begin{verbatim}
+probcli room_board.tex -model_check -goal 'bad=1'
+\end{verbatim}
+Loss of a network link preserves both seats and logs. Loss of the local
+Hub is covered by Restore in the frame model. This model checks completed
+repair, assuming eventual delivery. It does not assume an ordered network,
+a global clock, automatic failure detection or a bound on recovery time.
+\end{document}
