@@ -12,6 +12,8 @@ from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.patch_field import PatchField
+from punt_lux.wire.model.elements.terminal_click_host import TerminalClickHost
+from punt_lux.wire.model.elements.terminal_notice import TerminalNotice
 from punt_lux.wire.model.elements.terminal_placement import TerminalPlacement
 from punt_lux.wire.stream.control_fields import ControlError
 
@@ -23,13 +25,14 @@ if TYPE_CHECKING:
 __all__ = ["JsonTerminalDecoder", "JsonTerminalEncoder", "TerminalElement"]
 
 
-class TerminalElement(TerminalPlacement):
+class TerminalElement(TerminalClickHost, TerminalPlacement):
     """A terminal showing the daemon session ``session`` (the id ``new`` returned)."""
 
     _id: str
     _session: str
     _height: float
     _tooltip: str | None
+    _notice: str  # one short line over the screen; empty for none
     _kind: Literal["terminal"]
 
     def __new__(
@@ -47,6 +50,7 @@ class TerminalElement(TerminalPlacement):
         self._session = TerminalPlacement.checked(session)
         self._height = height
         self._tooltip = tooltip
+        self._notice = ""
         self._kind = "terminal"
         return self
 
@@ -75,6 +79,18 @@ class TerminalElement(TerminalPlacement):
         """Return the hover-tooltip text, or ``None`` for no tooltip."""
         return self._tooltip
 
+    @property
+    def notice(self) -> str:
+        """Return the line shown over the screen; empty for none."""
+        return self._notice
+
+    def say(self, words: str) -> None:
+        """Show ``words`` as one short line over the screen; empty takes it down."""
+        self._notice = TerminalNotice(words).line
+
+    def _set_notice(self, value: object) -> None:
+        self.say(PatchField("notice").as_str(value))
+
     def _set_height(self, value: object) -> None:
         self._height = PatchField("height").as_number(value)
 
@@ -99,6 +115,7 @@ class TerminalElement(TerminalPlacement):
             "session": self._session,
             "height": self._height,
             "tooltip": self._tooltip,
+            "notice": self._notice,
         }
 
 
@@ -135,7 +152,7 @@ class JsonTerminalDecoder:
         if "command" in raw:
             raise ElementWireContext.refusal(self._COMMAND_REFUSAL)
         try:
-            return self._cls(
+            elem = self._cls(
                 renderer_factory=self._rf,
                 emit=self._emit,
                 id=ctx.require_id(raw),
@@ -145,6 +162,8 @@ class JsonTerminalDecoder:
             )
         except ControlError as exc:
             raise ElementWireContext.refusal(str(exc)) from exc
+        elem.say(ctx.optional_nullable_str(raw, "notice") or "")
+        return elem
 
 
 class JsonTerminalEncoder:
@@ -164,5 +183,6 @@ class JsonTerminalEncoder:
                 "session": elem.session,
                 "height": elem.height or None,
                 "tooltip": elem.tooltip,
+                "notice": elem.notice or None,
             }
         )

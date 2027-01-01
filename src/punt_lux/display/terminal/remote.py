@@ -180,16 +180,17 @@ class RemoteSession:
         self._view.close()
         self._transfer.clear()
 
-    def render_in_child(self, label: str, size: ImVec2) -> None:
+    def render_in_child(self, label: str, size: ImVec2, notice: str = "") -> None:
         self._input.judge()
         if self.is_attached:
             self._input.paint_ready(
-                lambda overlay: self._view.render_in_child(label, size, overlay)
+                lambda overlay: self._view.render_in_child(label, size, overlay),
+                notice,
             )
             if self._view.has_typed:
                 self._input.typed_at()
         elif self._phase is RemotePhase.EXITED:
-            self._view.render_in_child(label, size)
+            self._view.render_in_child(label, size, self._input.ended_overlay(notice))
             if self._view.has_typed:  # no program is left to read it
                 self._input.unavailable()
         else:
