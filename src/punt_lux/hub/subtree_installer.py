@@ -18,6 +18,7 @@ from __future__ import annotations
 from itertools import count
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.element_built_ins import ElementBuiltIns
 from punt_lux.wire.model.composite import Composite
 from punt_lux.wire.model.element_abc import Element as AbcElement
 from punt_lux.wire.model.ids import ElementId
@@ -90,6 +91,7 @@ class SubtreeInstaller:
         the index alone and later clicks misroute.
         """
         self._stamp_show(element)
+        ElementBuiltIns().arm(element)
         if parent_id is None:
             key = self._install_scene(scene_id, element, owner=owner)
         else:
