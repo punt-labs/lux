@@ -11,6 +11,7 @@ import pytest
 
 from punt_lux.client.end_server import EndServer
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.entry_runtime import TerminalRuntime
@@ -405,7 +406,7 @@ def test_the_listener_hands_the_hub_the_request_handler() -> None:
     """Relayed requests reach the helper only if its listener was given a handler."""
     client = Mock()
     ends = EndServer(None)
-    clients = TerminalClients(ends)
+    clients = TerminalClients(ends, LuxHome.resolve().pty_socket)
     handler = Mock()
     with patch("punt_lux.pty.menu_clients.LuxClient.for_identity", return_value=client):
         clients.listener(Mock(), Mock(), handler)

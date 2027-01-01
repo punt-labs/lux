@@ -249,6 +249,11 @@
 
 ### Fixed
 
+- Starting or stopping a second terminal service or a second Hub under your
+  account no longer closes your terminal windows. A second Hub on another port
+  leaves the running Hub's port file alone, while your installed Hub, on port
+  8430, always writes it. A second terminal service on its own socket is listed
+  apart, as **Terminals (2)**, but its terminals open only under a Hub of its own.
 - The Lux window no longer closes and restarts when a floating window comes back
   after more than a minute out of sight, for example in another Room.
 - Double-clicking or dragging past the edge of a terminal that a program had made
