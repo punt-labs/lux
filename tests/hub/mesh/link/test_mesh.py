@@ -195,6 +195,8 @@ def test_wrong_peer(tmp_path: Path) -> None:
             await probe(context, replace(hello, instance_id="other"))
             foreign, _ = wrong.load(impostor, outbound=True)
             await probe(foreign, hello)
+            context.set_alpn_protocols(["unrelated/1"])
+            await probe(context, hello)
             assert not calls
         finally:
             await hub.close()
