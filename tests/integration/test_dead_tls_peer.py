@@ -99,9 +99,9 @@ def test_a_failed_identity_send_leaves_the_other_links_waiting(
 
 def test_a_failed_ready_read_leaves_the_other_links_waiting(links: TlsLinks) -> None:
     healthy, _ = links.pair()
-    dialled, _ = links.pair()
+    dialled, peer = links.pair()
     dialled.settimeout(None)
-    socket.socket.shutdown(dialled, socket.SHUT_RDWR)
+    links.reset_peer(dialled, peer)
 
     with pytest.raises(OSError):
         ReadyHandshake.receive(dialled, "display", 2.0)

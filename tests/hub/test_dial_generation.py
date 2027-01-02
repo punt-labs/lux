@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import socket
 import ssl
 from itertools import count
 from typing import TYPE_CHECKING, cast
@@ -57,15 +56,13 @@ def test_a_read_that_fails_leaves_the_next_scene_link_open(tmp_path: Path) -> No
         healthy_sock, healthy_peer = links.pair()
         broken = _dial_socket(broken_sock)
         healthy = _dial_socket(healthy_sock)
-        # Our side can no longer write, so reading the end of the stream fails.
-        socket.socket.shutdown(broken_sock, socket.SHUT_RDWR)
+        links.reset_peer(broken_sock, broken_peer)
 
-        with pytest.raises(BrokenPipeError):
+        with pytest.raises((BrokenPipeError, ConnectionResetError)):
             broken.poll(1.0)
 
         healthy_peer.sendall(b"z")
         assert healthy.poll(1.0) == b"z"
-        broken_peer.close()
         healthy_sock.settimeout(0.0)
         with pytest.raises(ssl.SSLWantReadError):
             healthy_sock.recv(1)

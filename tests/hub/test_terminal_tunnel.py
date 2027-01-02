@@ -661,12 +661,12 @@ def test_a_link_in_use_that_fails_says_which_side_and_why(
 def test_a_failed_terminal_read_leaves_the_other_links_waiting(tmp_path: Path) -> None:
     links = TlsLinks(tmp_path)
     try:
-        dead_sock, _ = links.pair()
+        dead_sock, peer = links.pair()
         healthy, _ = links.pair()
         dead = TerminalConnection.adopt(dead_sock)
-        socket.socket.shutdown(dead_sock, socket.SHUT_RDWR)
+        links.reset_peer(dead_sock, peer)
 
-        with pytest.raises(BrokenPipeError):
+        with pytest.raises((BrokenPipeError, ConnectionResetError)):
             dead.pump()
 
         with pytest.raises(ssl.SSLWantReadError):

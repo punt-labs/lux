@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import select
 import socket
 import ssl
 import struct
@@ -61,6 +62,12 @@ class TlsLinks:
     def close(self) -> None:
         for sock in self._open:
             sock.close()
+
+    @staticmethod
+    def reset_peer(local: ssl.SSLSocket, peer: ssl.SSLSocket) -> None:
+        """Reset the connection and wait for the local read to see it."""
+        _reset(peer)
+        assert select.select([local], [], [], 2)[0], "peer reset did not arrive"
 
 
 # After a reset, Linux fails the next write with ECONNRESET and macOS with EPIPE.
@@ -122,10 +129,10 @@ def test_a_failed_write_leaves_the_other_links_waiting(
 
 def test_a_failed_read_leaves_the_other_links_waiting(links: TlsLinks) -> None:
     healthy, _ = links.pair()
-    dead, _ = links.pair()
-    socket.socket.shutdown(dead, socket.SHUT_RDWR)
+    dead, peer = links.pair()
+    links.reset_peer(dead, peer)
 
-    with pytest.raises(BrokenPipeError), TLS_CALL:
+    with pytest.raises(_RESET_FAILURES), TLS_CALL:
         dead.recv(1)
 
     _assert_waits(healthy)
