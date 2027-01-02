@@ -190,6 +190,8 @@
 
 ### Changed
 
+- `lux.log` gains one `Configured <role> diagnostics (pid=N)` line each time a
+  Lux process starts.
 - When several Lux processes start together, each waits up to 8 seconds for the
   local telemetry store before turning telemetry off.
 - Find model verification scripts under `scripts/models/` and font preparation
