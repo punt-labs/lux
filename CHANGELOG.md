@@ -429,6 +429,8 @@
 - Turning on Lux wake in OpenCode authorizes delivery in that conversation
   under an `ask` rule, including after reload. Explicit denials remain in
   force and appear in the sidebar. Wake-off restores normal prompts.
+- Local developer upgrades of Lux refresh a managed OpenCode plugin along
+  with the CLI. Isolated tool builds leave the normal registration alone.
 - The last line of a finished terminal, such as `[process exited: status 1]`, no
   longer loses its closing bracket when the terminal is exactly as wide as it.
 - The first click on a program's menu entry works after Lux restarts. Before,

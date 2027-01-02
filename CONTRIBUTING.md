@@ -209,6 +209,11 @@ claude --plugin-dir plugin
 The wheel bundles OpenCode, Pi and Devin. Claude Code uses the marketplace.
 Users install and upgrade through `install.sh`. `make install` and
 `make install-opencode` are developer tools for testing a local build.
+The default developer install also refreshes an existing managed OpenCode
+registration. `make restart` and `make reload` use that same install step.
+Use `make install-opencode` for a first registration or to request a refresh
+when using a custom `UV_TOOL_DIR` or `UV_TOOL_BIN_DIR`. An isolated build
+with either variable set leaves the normal registration alone by default.
 
 ### OpenCode Installer Acceptance
 
