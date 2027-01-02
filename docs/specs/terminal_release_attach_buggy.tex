@@ -15,7 +15,7 @@
 %   src/punt_lux/pty/viewer_input.py, viewers.py   the daemon's side
 %
 % Type-check:  fuzz -t docs/specs/terminal_release_attach_buggy.tex
-% Model-check: scripts/verify_terminal_model.sh
+% Model-check: scripts/models/verify_terminal_model.sh
 %
 \documentclass[a4paper,10pt,fleqn]{article}
 \usepackage[margin=1in]{geometry}
@@ -459,7 +459,7 @@ the model cannot stop; the check guards against a guard written wrongly.
 \section{Verification}
 
 \begin{verbatim}
-  scripts/verify_terminal_model.sh
+  scripts/models/verify_terminal_model.sh
 \end{verbatim}
 
 \section{Fidelity}

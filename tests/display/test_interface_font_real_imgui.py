@@ -13,6 +13,8 @@ from punt_lux.display.fonts import FontLoader
 from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.point_size import PointSize
+from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.terminal.terminal_face import TerminalFace
 from punt_lux.display.typeface import FaceFiles, FontFile
@@ -184,7 +186,8 @@ def host() -> Iterator[MarkdownHost]:
 
 def _markdown(host: MarkdownHost, elem_id: str = "notes") -> Callable[[], None]:
     elem = MarkdownElement(id=elem_id, content="Some **bold** and `code`.")
-    return lambda: host.paint(elem, _SCENE)
+    state = WidgetState(TableStates())
+    return lambda: host.paint(elem, _SCENE, state)
 
 
 def test_markdown_draws_in_the_interface_fonts_and_adds_none(

@@ -13,6 +13,7 @@ import urllib.request
 
 import typer
 
+from punt_lux.cli.mesh_commands import mesh_app
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.service import HubServiceManager
 from punt_lux.service.hub_restart import HubRestart, HubRestartError
@@ -29,17 +30,27 @@ hub_app = typer.Typer(
 
 __all__ = ["hub_app"]
 
+hub_app.add_typer(mesh_app, name="mesh")
+
 
 @hub_app.command("install")
 def install() -> None:
     """Register luxd as a system service (launchd on macOS, systemd on Linux)."""
-    typer.echo(HubServiceManager().install())
+    try:
+        typer.echo(HubServiceManager().install())
+    except (RuntimeError, OSError) as exc:  # service errors; unwritable files
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
 
 
 @hub_app.command("uninstall")
 def uninstall() -> None:
     """Remove the luxd system service registration."""
-    typer.echo(HubServiceManager().uninstall())
+    try:
+        typer.echo(HubServiceManager().uninstall())
+    except OSError as exc:  # the plist or unit file cannot be deleted
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
 
 
 @hub_app.command("start")

@@ -18,6 +18,7 @@ lost. The store lock, not removal here, is what serialises a concurrent re-show.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
@@ -26,11 +27,24 @@ if TYPE_CHECKING:
 __all__ = ["FrameExpiry"]
 
 
+@dataclass(frozen=True, slots=True)
+class _Deadline:
+    """Access ends at expiry even when cleanup must wait for a retry."""
+
+    expires: float
+    attempt: float
+    delay: float = 0.25
+
+    def after_failure(self, now: float) -> _Deadline:
+        """Back off indefinitely, capping the interval at thirty seconds."""
+        return _Deadline(self.expires, now + self.delay, min(30.0, self.delay * 2))
+
+
 @final
 class FrameExpiry:
     """Frame deadlines on a monotonic clock: arm, disarm, and claim the due set."""
 
-    _deadlines: dict[str, float]
+    _deadlines: dict[str, _Deadline]
     _now: Callable[[], float]
     __slots__ = ("_deadlines", "_now")
 
@@ -42,7 +56,14 @@ class FrameExpiry:
 
     def arm(self, frame_id: str, ttl_seconds: float) -> None:
         """Set ``frame_id``'s deadline ``ttl_seconds`` out, replacing any prior one."""
-        self._deadlines[frame_id] = self._now() + ttl_seconds
+        expires = self._now() + ttl_seconds
+        self._deadlines[frame_id] = _Deadline(expires, expires)
+
+    def defer_cleanup(self, frame_id: str) -> None:
+        """Delay only a due attempt; another timer may have triggered removal."""
+        deadline = self._deadlines.get(frame_id)
+        if deadline is not None and deadline.attempt <= (now := self._now()):
+            self._deadlines[frame_id] = deadline.after_failure(now)
 
     def disarm(self, frame_id: str) -> None:
         """Drop ``frame_id``'s deadline so it never expires. Idempotent."""
@@ -51,6 +72,15 @@ class FrameExpiry:
     def is_armed(self, frame_id: str) -> bool:
         """Return whether ``frame_id`` has a deadline."""
         return frame_id in self._deadlines
+
+    def checkpoint(self, frame_id: str) -> Callable[[], None]:
+        """Capture an armed timer for rollback without restarting its duration."""
+        deadline = self._deadlines[frame_id]
+
+        def restore() -> None:
+            self._deadlines[frame_id] = deadline
+
+        return restore
 
     def armed_frames(self) -> frozenset[str]:
         """Return every frame that has a deadline, due or not."""
@@ -70,17 +100,14 @@ class FrameExpiry:
             self.arm(frame_id, ttl_seconds)
 
     def due_frames(self) -> frozenset[str]:
-        """Return every frame whose deadline has passed at the clock now.
-
-        A peek, not a consume: the deadline stays armed until the caller
-        :meth:`disarm`s it. The caller (holding the store lock) tears a due frame
-        down and only then disarms it, so a tear-down that raises leaves the frame's
-        deadline in place to be retried on the next sweep rather than consumed and
-        lost. The store lock the caller holds — not removal here — is what keeps a
-        concurrent re-show from racing the decision.
-        """
+        """Return expired frames, including those waiting for cleanup."""
         now = self._now()
-        return frozenset(fid for fid, dl in self._deadlines.items() if dl <= now)
+        return frozenset(k for k, d in self._deadlines.items() if d.expires <= now)
+
+    def cleanup_due(self) -> frozenset[str]:
+        """Return frames ready for initial removal or another attempt."""
+        now = self._now()
+        return frozenset(k for k, d in self._deadlines.items() if d.attempt <= now)
 
     def seconds_until_next(self) -> float | None:
         """Return the wait until the soonest deadline, or None when none are armed.
@@ -92,4 +119,5 @@ class FrameExpiry:
         """
         if not self._deadlines:
             return None
-        return max(0.0, min(self._deadlines.values()) - self._now())
+        soonest = min(d.attempt for d in self._deadlines.values())
+        return max(0.0, soonest - self._now())

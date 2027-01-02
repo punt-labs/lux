@@ -10,6 +10,8 @@ import { OpenCode } from '@opencode/client'
 import { z } from 'zod'
 import { providerURL, requestBody, toolOutput } from './provider.mjs'
 import { installProduct } from './installer.mjs'
+import { Lux } from '../../src/rpc.ts'
+import { headers, origin } from './room.mjs'
 
 /** @import { Args } from '../../src/hub.ts' */
 /** @typedef {ReturnType<typeof OpenCode.make>} Client */
@@ -50,6 +52,7 @@ import { installProduct } from './installer.mjs'
  * @property {boolean} [sent]
  * @property {string[]} [names]
  * @property {unknown} [output] Validated as text after the session goes idle.
+ * @property {number} [pictures] PNG pictures the model received with the result.
  */
 /** @typedef {Turn & {topic: string, scene_id: string, results: string[]}} WakeTurn */
 /** @typedef {Map<string, Turn | WakeTurn>} Turns */
@@ -69,7 +72,11 @@ const completion = z.object({
  * @param {Turns} turns
  */
 function reply(body, response, turns) {
-  const i = body.messages.findLastIndex((m) => m.role === 'user')
+  // OpenCode sends a tool's picture in a user message after the tool result.
+  // Find the prompt by its text, so that message does not look like a new turn.
+  const i = body.messages.findLastIndex(
+    (m) => m.role === 'user' && /lux-turn-\d+|Lux input is waiting/.test(JSON.stringify(m)),
+  )
   const prompt = JSON.stringify(body.messages[i] ?? '')
   const wake = turns.get('wake')
   const auto =
@@ -110,6 +117,8 @@ function reply(body, response, turns) {
   } else {
     if (turn && result) {
       turn.output = result.content
+      turn.pictures =
+        JSON.stringify(body.messages.slice(i + 1)).split('data:image/png;base64,').length - 1
     }
     delta.content = 'complete'
   }
@@ -203,7 +212,14 @@ export async function withHost({ root, url, plugin, direct }, run) {
         : {
             mcp: {
               servers: {
-                lux: { type: 'remote', url, oauth: false, protocol: 'legacy', codemode: !direct },
+                lux: {
+                  type: 'remote',
+                  url,
+                  headers,
+                  oauth: false,
+                  protocol: 'legacy',
+                  codemode: !direct,
+                },
               },
             },
           }
@@ -273,6 +289,9 @@ export async function withHost({ root, url, plugin, direct }, run) {
         { title, location, permissions },
         { signal: AbortSignal.timeout(90000) },
       )
+      if (plugin) {
+        await client.rpc(Lux).sidebar({ sessionID: id, origin, selected: true }, { location })
+      }
       /**
        * @overload
        * @param {string} tool
@@ -326,7 +345,11 @@ export async function withHost({ root, url, plugin, direct }, run) {
           assert.ok(turn.attached, `Provider did not see /${skill}`)
         }
         assert.ok(typeof turn.output === 'string', `No ${tool} result in ${title}'s transcript`)
-        return direct ? turn.output : toolOutput(turn.output)
+        const output = direct ? turn.output : toolOutput(turn.output)
+        if (/^Lux, \d+ x \d+/.test(output)) {
+          assert.equal(turn.pictures, 1, 'The model did not receive the picture')
+        }
+        return output
       }
       return {
         id,

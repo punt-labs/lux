@@ -13,7 +13,11 @@ from __future__ import annotations
 
 import socket
 from dataclasses import dataclass
-from typing import final
+from typing import TYPE_CHECKING, final
+
+if TYPE_CHECKING:
+    from punt_lux.hub.mesh.introduction_feedback import IntroductionFeedback
+    from punt_lux.hub.mesh.roster_handoff import RosterSession
 
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.wire.model import ReadyMessage
@@ -35,3 +39,5 @@ class HandshakeResult:
     endpoint: str  # log label: socket path, or host:port cross-host; never re-dialed
     ready: ReadyMessage
     sent_connect: bool = False
+    mesh: RosterSession | None = None
+    feedback: IntroductionFeedback | None = None

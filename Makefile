@@ -1,6 +1,8 @@
 LUX_SOURCES = --namespace punt_lux src/punt_lux packages/punt-lux-client/src/punt_lux
 SERVICE_ROOT = packages/punt-service/src/punt_service
 SERVICE_SOURCES = --namespace punt_service $(SERVICE_ROOT)
+FILES_SOURCES = --namespace punt_lux_files packages/punt-lux-files/src/punt_lux_files
+TEST_APPLET_SOURCES = --namespace punt_lux_test packages/punt-lux-test/src/punt_lux_test
 PYTHON_SOURCES = src packages
 
 .PHONY: sync-workspace-version
@@ -16,6 +18,11 @@ sync-workspace-version: ## Synchronize member versions and exact pins after the 
 
 test: ## Run tests — tier 1 unit only (excludes slow, integration, e2e)
 	uv run --extra display pytest
+
+.PHONY: check-board
+check-board: ## Test the native and Textual examples without adding a runtime dependency
+	uv run --locked --extra display --with textual==8.2.8 python -m pytest examples/three-in-a-row
+	uv run --locked --extra display --with textual==8.2.8 python -m mypy --strict examples/three-in-a-row
 
 test-integration: ## Run integration tests (tier 2, requires no display)
 	# Run real PTY forks in a fresh process: the Hub and WebSocket tests
@@ -71,33 +78,147 @@ DESIGN_BASE ?= origin/main
 design-shadow: ## Report advisory design changes; never part of check
 	uv run --extra display oo-ratchet design diff $(LUX_SOURCES) --base-ref "$(DESIGN_BASE)"
 
-.PHONY: check-plugins format-plugins
-check-plugins: ## Verify the native package, scripts, types, lint, formatting and coverage
+.PHONY: check-plugins format-plugins check-plugin-pi lock-plugin-pi test-plugin-bundles test-plugin-pi
+lock-plugin-pi:
+	npm --prefix plugins/pi install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+.PHONY: pi-plugin-deps
+pi-plugin-deps:
+	npm --prefix plugins/pi ci --ignore-scripts --no-audit --no-fund --prefer-offline
+
+check-plugin-pi: opencode-plugin-deps pi-plugin-deps
+	$(MAKE) verify-plugin-pi
+
+.PHONY: verify-plugin-pi
+verify-plugin-pi:
+	npm --prefix plugins/pi run check
+
+test-plugin-pi:
+	npm --prefix plugins/pi run coverage
+
+.PHONY: test-pi-connection
+test-pi-connection:
+	node --experimental-strip-types --test plugins/pi/connection.test.ts
+
+.PHONY: test-plugin-transport
+test-plugin-transport:
+	node --experimental-strip-types --test plugins/opencode/test/transport.test.ts
+
+.PHONY: test-pi-installed
+test-pi-installed: test-plugin-bundles pi-plugin-deps ## Test a fresh Pi archive with a private Hub and model
+	npm --prefix plugins/pi run test:installed
+
+test-plugin-bundles:
+	uv run --locked node --test plugins/test/bundle.test.mjs
+
+.PHONY: check-plugin-opencode
+check-plugins: check-plugin-pi check-plugin-opencode ## Verify native packages, scripts, types, lint, formatting and coverage
+
+.PHONY: opencode-plugin-deps
+opencode-plugin-deps:
 	npm --prefix plugins/opencode ci --ignore-scripts --no-audit --no-fund --prefer-offline
+
+check-plugin-opencode: opencode-plugin-deps
+	$(MAKE) verify-plugin-opencode
+
+.PHONY: verify-plugin-opencode
+verify-plugin-opencode:
 	npm --prefix plugins/opencode run check
 	npm --prefix plugins/opencode run coverage
 	node --test plugins/test/probe.test.mjs
 
-format-plugins: ## Apply the pinned formatter to hand-written TypeScript and JavaScript
+.PHONY: format-plugin-pi
+format-plugin-pi:
+	npm --prefix plugins/pi run format
+
+format-plugins: format-plugin-pi ## Apply the pinned formatter to hand-written TypeScript and JavaScript
 	npm --prefix plugins/opencode run format
 
-check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test ## Run all quality gates; model checks run separately (make check-models)
+check: check-oo check-coupling check-suppressions check-layers lint type check-plugins check-board test-pi-installed test ## Run all quality gates; model checks run separately (make check-models)
+ifneq ($(wildcard packages/lux-trust/go.mod),)
+check: go-lint go-test
+endif
 
-.PHONY: check-models
-check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
-	PROBCLI="$(PROBCLI)" scripts/verify_readiness_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_display_lifecycle_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_peripheral_registry_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_frame_visibility_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_terminal_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_terminal_relay_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_client_calls_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_new_tokens_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_late_display_grace_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_commit_on_idle_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_opencode_sessions_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_inbox_notices.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_opencode_wake.sh
+lint: check-installer
+
+.PHONY: check-installer go-tools go-lint go-test go-build go-release-binaries
+check-installer: ## Check the portable installer
+	shellcheck --shell=sh install.sh
+
+GOLANGCI_LINT_VERSION := v2.13.1
+GOLANGCI_LINT := $(CURDIR)/.tmp/golangci-lint-$(GOLANGCI_LINT_VERSION)
+GO_LINT_TOOLCHAIN = $(shell awk '$$1 == "go" { sub(/\r$$/, "", $$2); print "go" $$2; exit }' packages/lux-trust/go.mod)
+GO_VERSION ?= $(or $(shell git describe --tags --always 2>/dev/null | sed 's/^v//'),dev)
+
+go-tools: ## Install the pinned, checksum-verified Go linter
+	@set -eu; \
+	if [ -x "$(GOLANGCI_LINT)" ]; then exit 0; fi; \
+	os=$$(uname -s | tr '[:upper:]' '[:lower:]'); \
+	arch=$$(uname -m); \
+	case "$$arch" in x86_64) arch=amd64;; aarch64) arch=arm64;; esac; \
+	case "$$os/$$arch" in darwin/arm64|darwin/amd64|linux/arm64|linux/amd64) ;; *) echo 'Unsupported linter platform' >&2; exit 1;; esac; \
+	version=$(GOLANGCI_LINT_VERSION); \
+	name=golangci-lint-$${version#v}-$$os-$$arch; \
+	archive=$$name.tar.gz; \
+	base=https://github.com/golangci/golangci-lint/releases/download/$$version; \
+	mkdir -p .tmp; \
+	stage=$$(mktemp -d .tmp/golangci-lint.XXXXXXXX); \
+	trap 'rm -rf "$$stage"' EXIT; \
+	curl --proto '=https' --proto-redir '=https' -fsSL "$$base/$$archive" -o "$$stage/$$archive"; \
+	curl --proto '=https' --proto-redir '=https' -fsSL "$$base/golangci-lint-$${version#v}-checksums.txt" -o "$$stage/checksums.txt"; \
+	line=$$(awk -v name="$$archive" '$$2 == name { print; ++count } END { if (count != 1) exit 1 }' "$$stage/checksums.txt"); \
+	(cd "$$stage" && printf '%s\n' "$$line" | shasum -a 256 -c -); \
+	tar -xzf "$$stage/$$archive" -C "$$stage"; \
+	mv "$$stage/$$name/golangci-lint" "$(GOLANGCI_LINT)"
+
+go-lint: go-tools ## Lint and check formatting in the standalone Go module
+	cd packages/lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" run --config ../../.golangci.yml ./...
+	cd packages/lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" fmt --config ../../.golangci.yml --diff
+
+go-test: ## Race-test the standalone Go module and report statement coverage
+	go -C packages/lux-trust test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+	go -C packages/lux-trust tool cover -func=coverage.out
+
+go-build: ## Build a local lux-trust binary
+	mkdir -p packages/lux-trust/dist
+	CGO_ENABLED=0 go -C packages/lux-trust build -ldflags="-X main.version=$(GO_VERSION)" -o dist/lux-trust ./cmd/lux-trust
+
+go-release-binaries: ## Build and checksum the four lux-trust release binaries
+	@set -eu; \
+	mkdir -p packages/lux-trust/dist/release; \
+	for os in darwin linux; do \
+	  for arch in arm64 amd64; do \
+	    CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go -C packages/lux-trust build \
+	      -ldflags="-s -w -X main.version=$(GO_VERSION)" \
+	      -o "dist/release/lux-trust-$$os-$$arch" ./cmd/lux-trust; \
+	  done; \
+	done
+	cd packages/lux-trust/dist/release && shasum -a 256 lux-trust-darwin-arm64 lux-trust-darwin-amd64 lux-trust-linux-arm64 lux-trust-linux-amd64 > checksums.txt
+
+.PHONY: check-models check-room-models
+check-room-models: ## Check Room placement, access, peer discovery, links and board repair
+	$(require_probcli)
+	PROBCLI="$(PROBCLI)" bash scripts/models/verify_rooms_model.sh
+	PROBCLI="$(PROBCLI)" bash scripts/models/verify_room_mesh_model.sh
+	$(MAKE) fuzz SPEC=docs/specs/room_link.tex
+	python3 tests/hub/mesh/link/check_model.py "$(PROBCLI)"
+
+check-models: check-room-models ## Type-check and model-check Rooms, readiness, display lifecycle, registry lifecycle, frame visibility, terminal, terminal tunnel, terminal input hold, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
+	PROBCLI="$(PROBCLI)" scripts/models/verify_readiness_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_display_lifecycle_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_peripheral_registry_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_frame_visibility_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_relay_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_tunnel_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_input_hold_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_client_calls_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_new_tokens_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_late_display_grace_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_commit_on_idle_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_opencode_sessions_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_inbox_notices.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_opencode_wake.sh
 
 # CI compares PRs with their merge base and pushes to main with the pre-push
 # tip (github.event.before). Without BASE_REF, the package resolves the merge
@@ -106,18 +227,26 @@ check-models: ## Type-check and model-check readiness, display lifecycle, regist
 check-oo: ## OO ratchet — must improve over baseline, never regress
 	uv run --extra display oo-ratchet oo check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 	uv run --extra display oo-ratchet oo check $(SERVICE_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet oo check $(FILES_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet oo check $(TEST_APPLET_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
 update-oo: ## Update OO baseline after improvements (stage .punt-labs/oo-ratchet/oo-baseline.json and .punt-labs/oo-ratchet/oo-audit.jsonl)
 	uv run --extra display oo-ratchet oo update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet oo update $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet oo update $(FILES_SOURCES)
+	uv run --extra display oo-ratchet oo update $(TEST_APPLET_SOURCES)
 
 check-suppressions: ## Suppression ratchet — count must not increase
-	uv run --extra display oo-ratchet suppressions check $(LUX_SOURCES)
-	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet suppressions check $(TEST_APPLET_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
 update-suppressions: ## Update suppression baseline
 	uv run --extra display oo-ratchet suppressions update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(TEST_APPLET_SOURCES)
 
 check-plugin-surface: ## Verify the plugin/ surface resolves entirely inside itself
 	scripts/check-plugin-surface.sh
@@ -146,10 +275,14 @@ demo-stack: ## Start an isolated Hub+Display on Xvfb; ARGS="<subcommand> ..." fo
 check-coupling: ## Coupling ratchet — must not regress against .punt-labs/oo-ratchet/coupling-baseline.json
 	uv run --extra display oo-ratchet coupling check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 	uv run --extra display oo-ratchet coupling check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
+	uv run --extra display oo-ratchet coupling check $(FILES_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
+	uv run --extra display oo-ratchet coupling check $(TEST_APPLET_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 
 update-coupling: ## Update coupling baseline
 	uv run --extra display oo-ratchet coupling update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet coupling update $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet coupling update $(FILES_SOURCES)
+	uv run --extra display oo-ratchet coupling update $(TEST_APPLET_SOURCES)
 
 export FILES REASON
 bless-coupling: override FILES := $(value FILES)
@@ -159,6 +292,8 @@ bless-coupling: ## Bounded coupling bless (FILES=src/punt_lux/a.py,src/punt_lux/
 	set -f; status=0; IFS=,; for file in $$FILES; do \
 		case "/$$file" in \
 			*/$(SERVICE_ROOT)/*) set -- $(SERVICE_SOURCES) ;; \
+			*/packages/punt-lux-files/*) set -- $(FILES_SOURCES) ;; \
+			*/packages/punt-lux-test/*) set -- $(TEST_APPLET_SOURCES) ;; \
 			*) set -- $(LUX_SOURCES) ;; \
 		esac; \
 		uv run --extra display oo-ratchet coupling rebaseline "$$@" --file "$$file" --reason "$$REASON" || status=1; \
@@ -187,7 +322,7 @@ build: ## Build wheel and sdist
 	uv build --all-packages
 	uvx twine check dist/*
 
-# Reinstall only this workspace's three packages. Replacing the whole tool
+# Reinstall only this workspace's four packages. Replacing the whole tool
 # environment (--force) makes macOS Gatekeeper rescan every third-party native
 # library on first load, about a second each, and leaves no bytecode; the
 # Display then misses the restart readiness window.
@@ -206,7 +341,10 @@ install: build ## Build and install locally (with display extras)
 		--reinstall-package punt-lux \
 		--reinstall-package punt-lux-client \
 		--reinstall-package punt-service \
+		--reinstall-package punt-lux-files \
 		--find-links dist/ \
+		--with-executables-from punt-lux-files \
+		--with "$$(ls dist/punt_lux_files-*.whl)" \
 		--with "$$(ls dist/punt_lux_client-*.whl)" \
 		--with "$$(ls dist/punt_service-*.whl)" \
 		"$$(ls dist/punt_lux-*.whl)[display]"
@@ -221,14 +359,16 @@ install: build ## Build and install locally (with display extras)
 install-opencode: REFRESH_OPENCODE := yes
 install-opencode: install ## Install the local wheels and register Lux with OpenCode
 
-restart: install ## Install + restart a running luxd-pty first, then the Hub and Display (terminals keep their programs)
+restart: install ## Install + restart a running luxd-pty first, then the Hub, Display and a running lux-files (terminals keep their programs)
 	@uv run --locked --extra display python scripts/restart_terminal.py
 	@lux hub restart || { echo "error: 'lux hub restart' failed — see output above. luxd-pty was already restarted, so run 'lux hub restart && lux display restart'" >&2; exit 1; }
 	@lux display restart || { echo "error: 'lux display restart' failed — see output above. luxd-pty and the Hub were already restarted, so run 'lux display restart'" >&2; exit 1; }
+	@lux-files restart || { echo "error: 'lux-files restart' failed — see output above. The other services were already restarted, so run 'lux-files restart'" >&2; exit 1; }
 
-reload: install ## Install + restart luxd only (display keeps running)
+reload: install ## Install + restart luxd and a running lux-files (display keeps running)
 	@lux hub restart || { echo "error: 'lux hub restart' failed — see output above" >&2; exit 1; }
 	@echo "luxd restarted through the service supervisor"
+	@lux-files restart || { echo "error: 'lux-files restart' failed — see output above. luxd was already restarted, so run 'lux-files restart'" >&2; exit 1; }
 
 prove-reaping: ## Manual regression demo for dead-connection reaping (lux-d84d) — needs a running luxd on branch code (`lux hub restart`); takes ~2 minutes
 	@echo "prove-reaping: requires luxd already running the branch's code — run 'lux hub restart' first if unsure"
@@ -262,26 +402,35 @@ metrics: ## Run ABC complexity metrics on src/
 coverage: ## Run tests with coverage report
 	uv run --extra display python tools/run_coverage.py
 
-PROBCLI ?= $(HOME)/Applications/ProB/probcli
+# Respect explicit overrides, then prefer an executable local install over PATH.
+PROBCLI ?= $(shell candidate="$$HOME/Applications/ProB/probcli"; \
+    if test -f "$$candidate" && test -x "$$candidate"; then printf '%s' "$$candidate"; \
+    else command -v probcli 2>/dev/null; fi)
+require_probcli = $(if $(strip $(PROBCLI)),,$(error Install ProB and add probcli to PATH or set PROBCLI=/path/to/probcli))
 PROB_SETSIZE ?= 2
 PROB_MAXINT ?= 4
 PROB_TIMEOUT ?= 60000
 PROB_FLAGS = -p DEFAULT_SETSIZE $(PROB_SETSIZE) -p MAXINT $(PROB_MAXINT) -p TIME_OUT $(PROB_TIMEOUT)
 Z_SPECS = $(wildcard docs/specs/*.tex)
 
+.PHONY: print-probcli
+print-probcli: ## Print the resolved ProB CLI path (diagnostics)
+	@printf '%s\n' "$(PROBCLI)"
+
 fuzz: ## Type-check a Z spec with fuzz (usage: make fuzz SPEC=docs/specs/foo.tex)
 	@fuzz -t "$(SPEC)" > /dev/null
 	@echo "fuzz: $(SPEC) OK"
 
 prob: ## Animate and model-check a Z spec with ProB (usage: make prob SPEC=docs/specs/foo.tex)
+	$(require_probcli)
 	@echo "--- init ---"
-	@$(PROBCLI) "$(SPEC)" -init $(PROB_FLAGS) 2>&1 | grep -v "^Promoting\|^Z op\|^% given\|fuzz AST\|^Writing"
+	@"$(PROBCLI)" "$(SPEC)" -init $(PROB_FLAGS) 2>&1 | grep -v "^Promoting\|^Z op\|^% given\|fuzz AST\|^Writing"
 	@echo "--- animate ---"
-	@$(PROBCLI) "$(SPEC)" -animate 20 $(PROB_FLAGS) 2>&1 | grep -E "COVERED|not_covered|Runtime"
+	@"$(PROBCLI)" "$(SPEC)" -animate 20 $(PROB_FLAGS) 2>&1 | grep -E "COVERED|not_covered|Runtime"
 	@echo "--- cbc assertions ---"
-	@$(PROBCLI) "$(SPEC)" -cbc_assertions $(PROB_FLAGS) 2>&1 | grep -E "counter|ASSERTION"
+	@"$(PROBCLI)" "$(SPEC)" -cbc_assertions $(PROB_FLAGS) 2>&1 | grep -E "counter|ASSERTION"
 	@echo "--- model check ---"
-	@$(PROBCLI) "$(SPEC)" -model_check $(PROB_FLAGS) \
+	@"$(PROBCLI)" "$(SPEC)" -model_check $(PROB_FLAGS) \
 		-p MAX_INITIALISATIONS 100 -p MAX_OPERATIONS 5000 2>&1 | \
 		grep -E "states|COUNTER|No counter|COVERED|all open|not all"
 	@echo "prob: $(SPEC) OK"

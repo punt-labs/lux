@@ -1,13 +1,12 @@
-"""SplitPaneElement — two vertically-stacked panes with a draggable divider.
+"""SplitPaneElement — two panes with a draggable divider between them.
 
-The composed table's grid and detail share the frame through a draggable
-horizontal divider that reallocates their heights — a two-pane vertical split,
-its own container rather than a special case of the ``rows`` group.
+A two-pane split is its own container rather than a special case of a stack.
 
-A ``SplitPaneElement`` is a ``GroupElement`` refinement: a rows stack of exactly
-two children, ``top`` above the divider and ``bottom`` below it, rendered by a
-``SplitPaneRenderer``. The split ratio is Display-local view state (like a column
-width) superseded on the first drag, so it never crosses to the Hub. On the
+A ``SplitPaneElement`` is a ``GroupElement`` refinement of exactly two children:
+with ``rows``, ``top`` above ``bottom``, as a composed table's grid and detail
+are; with ``columns``, ``top`` on the left and ``bottom`` on the right. The split
+ratio is Display-local view state (like a column width) superseded on the first
+drag, so it never crosses to the Hub. On the
 Hub→Display wire the pane crosses as a ``kind="group"`` dict carrying its initial
 ``split_ratio`` (DES-111), and the group decoder rebuilds the split, so the
 Display resolves the split renderer. ``inspect_scene`` shows the same group with
@@ -19,7 +18,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, Self, runtime_checkable
 
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
-from punt_lux.wire.model.elements.group import GroupElement
+from punt_lux.wire.model.elements.group import GroupElement, Layout
 from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
@@ -30,7 +29,7 @@ if TYPE_CHECKING:
 
 __all__ = ["SplitPaneElement", "SplitPaneRenderer"]
 
-_DEFAULT_TOP_RATIO = 0.6  # initial top-height fraction when a caller sets none
+_DEFAULT_RATIO = 0.6  # the first pane's share when a caller sets none
 
 
 @runtime_checkable
@@ -38,19 +37,19 @@ class SplitPaneRenderer(Renderer, Protocol):
     """The render surface a ``SplitPaneElement`` requires of its adapter.
 
     Owns the ImGui — the two pane regions and the ``splitter_behavior`` grab —
-    keeping the element ImGui-free (PY-IC-8): ``open_top`` reads the stored ratio,
+    keeping the element ImGui-free (PY-IC-8): ``open_first`` reads the stored ratio,
     ``draw_divider`` writes it back on a drag.
     """
 
-    def open_top(self) -> None: ...
-    def close_top(self) -> None: ...
+    def open_first(self) -> None: ...
+    def close_first(self) -> None: ...
     def draw_divider(self) -> None: ...
-    def open_bottom(self) -> None: ...
-    def close_bottom(self) -> None: ...
+    def open_second(self) -> None: ...
+    def close_second(self) -> None: ...
 
 
 class SplitPaneElement(GroupElement):
-    """A rows split of a top and a bottom pane with a draggable divider."""
+    """Two panes, stacked or side by side, with a draggable divider."""
 
     _default_ratio: float
 
@@ -62,14 +61,15 @@ class SplitPaneElement(GroupElement):
         id: str,
         top: Element,
         bottom: Element,
-        default_ratio: float = _DEFAULT_TOP_RATIO,
+        default_ratio: float = _DEFAULT_RATIO,
+        layout: Layout = "rows",
     ) -> Self:
         self = super().__new__(
             cls,
             renderer_factory=renderer_factory,
             emit=emit,
             id=id,
-            layout="rows",
+            layout=layout,
             children=(top, bottom),
         )
         self._default_ratio = default_ratio
@@ -77,7 +77,7 @@ class SplitPaneElement(GroupElement):
 
     @property
     def default_ratio(self) -> float:
-        """Return the initial top-height fraction, before any user drag."""
+        """Return the first pane's initial share, before any user drag."""
         return self._default_ratio
 
     def to_dict(self) -> dict[str, object]:
@@ -105,33 +105,34 @@ class SplitPaneElement(GroupElement):
         raise ValueError(msg)
 
     def _render_children(self, renderer: Renderer) -> None:
-        """Render the top pane, draw the divider, then render the bottom pane.
+        """Render the first pane, draw the divider, then render the second.
 
         The domain drives the order; the ``SplitPaneRenderer`` owns the two pane
         regions and the splitter grab (PY-IC-8). A detach can leave other than two
         children — a patch removing the detail drops it to one — with nothing to
         split, so the remaining child (or none) renders as the inherited plain rows
         stack rather than raising a two-value unpack that would kill the frame; the
-        ``SplitPaneRenderer`` is required only for a real split.
+        ``SplitPaneRenderer`` is required only for a real split. The group's own
+        stack is skipped, since a columns one asks its renderer for cells.
         """
         if len(self._children_tuple) != 2:
-            super()._render_children(renderer)
+            super(GroupElement, self)._render_children(renderer)
             return
         if not isinstance(renderer, SplitPaneRenderer):
             msg = (
                 f"split pane {self.id!r} requires a SplitPaneRenderer "
-                f"(open_top/draw_divider/open_bottom), got {type(renderer).__name__}"
+                f"(open_first/draw_divider/open_second), got {type(renderer).__name__}"
             )
             raise TypeError(msg)
-        top, bottom = self._children_tuple
-        renderer.open_top()
+        first, second = self._children_tuple
+        renderer.open_first()
         try:
-            top.render()
+            first.render()
         finally:
-            renderer.close_top()
+            renderer.close_first()
         renderer.draw_divider()
-        renderer.open_bottom()
+        renderer.open_second()
         try:
-            bottom.render()
+            second.render()
         finally:
-            renderer.close_bottom()
+            renderer.close_second()

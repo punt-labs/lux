@@ -1,0 +1,115 @@
+\documentclass{article}
+\usepackage{fuzz}
+\begin{document}
+\section*{One Room pair on one Hub loop}
+Two handshake attempts compete for one slot. Withdrawal, expiry or a
+changed pair binding invalidates every attempt before readmission (DES-182).
+Only withdrawal turns consent off. Credential expiry and a binding change
+leave consent on but require a fresh trusted introduction. Introduce includes
+explicit opt-in if consent is off. An unrelated introduction preserves the
+slot. A retired task may finish after a new
+attempt succeeds. Removing the pending check in Admit permits stale admission
+after withdrawal and reintroduction; removing the empty check admits two.
+Check this forbidden goal externally so the state schema does not exclude
+the damaged outcomes by construction:
+\begin{verbatim}
+-goal 'card(live)>1 or (live \/ pending) /\ retired /= {}
+ or ((consent=off or binding=stale) & (live \/ pending) /= {})
+ or (consent=off & binding=trusted)'
+\end{verbatim}
+
+\begin{zed}
+ATTEMPT ::= attemptA | attemptB \\
+ CONSENT ::= on | off \\
+ BINDING ::= trusted | stale
+\end{zed}
+\begin{schema}{Link}
+ consent : CONSENT \\
+ binding : BINDING \\
+ pending, live, retired : \power ATTEMPT
+\end{schema}
+\begin{schema}{Init}
+ Link
+\where
+ consent = off \\
+ binding = stale \\
+ pending = \emptyset \\
+ live = \emptyset \\
+ retired = \emptyset
+\end{schema}
+\begin{schema}{Introduce}
+ \Delta Link
+\where
+ consent' = on \\
+ binding' = trusted \\
+ pending' = pending \\
+ live' = live \\
+ retired' = retired
+\end{schema}
+\begin{schema}{Start}
+ \Delta Link \\
+ a? : ATTEMPT
+\where
+ consent = on \\
+ binding = trusted \\
+ a? \notin (pending \cup live \cup retired) \\
+ consent' = consent \\
+ binding' = binding \\
+ pending' = pending \cup \{a?\} \\
+ live' = live \\
+ retired' = retired
+\end{schema}
+\begin{schema}{Admit}
+ \Delta Link \\
+ a? : ATTEMPT
+\where
+ consent = on \\
+ binding = trusted \\
+ a? \in pending \\
+ live = \emptyset \\
+ consent' = consent \\
+ binding' = binding \\
+ pending' = pending \setminus \{a?\} \\
+ live' = live \cup \{a?\} \\
+ retired' = retired
+\end{schema}
+\begin{schema}{Withdraw}
+ \Delta Link
+\where
+ consent' = off \\
+ binding' = stale \\
+ pending' = \emptyset \\
+ live' = \emptyset \\
+ retired' = retired \cup pending \cup live
+\end{schema}
+\begin{schema}{Expire}
+ \Delta Link
+\where
+ binding = trusted \\
+ consent' = consent \\
+ binding' = stale \\
+ pending' = \emptyset \\
+ live' = \emptyset \\
+ retired' = retired \cup pending \cup live
+\end{schema}
+\begin{schema}{BindingChange}
+ \Delta Link
+\where
+ binding = trusted \\
+ consent' = consent \\
+ binding' = stale \\
+ pending' = \emptyset \\
+ live' = \emptyset \\
+ retired' = retired \cup pending \cup live
+\end{schema}
+\begin{schema}{Finish}
+ \Delta Link \\
+ a? : ATTEMPT
+\where
+ consent' = consent \\
+ binding' = binding \\
+ pending' = pending \setminus \{a?\} \\
+ live' = live \setminus \{a?\} \\
+ retired' = retired \setminus \{a?\}
+\end{schema}
+\end{document}

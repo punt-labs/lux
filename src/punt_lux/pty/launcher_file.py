@@ -63,7 +63,7 @@ class LauncherFile:
             return str(self._path)
         return f"~/{self._path.relative_to(home)}"
 
-    def read(self, last: FileReading) -> FileReading:
+    def read(self, last: FileReading, *, host: str = "") -> FileReading:
         """Return ``last`` while the file is unchanged, else what it says now.
 
         A file that cannot be used keeps ``last``'s entries and reports why; a
@@ -85,8 +85,14 @@ class LauncherFile:
         )
         if stamp == last.stamp:
             return last
+        return self._changed(last, stamp, host)
+
+    def _changed(
+        self, last: FileReading, stamp: tuple[int, ...], host: str
+    ) -> FileReading:
+        """Keep the last working catalogue if the replacement cannot be read."""
         try:
-            return self._parse(stamp, self._trusted_text())
+            return self._parse(stamp, self._trusted_text(), host)
         except tomllib.TOMLDecodeError as error:
             reason = f"not valid TOML: {error}"
         except OSError as error:
@@ -139,7 +145,7 @@ class LauncherFile:
     def _nonblocking(path: str, flags: int) -> int:
         return os.open(path, flags | os.O_NONBLOCK)
 
-    def _parse(self, stamp: tuple[int, ...], text: str) -> FileReading:
+    def _parse(self, stamp: tuple[int, ...], text: str, host: str) -> FileReading:
         """Return the usable entries of ``text`` and what is wrong with the rest.
 
         Raises:
@@ -158,23 +164,48 @@ class LauncherFile:
         allows_runtime = document.get("allow_runtime_launchers", False)
         if not isinstance(allows_runtime, bool):
             problems.append("allow_runtime_launchers must be true or false")
+        listed = self._entries(cast("list[object]", tables), problems)
+        self._check_size(listed, host)
+        return FileReading(stamp, listed, tuple(problems), allows_runtime is True)
+
+    def _check_size(self, listed: tuple[Launcher, ...], host: str) -> None:
+        local = tuple(e for e in listed if e.offered_on(host)) if host else listed
+        if self.menu(local).listed_size > LauncherListing.MAX_NAME_BYTES:
+            raise ValueError(
+                "the names are too long together; shorten some names or paths"
+            )
+
+    def _entries(
+        self, tables: list[object], problems: list[str]
+    ) -> tuple[Launcher, ...]:
         entries: list[Launcher] = []
-        for number, table in enumerate(cast("list[object]", tables), start=1):
+        for number, table in enumerate(tables, start=1):
             try:
                 entry = Launcher.from_table(table)
                 if any(map(entry.clashes_with, entries)):
-                    raise LauncherEntryError("this name is used twice; rename one")
+                    raise LauncherEntryError(
+                        "this name is used twice in the same menu; rename one"
+                    )
             except LauncherEntryError as error:
                 problems.append(f"{self._label(number, table)}: {error}")
             else:
                 entries.append(entry)
-        if (
-            LauncherListing.encoded_size(tuple(entry.name for entry in entries))
-            > LauncherListing.MAX_NAME_BYTES
-        ):
-            raise ValueError("the names are too long together; shorten some")
-        listed = tuple(entries)
-        return FileReading(stamp, listed, tuple(problems), allows_runtime is True)
+        return tuple(entries)
+
+    @staticmethod
+    def menu(entries: tuple[Launcher, ...]) -> LauncherListing:
+        """Keep names and their optional folders in the same host-filtered order."""
+        return LauncherListing(
+            tuple(e.name for e in entries),
+            folders=LauncherFile._trim([e.folder for e in entries]),
+            projects=LauncherFile._trim([e.project for e in entries]),
+        )
+
+    @staticmethod
+    def _trim(values: list[str]) -> tuple[str, ...]:
+        while values and not values[-1]:
+            values.pop()
+        return tuple(values)
 
     @staticmethod
     def _label(number: int, table: object) -> str:

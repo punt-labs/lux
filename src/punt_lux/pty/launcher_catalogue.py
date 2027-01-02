@@ -94,9 +94,13 @@ class LauncherCatalogue:
         """
         if not name:
             return Launcher.SHELL
-        for entry in self.listing():
-            if entry.name == name:
-                return entry
+        matches = [e for e in self.listing() if name in (e.name, e.key)]
+        if len(matches) > 1:
+            raise SessionRejectedError(
+                f"ambiguous launcher {name!r}; choose a menu entry"
+            )
+        if matches:
+            return matches[0]
         raise SessionNotFoundError(f"unknown launcher {name!r}")
 
     def listing(self) -> tuple[Launcher, ...]:
@@ -106,19 +110,21 @@ class LauncherCatalogue:
 
     def report(self) -> LauncherListing:
         """Return the names and the problems as the file stands now."""
-        names = tuple(entry.name for entry in self.listing())
+        menu = self._file.menu(self.listing())
         added = len(self._runtime) if self._reading.is_usable else 0
         elsewhere = sum(
             not entry.offered_on(self._host) for entry in self._reading.entries
         )
         return LauncherListing(
-            names,
+            menu.names,
             self._file.shown_path,
             len(self.problems),
             self.problems,
             added,
             elsewhere,
             self._host,
+            menu.folders,
+            menu.projects,
         )
 
     def add(self, name: str, command: str, cwd: str = "") -> Launcher:
@@ -143,8 +149,8 @@ class LauncherCatalogue:
                 f"{name!r} is already added with a different command or directory; "
                 "remove it first"
             )
-        listed = (*(e.name for e in self._reading.entries), *self._runtime, name)
-        if LauncherListing.encoded_size(listed) > LauncherListing.MAX_NAME_BYTES:
+        listed = (*self.entries, launcher)
+        if self._file.menu(listed).listed_size > LauncherListing.MAX_NAME_BYTES:
             raise SessionRejectedError("the list is full; remove a launcher first")
         self._runtime[name] = launcher
         return launcher
@@ -210,7 +216,7 @@ class LauncherCatalogue:
 
     def _look(self) -> None:
         self._looked_at = self._clock()
-        reading = self._file.read(self._reading)
+        reading = self._file.read(self._reading, host=self._host)
         if reading is self._reading:
             return
         self._reading = reading

@@ -1,0 +1,25 @@
+results:
+    - mission: m-2027-01-01-034
+      round: 1
+      created_at: "2027-01-01T02:08:48Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.97
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/listen.py
+          added: 27
+          removed: 2
+        - path: tests/wire/model/messages/test_renew_frame.py
+          added: 41
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 3
+          removed: 3
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 8
+          removed: 0
+      evidence:
+        - name: 2.11.10 default test failed before; six passed after with two filtered union warnings. 2.14.4 six passed.
+          status: pass
+        - name: Focused mypy and pyright, make update-oo check-oo BASE_REF=f0f43bd50
+          status: pass

@@ -6,13 +6,17 @@ import { endpoint } from '../src/hub.ts'
 import { command, Lux } from '../src/rpc.ts'
 import { withHost } from './host/open-code.mjs'
 import { withControl } from './host/control.mjs'
+import { observe, origin, start, stop } from './host/room.mjs'
+import { listing } from './probe-data.mjs'
 
 /** @typedef {import('./host/open-code.mjs').ProbeSession} ProbeSession */
 
-const url = endpoint()
-assert.ok(url.port && url.port !== '8430', 'Use a private demo Hub')
 const root = await mkdtemp('/tmp/lux-manager-')
+const state = `${root}/stack.json`
 const plugin = fileURLToPath(new URL('../', import.meta.url))
+const stack = start(state)
+const url = endpoint(stack.url)
+assert.ok(url.port && url.port !== '8430', 'Use a private demo Hub')
 try {
   await withHost(
     { root, plugin, url: url.href, direct: false },
@@ -23,12 +27,13 @@ try {
       /** @param {ProbeSession} s */
       const sidebar = (s) => rpc.sidebar({ sessionID: s.id }, { location })
       /** @param {ProbeSession} s */
-      const connect = (s) => rpc.connect({ sessionID: s.id }, { location })
+      const connect = (s) => rpc.connect({ sessionID: s.id, origin }, { location })
       assert.deepEqual(await sidebar(a), { status: 'disconnected', wake: false, scenes: [] })
       assert.equal((await connect(a)).status, 'connected')
       assert.equal((await sidebar(b)).status, 'disconnected')
       await withControl(url.href, location.directory, async (c) => {
-        const menu = () => c.call('menu_ls')
+        assert.match(await c.call('menu_ls'), /Global inventory unavailable/)
+        const menu = async () => (await observe(stack.root)).menus
         assert.match(await menu(), /OpenCode · Manager/)
         await client.session.update({ sessionID: a.id, title: 'Release notes' })
         const deadline = AbortSignal.timeout(6000)
@@ -57,6 +62,17 @@ try {
         'report [{"kind":"text", "id":"note", "content":"Manager value"}] title="Build status"',
       )
       assert.equal(show.error, false, show.text)
+      // Wait for placement without consuming the manager inbox with a model turn.
+      await withControl(url.href, location.directory, async (c) => {
+        const signal = AbortSignal.timeout(10000)
+        while (
+          !listing
+            .parse(JSON.parse(await c.call('scene_ls')))
+            .scenes.some((s) => s.local_id === scene.scene_id)
+        ) {
+          await delay(100, undefined, { signal })
+        }
+      })
       assert.deepEqual((await sidebar(a)).scenes, ['Build status'])
       assert.deepEqual((await connect(a)).scenes, ['Build status'])
       assert.deepEqual((await sidebar(b)).scenes, [])
@@ -229,5 +245,6 @@ try {
     },
   )
 } finally {
+  stop(state)
   await rm(root, { recursive: true, force: true })
 }

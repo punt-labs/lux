@@ -116,6 +116,8 @@ class TestAcceptedVocabulary:
 
     def test_the_vocabulary_is_the_display_message_union(self) -> None:
         assert DISPLAY_VOCABULARY.tags == {
+            "mesh_roster",
+            "mesh_refused",
             "ready",
             "accepted",
             "rejected",

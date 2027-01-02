@@ -383,6 +383,14 @@ def _failure_of(server: ServedDisplay[RecordingHandler]) -> ConnectionsFailed:
     pytest.fail("the connection thread never reported a failure")
 
 
+def _has_ended(server: ServedDisplay[RecordingHandler]) -> bool:
+    """Wait for the thread to end: it reports and closes its clients just before."""
+    deadline = time.monotonic() + 3.0
+    while server.thread.is_alive and time.monotonic() < deadline:
+        time.sleep(0.005)
+    return not server.thread.is_alive
+
+
 class TestAnyUnexpectedExceptionEndsTheDisplay:
     def test_a_plain_exception_in_a_pass_ends_the_thread_and_every_client(
         self, thread_crashes: list[BaseException]
@@ -395,7 +403,7 @@ class TestAnyUnexpectedExceptionEndsTheDisplay:
             failed = _failure_of(server)
             assert type(failed.error) is RuntimeError
             assert other.is_closed_by_display()
-            assert not server.thread.is_alive
+            assert _has_ended(server)
         assert thread_crashes == [failed.error]
 
     def test_a_failing_outbound_item_ends_the_thread(
@@ -407,7 +415,7 @@ class TestAnyUnexpectedExceptionEndsTheDisplay:
             _identify(server, peer)
             server.thread.outbox.post(Interaction(1, EXPLODING_HUB, click))
             assert type(_failure_of(server).error) is RuntimeError
-            assert not server.thread.is_alive
+            assert _has_ended(server)
 
     def test_a_failing_departure_report_ends_the_thread(
         self, thread_crashes: list[BaseException]
@@ -420,7 +428,7 @@ class TestAnyUnexpectedExceptionEndsTheDisplay:
             assert isinstance(identified, ClientIdentified)
             peer.close()
             assert type(_failure_of(server).error) is RuntimeError
-            assert not server.thread.is_alive
+            assert _has_ended(server)
 
 
 class TestWake:

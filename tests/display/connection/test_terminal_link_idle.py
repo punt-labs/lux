@@ -1,21 +1,20 @@
-"""With no terminal open, the link waits for a daemon quietly."""
+"""With no terminal waiting, the link holds its Hub's stream quietly."""
 
 from __future__ import annotations
 
-import shutil
 import socket
-import tempfile
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Self
 from unittest.mock import patch
 
 import pytest
 
-from punt_lux.display.connection.inbox import Inbox
-from punt_lux.display.connection.link_arrivals import TerminalDown, TerminalUp
+from punt_lux.display.connection.link_arrivals import (
+    TerminalArrival,
+    TerminalDown,
+    TerminalUp,
+)
 from punt_lux.display.connection.terminal_link import TerminalLink
-from punt_lux.display.connection.wake_gate import WakeGate
 
 
 class _Clock:
@@ -35,6 +34,31 @@ class _Clock:
         self._now += seconds
 
 
+class _Hub:
+    """A link and the far ends of the streams its Hub opened on it."""
+
+    link: TerminalLink
+    posted: list[TerminalArrival]
+    _ends: list[socket.socket]
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self.posted, self._ends = [], []
+        self.link = TerminalLink("okinos", self.posted.append)
+        return self
+
+    def dial(self) -> socket.socket:
+        ours, theirs = socket.socketpair()
+        self._ends.append(theirs)
+        self.link.offer(ours)
+        return theirs
+
+    def close(self) -> None:
+        self.link.close()
+        for end in self._ends:
+            end.close()
+
+
 @pytest.fixture
 def clock() -> Iterator[_Clock]:
     clock = _Clock()
@@ -43,97 +67,72 @@ def clock() -> Iterator[_Clock]:
 
 
 @pytest.fixture
-def path() -> Iterator[Path]:
-    directory = Path(tempfile.mkdtemp(prefix="lux-", dir="/tmp"))
-    yield directory / "pty.sock"
-    shutil.rmtree(directory, ignore_errors=True)
+def hub() -> Iterator[_Hub]:
+    hub = _Hub()
+    yield hub
+    hub.close()
 
 
-def _listen(path: Path) -> socket.socket:
-    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    listener.bind(str(path))
-    listener.listen(4)
-    return listener
-
-
-def _link(path: Path, *, has_replicas: bool) -> tuple[TerminalLink, Inbox]:
-    inbox = Inbox(WakeGate())
-    link = TerminalLink(inbox, lambda: path)
-    link.wanted(1, has_replicas=has_replicas)
-    return link, inbox
-
-
-def _delays(link: TerminalLink, clock: _Clock, count: int) -> list[float]:
-    """Fail ``count`` dials and return how long each put off the next."""
+def _lose_streams(hub: _Hub, clock: _Clock, count: int) -> list[float]:
+    """Close ``count`` streams and return how long each put off the next."""
     delays: list[float] = []
     for _ in range(count):
-        link.serve()
-        delays.append(link._redial.seconds_until_due())
+        far = hub.dial()
+        hub.link.serve()
+        far.close()
+        hub.link.serve()
+        delays.append(hub.link._redial.seconds_until_due())
         clock.advance(delays[-1])
     return delays
 
 
-def test_retries_back_off_to_thirty_seconds_and_post_nothing(
-    path: Path, clock: _Clock
+def test_an_idle_link_with_no_stream_posts_nothing_and_sleeps(hub: _Hub) -> None:
+    hub.link.wanted(1, has_replicas=False)
+    hub.link.serve()
+    assert (hub.posted, hub.link.seconds_until_service()) == ([], float("inf"))
+
+
+@pytest.mark.usefixtures("clock")
+def test_an_idle_link_takes_an_offered_stream_at_once(hub: _Hub) -> None:
+    hub.link.wanted(1, has_replicas=False)
+    hub.dial()
+    hub.link.serve()
+    assert hub.posted == [TerminalUp(1)]
+
+
+def test_lost_idle_streams_back_off_to_thirty_seconds(hub: _Hub, clock: _Clock) -> None:
+    hub.link.wanted(1, has_replicas=False)
+    assert _lose_streams(hub, clock, 7) == [1, 2, 4, 8, 16, 30, 30]
+
+
+def test_a_waiting_terminals_stream_is_retried_every_second(
+    hub: _Hub, clock: _Clock
 ) -> None:
-    link, inbox = _link(path, has_replicas=False)
-    assert _delays(link, clock, 8) == [1, 2, 4, 8, 16, 30, 30, 30]
-    assert inbox.drain() == ()
+    hub.link.wanted(1)
+    assert _lose_streams(hub, clock, 4) == [1, 1, 1, 1]
 
 
-def test_a_waiting_terminal_is_redialled_every_second(
-    path: Path, clock: _Clock
+def test_a_terminal_opened_during_the_backoff_takes_the_stream_at_once(
+    hub: _Hub, clock: _Clock
 ) -> None:
-    link, inbox = _link(path, has_replicas=True)
-    assert _delays(link, clock, 4) == [1, 1, 1, 1]
-    assert len(inbox.drain()) == 4
-
-
-def test_the_daemon_is_dialled_at_once_when_its_socket_appears(
-    path: Path, clock: _Clock
-) -> None:
-    link, inbox = _link(path, has_replicas=False)
-    _delays(link, clock, 6)
+    hub.link.wanted(1, has_replicas=False)
+    _lose_streams(hub, clock, 6)
     clock.advance(-29.0)  # deep inside the 30 s wait
-    listener = _listen(path)
-    try:
-        link.serve()
-        assert inbox.drain() == (TerminalUp(1),)
-    finally:
-        link.close()
-        listener.close()
+    hub.dial()
+    hub.posted.clear()
+    hub.link.serve()
+    assert hub.posted == []
+    hub.link.wanted(2)
+    hub.link.serve()
+    assert hub.posted == [TerminalUp(2)]
 
 
-def test_an_idle_link_looks_for_the_socket_each_second(
-    path: Path, clock: _Clock
-) -> None:
-    link, _inbox = _link(path, has_replicas=False)
-    _delays(link, clock, 6)
-    clock.advance(-30.0)
-    assert link.seconds_until_service() == 1.0
-
-
-def test_a_terminal_opened_during_the_backoff_dials_at_once(
-    path: Path, clock: _Clock
-) -> None:
-    link, inbox = _link(path, has_replicas=False)
-    _delays(link, clock, 6)
-    clock.advance(-29.0)
-    link.wanted(1, has_replicas=True)
-    link.serve()
-    (down,) = inbox.drain()
-    assert isinstance(down, TerminalDown)
-    assert link.seconds_until_service() <= 1.0
-
-
-def test_losing_an_open_idle_link_is_posted_once(path: Path, clock: _Clock) -> None:
-    listener = _listen(path)
-    link, inbox = _link(path, has_replicas=False)
-    link.serve()
-    listener.accept()[0].close()
-    listener.close()
-    path.unlink()
-    link.serve()
-    clock.advance(1.0)
-    link.serve()
-    assert [type(a) for a in inbox.drain()] == [TerminalUp, TerminalDown]
+@pytest.mark.usefixtures("clock")
+def test_losing_an_open_idle_stream_is_posted_once(hub: _Hub) -> None:
+    hub.link.wanted(1, has_replicas=False)
+    far = hub.dial()
+    hub.link.serve()
+    far.close()
+    hub.link.serve()
+    hub.link.serve()
+    assert [type(a) for a in hub.posted] == [TerminalUp, TerminalDown]

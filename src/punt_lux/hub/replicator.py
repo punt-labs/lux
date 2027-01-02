@@ -145,6 +145,7 @@ class HubReplicator:
         # death against a lingering in-window tally.
         quarantine.add_quarantine_cleared_observer(self._attribution.clear_tally)
         self._recovery = SendRecovery.pacing_respawns(clients, lifecycle, self._signal)
+        self._recovery.watch(self._sender.stalls)
         self._thread = None
         self._backoff = _BASE_BACKOFF_SECONDS
         # A second, independently-tuned pacer for the never-connected case.
@@ -229,7 +230,7 @@ class HubReplicator:
                 return
 
     def _tick_stability(self) -> None:
-        """Charge any death found while idle, then decay per-episode state.
+        """Judge stalls and charge deaths found while idle; decay per-episode state.
 
         A display that died while nothing was queued leaves its record on the dial;
         charging it here, every tick, means no redial can hide it. The tick reaches
@@ -237,6 +238,7 @@ class HubReplicator:
         the only replicator there is, lives on.
         """
         try:
+            self._recovery.judge_stalls()  # first: a late Display is never charged
             self._sender.charge_deaths()
             self._attribution.exit_isolation_if_stable()
             self._recovery.reset_backoff_if_stable()
@@ -297,13 +299,8 @@ class HubReplicator:
         since_gen = self._clients.reconnects.reconnect_generation
         try:
             emptied = self._sender.push(batch)
-        except DisplayNotConnectedError:
-            self._recovery.restore(batch)
-            if not batch.shutting:
-                self._disconnected_retry.wait(
-                    self._clients.reconnects, since_gen=since_gen
-                )
-            return _CycleOutcome(outcome="disconnected")
+        except DisplayNotConnectedError as cause:
+            return self._held(batch, cause, since_gen)
         except BatchSendError as exc:
             return self._recovered(batch, exc, since_gen)
         return _CycleOutcome(outcome="clean", emptied=emptied)
@@ -319,14 +316,20 @@ class HubReplicator:
         """
         try:
             self._recovery.recover(batch, failure)
-        except DisplayNotConnectedError:
-            self._recovery.restore(batch)
-            if not batch.shutting:
-                self._disconnected_retry.wait(
-                    self._clients.reconnects, since_gen=since_gen
-                )
-            return _CycleOutcome(outcome="disconnected")
+        except DisplayNotConnectedError as cause:
+            return self._held(batch, cause, since_gen)
         return _CycleOutcome(outcome="recovered")
+
+    def _held(
+        self, batch: DrainedBatch, cause: DisplayNotConnectedError, since_gen: int
+    ) -> _CycleOutcome:
+        """Keep the batch for the display's return, and wait before trying again."""
+        self._recovery.restore(batch)
+        if not batch.shutting:
+            self._disconnected_retry.wait(
+                self._clients.reconnects, since_gen=since_gen, cause=cause
+            )
+        return _CycleOutcome(outcome="disconnected")
 
     def _back_off(self) -> None:
         """Sleep the current retry delay, then grow it toward the cap."""

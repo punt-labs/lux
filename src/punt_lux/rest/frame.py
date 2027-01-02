@@ -6,9 +6,11 @@ from typing import TYPE_CHECKING, Self, final
 
 from fastapi import APIRouter
 
-from punt_lux.rest.identity import OwningScope
-from punt_lux.wire.operations import Ok
+from punt_lux.rest.identity import NamedReader, OwningScope, ReadingScope
+from punt_lux.wire.operations import Ok, OpError
+from punt_lux.wire.operations.display_frames import FrameStates
 from punt_lux.wire.operations.frame_end import FrameEndResult
+from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 
 if TYPE_CHECKING:
     from punt_lux.operations import Operations
@@ -33,6 +35,13 @@ class FrameRoutes:
         self._ops = deps.ops
         self._errors = deps.errors
         router = APIRouter(tags=["display"])
+        router.add_api_route("/frames", self.list_frames, methods=["GET"])
+        router.add_api_route(
+            "/display/frames", self.display_frames, methods=["GET"], name="list_frames"
+        )
+        router.add_api_route(
+            "/frames/{frame_id:path}", self.inspect_frame, methods=["GET"]
+        )
         # A frame's name may hold "/", so the id is matched as a path, not a segment.
         frame = "/display/frames/{frame_id:path}"
         router.add_api_route(f"{frame}/remove", self.remove_frame, methods=["POST"])
@@ -53,6 +62,27 @@ class FrameRoutes:
     def remove_frame(self, frame_id: str, scope: OwningScope) -> Ok:
         """Remove the caller's own frame content: tear down its scenes (DES-057/086)."""
         return self._errors.respond(self._ops.remove_frame(frame_id, scope=scope))
+
+    def list_frames(self, scope: NamedReader) -> RoomFrames:
+        """List frames in the caller's current Room."""
+        return self._errors.respond(self._ops.list_frames(scope=scope))
+
+    def display_frames(self, scope: ReadingScope) -> FrameStates:
+        """List the same authorized outputs using display visibility names."""
+        if scope is None:
+            return self._errors.respond(
+                OpError(code="rejected", reason="Room access unavailable")
+            )
+        result = self._ops.list_frames(scope=scope)
+        if isinstance(result, OpError):
+            return self._errors.respond(
+                OpError(code="rejected", reason="Room access unavailable")
+            )
+        return result.display_states()
+
+    def inspect_frame(self, frame_id: str, scope: NamedReader) -> FrameInspection:
+        """Inspect public content by the Hub ID returned by the listing."""
+        return self._errors.respond(self._ops.inspect_frame(frame_id, scope=scope))
 
     def end_frame(self, frame_id: str, scope: OwningScope) -> FrameEndResult:
         """End a frame as its close button does: run its end action (DES-109)."""

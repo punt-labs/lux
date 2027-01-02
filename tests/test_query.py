@@ -7,10 +7,12 @@ import tempfile
 import threading
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
 from punt_lux.hub.display_link import DisplayLink
+from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model import (
     AcceptedMessage,
@@ -24,7 +26,9 @@ from punt_lux.wire.model import (
     send_message,
 )
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from punt_lux.wire.operations import ClientList, MenuList, OpError
 from tests.link_access import shown
+from tests.placed_caller import placed_caller
 
 # ---------------------------------------------------------------------------
 # Protocol round-trip tests
@@ -33,18 +37,22 @@ from tests.link_access import shown
 
 class TestQueryProtocol:
     def test_query_request_defaults(self) -> None:
-        msg = QueryRequest(method="get_display_info")
+        msg = QueryRequest(id=1, method="get_display_info")
         assert msg.type == "query_request"
         assert msg.method == "get_display_info"
         assert msg.params == {}
 
     def test_query_request_with_params(self) -> None:
-        msg = QueryRequest(method="inspect_scene", params={"scene_id": "s1"})
+        msg = QueryRequest(id=1, method="inspect_scene", params={"scene_id": "s1"})
         assert msg.params == {"scene_id": "s1"}
 
     def test_query_request_roundtrip(self) -> None:
-        original = QueryRequest(method="inspect_scene", params={"scene_id": "test"})
+        original = QueryRequest(
+            id=7, method="inspect_scene", params={"scene_id": "test"}
+        )
         d = message_to_dict(original)
+        assert message_from_dict(d) == original
+        assert d["id"] == 7
         assert d["type"] == "query_request"
         assert d["method"] == "inspect_scene"
         assert d["params"] == {"scene_id": "test"}
@@ -54,20 +62,32 @@ class TestQueryProtocol:
         assert restored.params == {"scene_id": "test"}
 
     def test_query_request_empty_params_omitted(self) -> None:
-        original = QueryRequest(method="list_scenes")
+        original = QueryRequest(id=1, method="list_scenes")
         d = message_to_dict(original)
         assert d["type"] == "query_request"
         assert d["method"] == "list_scenes"
         assert "params" not in d
 
     def test_query_request_from_dict_missing_params(self) -> None:
-        d: dict[str, Any] = {"type": "query_request", "method": "list_scenes"}
+        d: dict[str, Any] = {"type": "query_request", "id": 1, "method": "list_scenes"}
         msg = message_from_dict(d)
         assert isinstance(msg, QueryRequest)
         assert msg.params == {}
 
+    @pytest.mark.parametrize("kind", ["query_request", "query_response"])
+    def test_a_query_message_without_a_number_is_refused(self, kind: str) -> None:
+        with pytest.raises(KeyError, match="id"):
+            message_from_dict({"type": kind, "method": "m"})
+
+    @pytest.mark.parametrize("number", [None, "1", 1.0, True])
+    def test_a_query_number_that_is_not_a_whole_number_is_refused(
+        self, number: object
+    ) -> None:
+        with pytest.raises(ValueError, match="whole number"):
+            message_from_dict({"type": "query_request", "id": number, "method": "m"})
+
     def test_query_response_defaults(self) -> None:
-        msg = QueryResponse(method="get_display_info")
+        msg = QueryResponse(id=1, method="get_display_info")
         assert msg.type == "query_response"
         assert msg.method == "get_display_info"
         assert msg.result == {}
@@ -75,18 +95,20 @@ class TestQueryProtocol:
 
     def test_query_response_with_result(self) -> None:
         msg = QueryResponse(
+            id=1,
             method="get_display_info",
             result={"backend": "opengl3", "fps": 60.0},
         )
         assert msg.result == {"backend": "opengl3", "fps": 60.0}
 
     def test_query_response_with_error(self) -> None:
-        msg = QueryResponse(method="unknown", error="Unknown method: unknown")
+        msg = QueryResponse(id=1, method="unknown", error="Unknown method: unknown")
         assert msg.error == "Unknown method: unknown"
         assert msg.result == {}
 
     def test_query_response_roundtrip(self) -> None:
         original = QueryResponse(
+            id=1,
             method="get_display_info",
             result={"backend": "opengl3", "pid": 12345},
         )
@@ -103,7 +125,7 @@ class TestQueryProtocol:
 
     def test_query_response_error_roundtrip(self) -> None:
         original = QueryResponse(
-            method="bad_method", error="Unknown method: bad_method"
+            id=1, method="bad_method", error="Unknown method: bad_method"
         )
         d = message_to_dict(original)
         assert d["error"] == "Unknown method: bad_method"
@@ -115,6 +137,7 @@ class TestQueryProtocol:
     def test_message_from_dict_recognizes_query_request(self) -> None:
         d: dict[str, Any] = {
             "type": "query_request",
+            "id": 1,
             "method": "list_clients",
             "params": {"verbose": True},
         }
@@ -126,6 +149,7 @@ class TestQueryProtocol:
     def test_message_from_dict_recognizes_query_response(self) -> None:
         d: dict[str, Any] = {
             "type": "query_response",
+            "id": 1,
             "method": "list_clients",
             "result": {"clients": []},
         }
@@ -201,20 +225,11 @@ def _serve_queries(
         send_message(conn, AcceptedMessage(seq=seq))
         if isinstance(msg, QueryRequest):
             if msg.method == "echo":
-                resp = QueryResponse(
-                    method=msg.method,
-                    result={"echo": msg.params},
-                )
+                resp = msg.answered({"echo": msg.params})
             elif msg.method == "error_test":
-                resp = QueryResponse(
-                    method=msg.method,
-                    error="deliberate test error",
-                )
+                resp = msg.failed("deliberate test error")
             else:
-                resp = QueryResponse(
-                    method=msg.method,
-                    result={"handled": True},
-                )
+                resp = msg.answered({"handled": True})
             send_message(conn, resp)
 
 
@@ -463,61 +478,95 @@ class TestTier1DisplayTools:
 
 
 class TestTier1ClientMenuTools:
-    """Test Tier 1 client and menu domain MCP tools."""
+    """The Hub keeps its inventory even when residents cannot enumerate it."""
 
-    def test_list_clients_reads_the_hub_not_the_display(self) -> None:
-        # list_clients now answers from the Hub session registry, so a down
-        # display does not make it fail — it returns the (possibly empty) list.
-        from unittest.mock import patch
-
+    def test_only_the_placed_callers_own_delivery_state_is_available(self) -> None:
         from punt_lux.tools import list_clients
-        from punt_lux.wire.operations import ClientList
+        from tests.placed_caller import unplaced_caller
 
+        with unplaced_caller():
+            assert isinstance(list_clients(own_only=True), OpError)
+        with placed_caller("other"), placed_caller("reader"):
+            result = list_clients(own_only=True)
+            assert isinstance(result, ClientList)
+            assert [row.connection_id for row in result.clients] == ["reader"]
+            assert result.clients[0].owned_scenes == []
+            assert isinstance(list_clients(), OpError)
+
+    @placed_caller()
+    def test_global_clients_stay_on_the_hub(self) -> None:
+        from punt_lux.hub import hub, hub_clients, hub_display
+        from punt_lux.operations.client_listing import ClientListing
+        from punt_lux.tools import list_clients
+
+        listing = ClientListing(
+            hub_display, hub_clients, hub, HubComposition.ports().inbox_depth
+        )
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_clients()
-        assert isinstance(result, ClientList)
+            result = listing.read()
+            assert isinstance(result, ClientList)
+            assert result.clients
+            assert list_clients() == OpError(
+                code="rejected", reason="Global inventory unavailable"
+            )
 
-    def test_list_menus_reads_the_hub_not_the_display(self) -> None:
-        # list_menus now answers from the Hub menu registry, so a down display
-        # does not make it fail — it returns the (possibly empty) menu bar.
-        from unittest.mock import patch
-
+    @placed_caller()
+    def test_global_menus_stay_on_the_hub(self) -> None:
+        from punt_lux.hub import hub_clients, hub_display, hub_lifecycle
+        from punt_lux.hub.replicator_instance import (
+            hub_callback_menus,
+            hub_menu_registry,
+            hub_replicator,
+        )
+        from punt_lux.operations.menu_arming_deps import MenuArmingDeps
+        from punt_lux.operations.menus import MenuOperations, MenuOperationsDeps
         from punt_lux.tools import list_menus
-        from punt_lux.wire.operations import MenuList
 
+        arming = MenuArmingDeps(
+            hub_lifecycle, hub_clients, HubComposition.ports().ensure_writer
+        )
+        menus = MenuOperations(
+            MenuOperationsDeps(
+                hub_menu_registry,
+                hub_replicator,
+                hub_callback_menus,
+                arming.arming(),
+                hub_display.write_lock,
+            )
+        )
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_menus()
-        assert isinstance(result, MenuList)
-
-
-# ---------------------------------------------------------------------------
-# Tier 1 event/error-domain MCP tool tests
-# ---------------------------------------------------------------------------
+            result = menus.list_menus()
+            assert isinstance(result, MenuList)
+            assert list_menus() == OpError(
+                code="rejected", reason="Global inventory unavailable"
+            )
 
 
 class TestTier1EventErrorTools:
-    """Test Tier 1 event and error introspection MCP tools."""
+    """A resident cannot inspect unattributed history, even with a down Display."""
 
+    @placed_caller()
     def test_list_recent_events_not_running(self) -> None:
-        # Proxied over luxd's one connection: a down display is a
-        # display_unavailable OpError, not a status string.
-        from unittest.mock import patch
-
         from punt_lux.tools import list_recent_events
-        from punt_lux.wire.operations import OpError
 
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_recent_events()
+            assert list_recent_events() == OpError(
+                code="rejected", reason="Display events lack Room attribution"
+            )
+            port = HubComposition.display_port()
+            result = port.query("list_recent_events", {"count": 50}).resolve()
         assert isinstance(result, OpError)
         assert result.code == "display_unavailable"
 
+    @placed_caller()
     def test_list_errors_not_running(self) -> None:
-        from unittest.mock import patch
-
         from punt_lux.tools import list_errors
-        from punt_lux.wire.operations import OpError
 
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_errors()
+            assert list_errors() == OpError(
+                code="rejected", reason="Display errors lack Room attribution"
+            )
+            port = HubComposition.display_port()
+            result = port.query("list_errors", {"count": 20}).resolve()
         assert isinstance(result, OpError)
         assert result.code == "display_unavailable"

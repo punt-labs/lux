@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url'
 import { endpoint } from '../src/hub.ts'
 import { Lux } from '../src/rpc.ts'
 import { withHost } from './host/open-code.mjs'
+import { origin, start, stop } from './host/room.mjs'
 
-const url = endpoint()
-assert.ok(url.port && url.port !== '8430', 'Use a private demo Hub')
 const plugin = process.env.LUX_TEST_PLUGIN ?? fileURLToPath(new URL('../', import.meta.url))
 const root = await mkdtemp('/tmp/lux-approval-')
+const state = join(root, 'stack.json')
+const url = endpoint(start(state).url)
+assert.ok(url.port && url.port !== '8430', 'Use a private demo Hub')
 try {
   await withHost(
     { root, plugin, url: url.href, direct: true },
@@ -71,7 +73,7 @@ try {
             await delay(80, undefined, { signal })
           }
           assert.equal(
-            (await rpc.connect({ sessionID, automatic: true }, { location, signal })).wake,
+            (await rpc.connect({ sessionID, origin, automatic: true }, { location, signal })).wake,
             true,
           )
         }
@@ -81,10 +83,11 @@ try {
           { location, signal },
         )
         assert.equal(publish.error, false, publish.text)
-        while (!resumed.results.length) {
+        while (!resumed.results.length && !signal.aborted) {
           await noPrompt()
-          await delay(50, undefined, { signal })
+          await delay(50)
         }
+        assert.ok(resumed.results.length, `Wake ${count} did not receive the published event`)
         await client.experimental.session.wait({ sessionID }, { signal })
         assert.equal(await turns(), count)
         assert.match(resumed.results[0] ?? '', /event:test\.permission\.wake/)
@@ -169,27 +172,29 @@ try {
         )
       }
       const asking = await session('Screenshot under an ask rule', 'ask')
-      let settled = false
-      const shot = asking.call('display_screenshot').finally(() => {
-        settled = true
-      })
+      const shot = asking.call('display_screenshot')
+      const finished = shot.then(
+        () => true,
+        () => true,
+      )
       // An unanswered prompt would hold the turn, so report it instead of timing out.
       const watch = async () => {
-        while (!settled) {
+        do {
           const waiting = await client.permission.list({ sessionID: asking.id })
           assert.deepEqual(waiting, [], 'OpenCode asked before a screenshot')
-          await delay(20)
-        }
+        } while (!(await Promise.race([finished, delay(20, false)])))
       }
-      const [path] = await Promise.all([shot, watch()])
-      assert.match(path, /\/screenshots\/lux-screenshot-[a-z0-9_]{8}\.png/)
+      const [taken] = await Promise.all([shot, watch()])
+      assert.match(taken, /Lux, \d+ x \d+/)
       console.log('Screenshot returned without a prompt under an ask rule')
       const denied = await session('Screenshot under a deny rule', 'deny')
       const refusal = await denied.call('display_screenshot')
-      assert.doesNotMatch(refusal, /\.png/)
+      assert.doesNotMatch(refusal, /Lux, \d+ x \d+/)
+      assert.match(refusal, /denied/i)
       console.log('Deny rule blocked the screenshot:', refusal)
     },
   )
 } finally {
+  stop(state)
   await rm(root, { recursive: true, force: true })
 }

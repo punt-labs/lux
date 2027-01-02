@@ -23,11 +23,7 @@ from punt_lux.display.connection.arrivals import (
 )
 from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.display.connection.delivery_report import DeliveryReport
-from punt_lux.display.connection.link_arrivals import (
-    TerminalDown,
-    TerminalFrames,
-    TerminalUp,
-)
+from punt_lux.display.connection.link_arrivals import HubTerminalArrival
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import (
     CallbackMenuMessage,
@@ -66,8 +62,7 @@ class _Parts:
         self.settings = MagicMock()
         self.addressing = MagicMock()
         self.queries = MagicMock()
-        self.delivery = MagicMock()
-        self.pending = MagicMock()
+        self.outbox = MagicMock()
         self.lifecycle = MagicMock()
         self.install = MagicMock(side_effect=install)
         self.errors: list[tuple[str, str, str]] = []
@@ -77,8 +72,7 @@ class _Parts:
             settings=self.settings,
             addressing=self.addressing,
             queries=self.queries,
-            delivery=self.delivery,
-            pending=self.pending,
+            outbox=self.outbox,
             lifecycle=self.lifecycle,
             install=self.install,
             record_error=lambda sev, msg, ctx: self.errors.append((sev, msg, ctx)),
@@ -90,7 +84,7 @@ class TestEveryArrivalHasAnApplier:
         dispatch = ArrivalApplier.__dict__["apply"]
         registered = set(dispatch.dispatcher.registry) - {object}
 
-        terminal = {TerminalUp, TerminalFrames, TerminalDown}
+        terminal = {HubTerminalArrival}
         assert registered == set(get_args(Arrival.__value__)) - terminal
 
     def test_an_arrival_of_no_known_kind_is_a_programmer_error(self) -> None:
@@ -142,9 +136,17 @@ class TestWhereEachArrivalGoes:
 
         parts.addressing.note_connection.assert_called_once_with(_HUB_A, str(_GEN))
 
+    def test_a_hubs_instance_id_is_noted_for_its_restart(self) -> None:
+        parts = _Parts()
+
+        parts.applier.apply(ClientIdentified(_GEN, _HUB_A, "an-id"))
+
+        instances = parts.scenes.departure.sweep.instances
+        instances.note.assert_called_once_with(_HUB_A, "an-id")
+
     def test_a_question_is_answered_by_the_queries(self) -> None:
         parts = _Parts()
-        request = QueryRequest(method="list_scenes")
+        request = QueryRequest(id=1, method="list_scenes")
 
         parts.applier.apply(QueryAsked(_GEN, request))
 
@@ -175,6 +177,7 @@ class TestADeparture:
         parts.applier.apply(ClientDeparted(_GEN, _HUB_A))
 
         parts.menus.forget_hub.assert_called_once_with(_HUB_A)
+        parts.queries.departed.assert_called_once_with(_GEN)
         parts.addressing.forget_connection.assert_called_once_with(_HUB_A, str(_GEN))
 
     def test_a_client_that_left_before_identifying_retires_no_hub(self) -> None:

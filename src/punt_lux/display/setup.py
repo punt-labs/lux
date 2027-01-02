@@ -10,7 +10,7 @@ from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.display_keys import DisplayKeys
 from punt_lux.display.keys.keymap_file import KeymapFile
-from punt_lux.display.macos import set_regular_activation_policy
+from punt_lux.display.macos import start_as_mac_app
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.settings import (
     ALWAYS_ON_TOP,
@@ -18,6 +18,7 @@ from punt_lux.display.settings import (
     SettingsFile,
     SettingsStore,
 )
+from punt_lux.display.settings.split_positions import SplitPositions
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
 from punt_lux.wire.model.elements.markdown_option_groups import (
     MarkdownDialect,
@@ -89,6 +90,11 @@ class DisplaySetup:
         store.report_unknown()
 
     @staticmethod
+    def split_positions(store: SettingsStore) -> SplitPositions:
+        """Return the divider positions, kept with the other settings."""
+        return SplitPositions(store)
+
+    @staticmethod
     def chrome(live: WindowChromeCommands, store: SettingsStore) -> RememberedChrome:
         """Return the window commands, keeping Always on Top in ``store``."""
         return RememberedChrome(live, store.choice(ALWAYS_ON_TOP))
@@ -112,6 +118,7 @@ class DisplaySetup:
         options.remember_theme = False
         options.remember_status_bar_settings = False
         params.fps_idling.fps_idle = 30.0
+        params.callbacks.setup_imgui_config = DisplaySetup.configure_imgui
         return params
 
     def addons(self) -> Any:
@@ -132,23 +139,31 @@ class DisplaySetup:
         return addons
 
     @staticmethod
-    def post_init() -> None:
+    def configure_imgui() -> None:
+        """Take Hello ImGui's own settings, without docking.
+
+        Dropping one frame on another then only moves it. Those settings turn
+        docking on, and they are applied after ``post_init``.
+        """
+        hello_imgui = import_module("imgui_bundle.hello_imgui")
         imgui = import_module("imgui_bundle.imgui")
 
-        imgui.get_io().config_flags |= imgui.ConfigFlags_.docking_enable.value
-        set_regular_activation_policy()
+        hello_imgui.imgui_default_settings.setup_default_imgui_config()
+        imgui.get_io().config_flags &= ~imgui.ConfigFlags_.docking_enable.value
+
+    @staticmethod
+    def post_init() -> None:
+        start_as_mac_app()
+        DisplayKeys.watch_window()
 
     @staticmethod
     def background(imgui: Any) -> None:
-        """Paint the desktop, then the docking host and the ambient background."""
+        """Paint the desktop, then the ambient background."""
         viewport = imgui.get_main_viewport()
         desktop = imgui.get_style().color_(imgui.Col_.docking_empty_bg)
         imgui.get_window_draw_list().add_rect_filled(
             viewport.pos,
             (viewport.pos.x + viewport.size.x, viewport.pos.y + viewport.size.y),
             imgui.get_color_u32(desktop),
-        )
-        imgui.dock_space_over_viewport(
-            flags=imgui.DockNodeFlags_.passthru_central_node.value,
         )
         render_idle(imgui)

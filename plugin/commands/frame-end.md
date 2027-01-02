@@ -6,12 +6,12 @@ allowed-tools: ["mcp__plugin_lux_lux__frame_end", "mcp__plugin_lux-dev_lux__fram
 
 # /lux:frame-end
 
-End a frame the way its close button does. A frame that removes itself on close has its scenes removed. A frame whose owner ends it (a terminal frame) has its owner asked to end it and clear its scenes; `owner_asked` means the request was handed to the owner, not that the frame has ended yet; if the owner disconnects while the request is still pending, the Hub removes the content (and keeps the end owed only if that showing is still current). A frame declared `end_action: none` is refused as `rejected`. A frame whose owner is busy is refused as `provider_unavailable`; try again.
+End a frame the way its close button does. A frame that removes itself on close has its scenes removed. An agent's frame with `frame_end_action: owner` is removed at once, and that agent's next `topic_recv` tells it. A frame whose program ends it (a terminal frame) has its owner asked to end it and clear its scenes; `owner_asked` means the request was handed to the owner, not that the frame has ended yet; if the owner disconnects while the request is still pending, the Hub removes the content (and keeps the end owed only if that showing is still current). A frame declared `end_action: none` is refused as `rejected`. A frame whose owner is busy is refused as `provider_unavailable`; try again.
 
 ## Usage
 
 - `/lux:frame-end work` — end your own frame named `work`
-- `/lux:frame-end <hub frame id>` — end any frame by the id `frame_ls` shows
+- `/lux:frame-end <hub frame id>` — use a Hub management ID. The read-only IDs from `frame_ls` are for `frame_inspect` only.
 
 ## Implementation
 

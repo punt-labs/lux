@@ -21,21 +21,23 @@ its ``field`` and ``elem`` intact.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Literal, Self, final
+from typing import TYPE_CHECKING, Literal, Self, cast, final
 
 from punt_lux.kernel.tracing import trace
+from punt_lux.wire.model.elements.draw_marks import DrawPick
 from punt_lux.wire.model.handler_decoder import FactoryRegistry, HandlerDecoder
 from punt_lux.wire.model.handlers import DecoratorRegistry
+from punt_lux.wire.model.interaction import ValueChanged
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
-    from punt_lux.wire.model.event_protocol import Handler
+    from punt_lux.wire.model.event_protocol import Event, Handler
     from punt_lux.wire.model.handlers.publish_sink import PublishSink
-    from punt_lux.wire.model.interaction import ValueChanged
 
 __all__ = [
     "ApplyPatchOnChange",
     "NoopValueHandler",
+    "RecordPickOnClick",
     "build_standalone_value_handler_decoder",
 ]
 
@@ -77,6 +79,59 @@ class ApplyPatchOnChange:
     @trace
     def __call__(self, event: ValueChanged) -> None:
         self._elem.apply_patch({self._field: event.value})
+
+
+@final
+class RecordPickOnClick:
+    """Record the clicked region as a drawing's ``picked``, on the Hub.
+
+    The value written is one only a click can make, so an agent's update cannot
+    name a choice the user never made.
+    """
+
+    __slots__ = ("_elem",)
+
+    _elem: Element
+
+    def __new__(cls, elem: Element) -> Self:
+        self = super().__new__(cls)
+        self._elem = elem
+        return self
+
+    def __reduce__(self) -> tuple[object, ...]:
+        return (object.__new__, (type(self),), {"_elem": self._elem})
+
+    def __setstate__(self, state: Mapping[str, object]) -> None:
+        for key, value in state.items():
+            object.__setattr__(self, key, value)
+
+    @classmethod
+    def first_among(
+        cls,
+        elem: Element,
+        handlers: Mapping[type[Event], list[Handler[Event]]],
+        *,
+        wanted: bool,
+    ) -> dict[type[Event], list[Handler[Event]]]:
+        """Return ``handlers`` with the recorder first, or gone when not ``wanted``.
+
+        A new dict, so a rolled-back patch gets the old handlers back.
+        """
+        clicks = cast("type[Event]", ValueChanged)
+        rebound = dict(handlers)
+        own = [cast("Handler[Event]", cls(elem))] if wanted else []
+        declared = [
+            h
+            for h in rebound.pop(clicks, [])
+            if not isinstance(cast("object", h), RecordPickOnClick)
+        ]
+        if bucket := own + declared:
+            rebound[clicks] = bucket
+        return rebound
+
+    @trace
+    def __call__(self, event: ValueChanged) -> None:
+        self._elem.apply_patch({"picked": DrawPick(str(event.value))})
 
 
 @final

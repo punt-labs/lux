@@ -1,0 +1,109 @@
+results:
+    - mission: m-2026-12-27-041
+      round: 1
+      created_at: "2026-12-27T20:24:12Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/group_codec.py
+          added: 16
+          removed: 13
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/split_pane.py
+          added: 31
+          removed: 30
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/split_pane_codec.py
+          added: 8
+          removed: 3
+        - path: src/punt_lux/display/render_loop.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/bindings.py
+          added: 7
+          removed: 4
+        - path: src/punt_lux/display/renderers/imgui/factory.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/renderers/imgui/side_split.py
+          added: 101
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/split_axis.py
+          added: 117
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/split_pane.py
+          added: 62
+          removed: 90
+        - path: src/punt_lux/display/renderers/imgui/split_ratio_store.py
+          added: 49
+          removed: 25
+        - path: src/punt_lux/display/settings/__init__.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/display/settings/split_positions.py
+          added: 57
+          removed: 0
+        - path: src/punt_lux/display/settings/store.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/setup.py
+          added: 6
+          removed: 0
+        - path: tests/render/test_split_pane_real_imgui.py
+          added: 263
+          removed: 0
+        - path: tests/test_split_pane.py
+          added: 99
+          removed: 39
+        - path: tests/wire/model/messages/test_scene_element_codec.py
+          added: 4
+          removed: 4
+      evidence:
+        - name: 'failing first: columns decode refused (split_ratio needs layout ''rows''); SplitPaneElement had no layout argument'
+          status: pass
+        - name: 'failing first: position lost across connections (273.0 != 393.0); rows split overflowed its window (7.0 != 0)'
+          status: pass
+        - name: 'pytest on split, render, table composition, group, settings, scene codec, widget state, tools: all passed (.tmp/tests.log)'
+          status: pass
+        - name: make lint type check-oo check-coupling check-suppressions passed (.tmp/checks.log)
+          status: pass
+        - name: demo stack screenshots in .tmp/shots, Dark and Light, 1200 and 600, rest and hover; saved position applied by a restarted Display
+          status: pass
+      open_questions:
+        - Two programs using the same scene id and element id share one divider position. Acceptable?
+      prose: |
+        HEAD adfc1535 (first commit 70fc028e). Not run: full make check, the drag by
+        hand in a live window, macOS. PROTOCOL_VERSION not raised.
+    - mission: m-2026-12-27-041
+      round: 2
+      created_at: "2026-12-27T20:43:40Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/side_split.py
+          added: 12
+          removed: 26
+        - path: src/punt_lux/display/renderers/imgui/split_axis.py
+          added: 55
+          removed: 31
+        - path: tests/render/test_split_pane_real_imgui.py
+          added: 73
+          removed: 0
+        - path: tests/test_split_pane.py
+          added: 18
+          removed: 37
+      evidence:
+        - name: 'failing first: a split frame''s initial size was (0.0, 0.0), not (900.0, 600.0); the rows divider was 8.0 px thick, not 1.0'
+          status: pass
+        - name: 'pytest on split, render, table composition, group, all display tests, scene codec, tools: passed (.tmp/tests.log)'
+          status: pass
+        - name: make lint type check-oo check-coupling check-suppressions passed (.tmp/checks.log)
+          status: pass
+        - name: 'demo stack with tile_frames off: side, rows and composed splits, Dark and Light, rest and hover (.tmp/shots/float-*.png)'
+          status: pass
+      prose: |
+        HEAD 9e4f7568. Also edited outside the write set: frame_presentation.py (named
+        by the leader), display/replica/frame_contents.py (holds_split, cached with
+        the other scene facts) and tests/display/replica/test_frame_contents.py
+        (walks per scene 2 to 3). Removed one test of the painted grab bar, which no
+        longer exists.

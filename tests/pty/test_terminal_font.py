@@ -55,6 +55,10 @@ def test_menlo_precedes_the_cjk_face_for_cyrillic_and_greek() -> None:
     assert paths.index(_MENLO) < paths.index(_HIRAGINO)
 
 
+def _bundled_paths() -> set[str]:
+    return {face.path for face in FallbackFonts.FACES if face.is_bundled}
+
+
 @pytest.mark.parametrize("fallbacks", [False, True])
 def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> None:
     faces = [str(file.path) for file in _FILES]
@@ -86,9 +90,9 @@ def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> 
     assert [path for path in paths if path in faces] == faces
     # each fallback file is read once, and its bytes shared by the other faces
     others = [path for path in paths if path not in faces]
-    # the bundled icons are always asked for, so that a missing file is reported
+    # the bundled faces are always asked for, so that a missing file is reported
     system = linux if fallbacks else set[str]()
-    assert sorted(others) == sorted({str(FallbackFonts.ICONS), *system})
+    assert sorted(others) == sorted({*_bundled_paths(), *system})
     assert atlas.add_font.call_count == 3 * len(others)
     for call in atlas.add_font_from_file_ttf.call_args_list:
         if call.args[0] in faces:
@@ -107,16 +111,19 @@ _SYSTEM_SYMBOLS = (
 )
 
 
-@pytest.mark.skipif(
-    not all(path.is_file() for path in _SYSTEM_SYMBOLS),
-    reason="macOS symbol fonts are not installed",
-)
 @pytest.mark.parametrize("codepoint", _SYMBOLS, ids=hex)
-@pytest.mark.usefixtures("loaded")
-def test_the_terminal_font_has_a_glyph_for_each_symbol(codepoint: int) -> None:
-    regular = font.TerminalFont.font
-    assert regular is not None
-    assert regular.is_glyph_in_font(codepoint)
+@pytest.mark.usefixtures("no_system_faces", "loaded")
+def test_the_symbols_need_no_font_from_the_system(codepoint: int) -> None:
+    for bold, italic in _STYLES:
+        with _styled(bold=bold, italic=italic):
+            assert imgui.get_font().is_glyph_in_font(codepoint)
+
+
+@pytest.fixture
+def no_system_faces(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave only the faces Lux ships, as on a machine with few fonts."""
+    bundled = tuple(face for face in FallbackFonts.FACES if face.is_bundled)
+    monkeypatch.setattr(FallbackFonts, "FACES", bundled)
 
 
 @pytest.fixture
@@ -137,8 +144,10 @@ def loaded(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     imgui.destroy_context()
 
 
-def test_the_packaged_face_carries_its_licence() -> None:
-    licence = (_REGULAR.parent / "OFL.txt").read_text(encoding="utf-8")
+@pytest.mark.parametrize("folder", ["jetbrains_mono", "noto_symbols", "noto_math"])
+def test_a_packaged_face_carries_its_licence(folder: str) -> None:
+    fonts = _REGULAR.parents[1]
+    licence = (fonts / folder / "OFL.txt").read_text(encoding="utf-8")
     assert "SIL OPEN FONT LICENSE Version 1.1" in licence
 
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from functools import singledispatchmethod
 from typing import TYPE_CHECKING, Self, final
 
@@ -28,8 +27,7 @@ if TYPE_CHECKING:
     from punt_lux.display.client_queries import ClientQueries
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.display_log import ErrorRecorder
-    from punt_lux.display.interaction_delivery import InteractionDelivery
-    from punt_lux.display.pending_interactions import PendingInteractions
+    from punt_lux.display.interaction_outbox import InteractionOutbox
     from punt_lux.display.replica import SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.menu_replica import MenuReplica
@@ -57,18 +55,16 @@ class ArrivalApplier:
     _settings: WindowSettings
     _addressing: AddressRendering
     _queries: ClientQueries
-    _delivery: InteractionDelivery
-    _pending: PendingInteractions
+    _outbox: InteractionOutbox
     _lifecycle: WindowLifecycle
     _install: Callable[[SceneArrived], None]
     _record_error: ErrorRecorder
     __slots__ = (
         "_addressing",
-        "_delivery",
         "_install",
         "_lifecycle",
         "_menus",
-        "_pending",
+        "_outbox",
         "_queries",
         "_record_error",
         "_scenes",
@@ -83,8 +79,7 @@ class ArrivalApplier:
         settings: WindowSettings,
         addressing: AddressRendering,
         queries: ClientQueries,
-        delivery: InteractionDelivery,
-        pending: PendingInteractions,
+        outbox: InteractionOutbox,
         lifecycle: WindowLifecycle,
         install: Callable[[SceneArrived], None],
         record_error: ErrorRecorder,
@@ -95,8 +90,7 @@ class ArrivalApplier:
         self._settings = settings
         self._addressing = addressing
         self._queries = queries
-        self._delivery = delivery
-        self._pending = pending
+        self._outbox = outbox
         self._lifecycle = lifecycle
         self._install = install
         self._record_error = record_error
@@ -139,9 +133,13 @@ class ArrivalApplier:
     @apply.register
     def _identified(self, arrival: ClientIdentified) -> None:
         self._addressing.note_connection(arrival.hub, str(arrival.generation))
+        self._scenes.departure.sweep.instances.note(
+            arrival.hub, arrival.hub_instance_id
+        )
 
     @apply.register
     def _departed(self, arrival: ClientDeparted) -> None:
+        self._queries.departed(arrival.generation)
         self._scenes.reassign_scenes_of(
             arrival.generation.value, ClientGeneration.orphan().value
         )
@@ -149,6 +147,8 @@ class ArrivalApplier:
             return
         self._menus.forget_hub(arrival.hub)
         self._addressing.forget_connection(arrival.hub, str(arrival.generation))
+        if arrival.hub not in arrival.live_hubs:
+            self._scenes.departure.sweep.depart(arrival.hub)
 
     @apply.register
     def _asked(self, arrival: QueryAsked) -> None:
@@ -156,10 +156,7 @@ class ArrivalApplier:
 
     @apply.register
     def _delivered(self, arrival: DeliveryReport) -> None:
-        evicted = self._delivery.apply_outcomes(
-            self._pending, arrival.outcomes, time.monotonic()
-        )
-        self._scenes.compensate(evicted)
+        self._outbox.apply_delivery(arrival)
 
     @apply.register
     def _failed(self, arrival: ConnectionsFailed) -> None:

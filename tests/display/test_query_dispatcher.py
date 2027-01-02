@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from punt_lux.display.display_log import DisplayLog
 from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
-from punt_lux.wire.model import QueryResponse, SceneMessage, TextElement
+from punt_lux.wire.model import QueryRequest, QueryResponse, SceneMessage, TextElement
 
 
 def _make_dispatcher(scenes: SceneReplica | None = None) -> QueryRouter:
@@ -45,6 +47,23 @@ class TestDispatchKnownMethod:
         assert resp.method == "echo"
         assert resp.result == {"echo": {"key": "value"}}
         assert resp.error is None
+
+
+class TestAResponseCarriesItsRequestsNumber:
+    @pytest.mark.parametrize("method", ["works", "boom", "no_such_method"])
+    def test_the_number_is_echoed_however_the_query_ends(self, method: str) -> None:
+        qd = _make_dispatcher()
+
+        def boom() -> dict[str, Any]:
+            msg = "no such thing"
+            raise ValueError(msg)
+
+        qd.register_handler("works", dict)
+        qd.register_handler("boom", boom)
+
+        response = qd.respond(QueryRequest(id=12, method=method))
+
+        assert response.id == 12
 
 
 class TestAHandlerThatRaises:

@@ -122,6 +122,11 @@ flow through the Hub's authoritative UI model and the Display's replicated
 copy; pub-sub exists so apps and agents can react to those state changes or to
 other non-UI triggers.
 
+A control changes its own state before anything is published. A checkbox's
+built-in handler sets its value in the Hub, and a drawing's sets the region the
+user picked; the declared publish runs after that. The user sees the result
+whether or not an agent is listening, and the Display decides nothing.
+
 ## Where Behavior Lives
 
 Lux allows a spectrum:

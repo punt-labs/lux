@@ -198,13 +198,27 @@ class ClientIdentity(BaseModel):
         return ConnectionSeed(self.model_dump()).connection_id
 
     @classmethod
-    def terminal_daemon(cls, lease_ttl: float) -> Self:
-        """Return the identity ``luxd-pty`` declares to the Hub."""
+    def terminal_daemon(cls, lease_ttl: float, socket: str = "") -> Self:
+        """Return the identity ``luxd-pty`` declares to the Hub.
+
+        Each service is its own Hub client, so one never takes another's windows
+        for its own. ``socket`` names where a service listens apart from the
+        default; blank is the default one, whose connection id must not change.
+        """
         return cls(
             kind="app",
-            name=_TERMINAL_DAEMON_NAME,
+            name=f"{_TERMINAL_DAEMON_NAME} {socket}".rstrip(),
             lease_ttl=lease_ttl,
             friendly=_TERMINAL_DAEMON_FRIENDLY,
+        )
+
+    @property
+    def is_terminal_daemon(self) -> bool:
+        """Whether this is the terminal service's declared menu identity."""
+        return (
+            self.kind == "app"
+            and self.name.partition(" ")[0] == _TERMINAL_DAEMON_NAME
+            and self.checkout is None
         )
 
     def listed_as(self, fallback: str) -> str:

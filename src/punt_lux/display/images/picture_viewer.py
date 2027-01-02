@@ -25,7 +25,9 @@ class PictureViewer:
     A viewer given the *window* takes all the room left in it. One given what is
     *left* opens at its own size, then takes what the rest of the window does not
     use. One given its *own* room takes the picture's width, or less, and a
-    height of the same shape, so it lays out beside its neighbours.
+    height of the same shape, so it lays out beside its neighbours. While the
+    window is sizing itself, a viewer given the window asks for a large box of
+    the picture's shape, which the window then takes its own size from.
     """
 
     _WHEEL_STEP: ClassVar[float] = 1.15
@@ -36,6 +38,8 @@ class PictureViewer:
     _TALL_EMS: ClassVar[float] = 18.0
     # Less room than this is not worth filling: a picture stacked under another.
     _LEAST_FILL_EMS: ClassVar[float] = 8.0
+    # The share of the screen asked for, under the cap a window opens within.
+    _OPENING_FILL: ClassVar[float] = 0.7
 
     _view: PictureView
     __slots__ = ("_view",)
@@ -59,11 +63,25 @@ class PictureViewer:
         )
 
     def paint(
-        self, texture: int, source: str, picture: Extent, *, room: PictureRoom
+        self,
+        texture: int,
+        source: str,
+        picture: Extent,
+        *,
+        room: PictureRoom,
+        below: float = 0.0,
     ) -> None:
-        """Paint the buttons, then the picture under them."""
+        """Paint the buttons, then the picture under them.
+
+        Args:
+            texture: The uploaded picture.
+            source: The picture's path or inline data.
+            picture: Its size in pixels.
+            room: What it may take of its window.
+            below: The height a picture given the window leaves under itself.
+        """
         bar = self.toolbar()
-        canvas = self._canvas(picture, bar, room)
+        canvas = self._canvas(picture, bar, room, below)
         self._view.show(source, picture, canvas)
         self._paint_buttons()
         corner = imgui.get_cursor_screen_pos()
@@ -71,25 +89,65 @@ class PictureViewer:
         self._follow_pointer(corner)
         self._paint_picture(texture, corner, canvas)
 
-    def _canvas(self, picture: Extent, bar: Extent, room: PictureRoom) -> Extent:
+    def _canvas(
+        self, picture: Extent, bar: Extent, room: PictureRoom, below: float
+    ) -> Extent:
+        # A table's columns have their widths already, so only outside one can a
+        # picture widen the window that is sizing itself.
+        context = LiveContext()
+        if room == "window" and context.is_fitting_content and not context.is_in_table:
+            return self._opening(picture, bar)
         avail = imgui.get_content_region_avail()
-        em = imgui.get_font_size()
-        left = avail.y - bar.height
-        if room == "window" and left >= self._LEAST_FILL_EMS * em:
-            return Extent(max(avail.x, bar.width), left)
+        left = avail.y - bar.height - below
+        least = self._LEAST_FILL_EMS * imgui.get_font_size()
+        if room == "window" and left >= least:
+            # With something under it, the box ends where the picture does,
+            # so what follows stays with it.
+            if below:
+                across = Extent(max(avail.x, 1.0), left)
+                left = picture.scaled(picture.fit_scale(across)).height
+            return Extent(max(avail.x, bar.width), float(int(left)))
         if room == "left" and (last := self._view.room):
-            natural = self._scaled_into(picture, self._WIDE_EMS * em).height
-            height = self._view.share.height(
-                last.height, natural=natural, least=self._LEAST_FILL_EMS * em
-            )
-            return Extent(max(avail.x, bar.width), float(int(height)))
+            return self._leftover(picture, bar, last)
+        return self._own(picture, bar, room)
+
+    def _leftover(self, picture: Extent, bar: Extent, last: Extent) -> Extent:
+        """Return what the rest of the window left over in the ``last`` frame."""
+        em = imgui.get_font_size()
+        natural = self._scaled_into(picture, self._WIDE_EMS * em).height
+        height = self._view.share.height(
+            last.height, natural=natural, least=self._LEAST_FILL_EMS * em
+        )
+        width = imgui.get_content_region_avail().x
+        return Extent(max(width, bar.width), float(int(height)))
+
+    def _own(self, picture: Extent, bar: Extent, room: PictureRoom) -> Extent:
+        """Return the picture-shaped box a viewer opens at, or keeps."""
+        wide = imgui.get_content_region_avail().x
         # A window fitting itself has no width yet to take a share of.
         is_fitting = LiveContext().is_fitting_content
-        widest = self._WIDE_EMS * em if is_fitting else avail.x
+        widest = self._WIDE_EMS * imgui.get_font_size() if is_fitting else wide
         shown = self._scaled_into(picture, widest)
         # A picture alone centres in the whole width, however little height.
-        width = avail.x if room == "window" else shown.width
+        width = wide if room == "window" else shown.width
         return Extent(max(width, bar.width), max(shown.height, 1.0))
+
+    def _opening(self, picture: Extent, bar: Extent) -> Extent:
+        """Return the box to ask a window for: large, and on screen if it can be."""
+        screen = imgui.get_main_viewport().work_size
+        pad = imgui.get_style().window_padding
+        # What is already above the picture: title, tabs, a caption.
+        above = imgui.get_cursor_screen_pos().y - imgui.get_window_pos().y
+        limit = Extent(
+            screen.x * self._OPENING_FILL - 2 * pad.x,
+            screen.y * self._OPENING_FILL - above - bar.height - pad.y,
+        )
+        shown = picture.scaled(picture.fit_scale(limit))
+        # A short screen scrolls the window rather than shrink the picture.
+        least = self._scaled_into(picture, self._WIDE_EMS * imgui.get_font_size())
+        if least.width > shown.width:
+            shown = least
+        return Extent(max(shown.width, bar.width), max(shown.height, 1.0))
 
     def _scaled_into(self, picture: Extent, wide: float) -> Extent:
         """Return ``picture`` no wider than ``wide``, nor taller than the most."""

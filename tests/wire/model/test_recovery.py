@@ -21,6 +21,7 @@ attribution are deterministic without a real sleep.
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, Literal, Self, cast
 
 import pytest
@@ -152,9 +153,9 @@ class _FakeLifecycle:
         self.provider = None
         return self
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+    def reap_unless(self, abandon: Callable[[int], bool], timeout: float = 2.0) -> bool:
         """Ask, then kill, as the real reap does under its lock."""
-        if abandon():
+        if abandon(os.getpid()):
             return False
         self.reap(timeout)
         return True
@@ -362,7 +363,7 @@ def test_recovery_with_no_dial_drops_nothing_but_still_reconnects() -> None:
 
 
 def test_a_dial_the_hub_retired_is_reconnected_without_blaming_a_scene() -> None:
-    # The Hub's own policy ended the dial (a query timeout, a reply out of order):
+    # The Hub's own policy ended the dial (a reply out of order):
     # the display did not die, so no strike, no reap, no drop of a dial already gone.
     recovery, provider, lifecycle, signal, attribution = _recovery()
     recovery.recover(_BATCH, BatchSendError(HubRetiredError("retired"), _DIAL))

@@ -1,11 +1,10 @@
 ---
 name: scene-files
 description: >
-  Browse a directory in the Lux window as a file tree with a preview panel: open
-  folders to list them, click a file to see it. Use when the user asks to "browse
-  files", "show the file tree", "file browser", "explore this directory", or wants
-  to look through a project folder without a terminal. Folders load when opened,
-  so a large directory stays fast.
+  Build your own file tree with a preview panel in the Lux window, answering each
+  click yourself. Use only when the user wants a tree you control, such as one
+  that lists chosen files or shows your notes beside each, or when Files is not
+  running. To open or browse a file or folder on disk, use files-open instead.
 allowed-tools:
   - Read
   - Glob
@@ -25,6 +24,10 @@ allowed-tools:
 ---
 
 # /lux:scene-files — File Browser
+
+To open or browse something on disk, use `/lux:files-open`: one call, and Files
+answers the clicks. Use this skill for a tree you control yourself, or when Files
+is not running.
 
 Show a directory as a `tree` beside a preview panel. The Display never reads a
 file: you list every folder and read every preview, and send them as scene

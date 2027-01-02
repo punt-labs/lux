@@ -18,11 +18,13 @@ from imgui_bundle import ImVec2
 if TYPE_CHECKING:
     from punt_lux.display.replica import Frame, SceneReplica
 
+from punt_lux.display.theme.look_dot import LookDot
 from punt_lux.display.theme.scale import Scale
 
 __all__ = ["DockPill"]
 
 _TEXT_PAD = 8.0
+_DOT_GAP = 5.0  # between the dot and the title
 
 
 @final
@@ -34,7 +36,8 @@ class DockPill:
     _title: str
     _low: ImVec2
     _high: ImVec2
-    __slots__ = ("_frame", "_high", "_imgui", "_low", "_title")
+    _is_marked: bool  # a dot leads the title
+    __slots__ = ("_frame", "_high", "_imgui", "_is_marked", "_low", "_title")
 
     def __new__(
         cls, imgui: Any, frame: Frame, title: str, low: ImVec2, high: ImVec2
@@ -45,6 +48,7 @@ class DockPill:
         self._title = title
         self._low = low
         self._high = high
+        self._is_marked = False
         return self
 
     @classmethod
@@ -61,6 +65,14 @@ class DockPill:
         return cls(
             imgui, frame, title, anchor, ImVec2(anchor.x + width, anchor.y + height)
         )
+
+    def marked(self) -> Self:
+        """Return this pill with a dot before its title, wide enough for both."""
+        extra = LookDot.radius() * 2.0 + Scale.px(_DOT_GAP)
+        high = ImVec2(self._high.x + extra, self._high.y)
+        pill = type(self)(self._imgui, self._frame, self._title, self._low, high)
+        pill._is_marked = True
+        return pill
 
     @property
     def right(self) -> float:
@@ -85,8 +97,13 @@ class DockPill:
         edge = style.color_(imgui.Col_.border)
         draw.add_rect(self._low, self._high, imgui.get_color_u32(edge))
         text = imgui.calc_text_size(self._title)
+        left = self._low.x + Scale.px(_TEXT_PAD)
+        if self._is_marked:
+            middle = (self._low.y + self._high.y) * 0.5
+            LookDot(imgui).paint(draw, left + LookDot.radius(), middle)
+            left += LookDot.radius() * 2.0 + Scale.px(_DOT_GAP)
         draw.add_text(
-            ImVec2(self._low.x + Scale.px(_TEXT_PAD), self._middle(text.y)),
+            ImVec2(left, self._middle(text.y)),
             imgui.get_color_u32(style.color_(imgui.Col_.text)),
             self._title,
         )

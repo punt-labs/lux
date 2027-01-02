@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from tests.picture_double import picture_payload
+
 from .exerciser import ToolExerciser
 from .snapshot import Snapshot
 
@@ -338,7 +340,7 @@ INTROSPECTION_SCENARIOS: tuple[Scenario, ...] = (
         },
     ),
     Scenario(
-        name="screenshot-path",
+        name="screenshot-picture",
         tool="screenshot",
         inputs={},
         setup={
@@ -346,7 +348,7 @@ INTROSPECTION_SCENARIOS: tuple[Scenario, ...] = (
             "client": {
                 "query": {
                     "method": "screenshot",
-                    "result": {"path": "/tmp/lux-screenshots/a.png"},
+                    "result": picture_payload(),
                 }
             },
         },
@@ -587,6 +589,27 @@ SERVICE_SCENARIOS: tuple[Scenario, ...] = (
             "display_running": False,
             "session_key": "corpus-terminal-launcher-remove",
             "identified": True,
+        },
+    ),
+    Scenario(
+        name="board-read-unplaced",
+        tool="board_read",
+        inputs={},
+        setup={"display_running": False, "session_key": "corpus-board-read"},
+    ),
+    Scenario(
+        name="board-append-unplaced",
+        tool="board_append",
+        inputs={"post": {"request_id": "one", "kind": "note", "payload": {}}},
+        setup={"display_running": False, "session_key": "corpus-board-append"},
+    ),
+    Scenario(
+        name="files-open-unidentified",
+        tool="files_open",
+        inputs={"path": "/srv/project/notes.md"},
+        setup={
+            "display_running": False,
+            "session_key": "corpus-files-open-unidentified",
         },
     ),
 )

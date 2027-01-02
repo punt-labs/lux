@@ -8,7 +8,6 @@ Domain state lives in ``punt_lux.hub``; this module bootstraps transport.
 
 from __future__ import annotations
 
-import argparse
 import logging
 import os
 import sys
@@ -21,14 +20,17 @@ import uvicorn
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
+from punt_lux.hub.cross_host_link import CrossHostEndpoint
+from punt_lux.hub.hub_command import run_hub_command
+from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.mcp_transport import McpHttpTransport
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
+from punt_lux.hub.wake_transport import WakeTransport
 from punt_lux.hub.ws_transport import HubListenTransport
 from punt_lux.kernel.hub_defaults import DEFAULT_HUB_PORT
-from punt_lux.kernel.logging_config import process_diagnostics
 from punt_lux.rest import HubHealth, RestSurface
-from punt_lux.service.proctitle import set_process_title
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +46,11 @@ def build_app(
     """Build the FastAPI application luxd serves.
 
     A factory so tests can construct the app without uvicorn. The
-    streamable-HTTP MCP leg, the typed REST surface, and the persistent
-    WebSocket listen leg (``/ws``) all mount beside each other on one app.
-    The caller's lifespan is the outer scope, so a session's cleanup
-    cascade still reaches the display through the still-live replicator.
+    streamable-HTTP MCP leg, the typed REST surface, and the
+    WebSocket legs (``/ws`` to listen, ``/wake`` for notices) all mount
+    beside each other on one app. The caller's lifespan is the outer scope,
+    so a session's cleanup cascade still reaches the display through the
+    still-live replicator.
     """
     transport = McpHttpTransport()
 
@@ -67,6 +70,7 @@ def build_app(
         allow_methods=["GET", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
+    app.add_middleware(TerminalMaintenance)
     app.add_middleware(LoopbackGuard, policy=LoopbackTransportPolicy())
 
     async def _health_route() -> HubHealth:
@@ -76,7 +80,9 @@ def build_app(
     app.add_api_route("/health", _health_route, methods=["GET"])
     transport.mount(app)
     RestSurface.for_hub().mount(app)
+    HubComposition.bind_path_opener()
     HubListenTransport.for_hub().mount(app)
+    WakeTransport.for_hub(transport.serves).mount(app)
     return app
 
 
@@ -128,6 +134,8 @@ class _ServerConfig:
 def serve(
     host: str = "127.0.0.1",
     port: int = DEFAULT_HUB_PORT,
+    *,
+    remote_display: CrossHostEndpoint | None = None,
 ) -> None:
     """Start the luxd hub. Blocks until shutdown.
 
@@ -142,7 +150,11 @@ def serve(
         )
         raise SystemExit(2)
 
+    from punt_lux.hub.board_sync import BoardSync
     from punt_lux.hub.hub_lifespan import HubLifespan
+    from punt_lux.hub.hub_store_factory import hub_display
+    from punt_lux.hub.mesh.live_presence import LivePresence
+    from punt_lux.hub.peripherals import display_clients
     from punt_lux.hub.start_settings import StartSettings
     from punt_lux.kernel.hub_paths import HubPaths
 
@@ -152,8 +164,27 @@ def serve(
         logger.critical("luxd cannot start: %s", error)
         sys.stderr.write(f"luxd: {error}\n")
         raise SystemExit(1) from error
-    lifespan = HubLifespan(HubPaths())
-    app = build_app(lifespan=lifespan.run)
+    paths = HubPaths()
+    lifespan = HubLifespan(paths, remote_display)
+
+    @asynccontextmanager
+    async def running(app: FastAPI) -> AsyncGenerator[None]:
+        async with lifespan.run(app):
+            if remote_display is None:
+                yield
+            else:
+                board = BoardSync(HubComposition.ports().board().store)
+                frames = HubComposition.sharing().peers
+                with LivePresence(
+                    hub_display.rooms, board, reads=frames
+                ).running() as dispatch:
+                    controls = remote_display.mesh_controls(
+                        display_clients.announce_mesh, dispatch=dispatch
+                    )
+                    async with controls.running():
+                        yield
+
+    app = build_app(lifespan=running)
 
     config = _ServerConfig(app, host, port).config()
     server = uvicorn.Server(config)
@@ -180,10 +211,4 @@ def serve(
 
 def main() -> None:
     """Boot the Hub daemon and its HTTP MCP server with shared diagnostics."""
-    parser = argparse.ArgumentParser(description="Lux session hub daemon")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind address")
-    parser.add_argument("--port", type=int, default=DEFAULT_HUB_PORT, help="Bind port")
-    args = parser.parse_args()
-    with process_diagnostics("daemon", "luxd-hub"):
-        set_process_title("luxd-hub")
-        serve(host=args.host, port=args.port)
+    run_hub_command(serve)

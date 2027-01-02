@@ -57,7 +57,7 @@ def hub(sandbox: Sandbox) -> Iterator[HubWindows]:
     process = HubProcess.with_production_grace(sandbox)
     try:
         process.wait_listening()
-        yield HubWindows()
+        yield HubWindows(sandbox.daemon_socket)
     finally:
         process.stop()
 

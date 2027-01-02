@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, Self
@@ -90,12 +91,14 @@ class OperatorFiles:
 
 @pytest.fixture
 def x_tools() -> None:
-    """Require Xvfb, xdotool and ImageMagick; fail in CI, skip elsewhere."""
+    """Require Xvfb, xdotool and ImageMagick; fail in Linux CI, skip elsewhere."""
+    if sys.platform != "linux":
+        pytest.skip("The isolated demo stack requires Linux /proc (PL-2885)")
     missing = [t for t in X_TOOLS if shutil.which(t) is None]
     if not missing:
         return
     reason = f"demo stack needs {', '.join(missing)} on PATH"
-    if os.environ.get("CI"):
+    if os.environ.get("CI") and sys.platform == "linux":
         pytest.fail(f"{reason}; the CI integration job must install them")
     pytest.skip(reason)
 
@@ -169,6 +172,43 @@ def test_terminate_kills_the_group_after_its_leader_exited() -> None:
     assert group.group_alive()
     assert group.terminate()
     assert not group.group_alive()
+
+
+# The main thread ends and leaves a zombie in /proc while another keeps the
+# process, and every socket it holds, alive.
+_OUTLIVED_BY_A_THREAD = """
+import ctypes, sys, threading, time
+threading.Thread(target=time.sleep, args=(60,)).start()
+sys.stdin.readline()
+ctypes.CDLL(None).pthread_exit(None)
+"""
+
+
+@needs_proc
+def test_a_process_is_not_gone_while_any_of_its_threads_runs() -> None:
+    child = subprocess.Popen(
+        [sys.executable, "-c", _OUTLIVED_BY_A_THREAD],
+        stdin=subprocess.PIPE,
+        start_new_session=True,
+    )
+    try:
+        process = StackProcess.of(child.pid)
+        assert child.stdin is not None
+        child.stdin.write(b"\n")
+        child.stdin.close()
+        stat = Path(f"/proc/{child.pid}/stat")
+        deadline = time.monotonic() + 10
+        while stat.read_text().rsplit(")", 1)[1].split()[0] != "Z":
+            assert time.monotonic() < deadline, "the main thread never ended"
+            time.sleep(0.01)
+        assert not process.is_gone()
+        assert process.group_alive()
+        assert process.identity() == "same"
+        assert process.terminate()
+        assert process.is_gone()
+    finally:
+        child.kill()
+        child.wait()
 
 
 @needs_proc
@@ -264,6 +304,24 @@ def test_start_also_records_the_state_inside_the_stack_root(
 
 
 @pytest.mark.integration
+def test_demo_room_shows_and_inspects_an_interactive_scene(
+    stack: tuple[StackState, Path, tuple[int | None, bool, int | None]],
+    tmp_path: Path,
+) -> None:
+    state, _, _ = stack
+    driver = StackDriver(state)
+    elements = tmp_path / "dialog.json"
+    elements.write_text(json.dumps(DIALOG))
+    driver.show("proof", elements)
+    assert json.loads(driver.inspect("proof", geometry=False))["scene_id"] == "proof"
+    x, y = driver.element_center("proof", "cancel")
+    assert x > 0 and y > 0
+    assert [s["local_id"] for s in json.loads(driver.scenes())["scenes"]] == ["proof"]
+    driver.click_element("proof", "cancel")
+    assert json.loads(driver.scenes())["scenes"] == []
+
+
+@pytest.mark.integration
 def test_cancel_click_reaches_the_isolated_hub(
     stack: tuple[StackState, Path, tuple[int | None, bool, int | None]],
     tmp_path: Path,
@@ -275,6 +333,11 @@ def test_cancel_click_reaches_the_isolated_hub(
     driver.show("demo-dialog", elements)
     driver.click_element("demo-dialog", "cancel", expect_event=True)
 
+    assert json.loads(driver.events(0))["events"] == []
+    assert (
+        json.loads(driver.events(200))["events"]
+        == json.loads(driver.events(1))["events"]
+    )
     events = json.loads(driver.events(10))["events"]
     assert [(e["element_id"], e["event_kind"]) for e in events] == [
         ("cancel", "button_clicked")
@@ -433,6 +496,56 @@ def test_element_center_reports_what_is_wrong(
     element = "b" if "malformed" in message else "missing"
     with pytest.raises(StackError, match=message):
         _driver(tmp_path, monkeypatch).element_center("scene", element)
+
+
+@pytest.mark.parametrize(
+    "listing",
+    ["{}", '{"frames": [], "scenes": [{}]}', '{"frames": [], "scenes": [null]}'],
+)
+def test_malformed_listing_is_a_stack_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listing: str
+) -> None:
+    def answer(_self: StackDriver, *_args: str) -> str:
+        return listing
+
+    monkeypatch.setattr(StackDriver, "_lux", answer)
+    with pytest.raises(StackError, match="scene list"):
+        _driver(tmp_path, monkeypatch).scenes()
+
+
+def test_missing_show_command_gives_install_hint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "source.json"
+    source.write_text("{}")
+    with pytest.raises(StackError, match="not found; install"):
+        _driver(tmp_path, monkeypatch, tmp_path).show("proof", source)
+
+
+def test_show_only_retries_inspection_for_a_missing_scene(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "source.json"
+    source.write_text("{}")
+    lux = tmp_path / "lux"
+    calls = tmp_path / "calls"
+    lux.write_text(f"""#!{sys.executable}
+import sys, pathlib
+calls = pathlib.Path({str(calls)!r})
+with calls.open('a') as log:
+    print(sys.argv[2], file=log)
+if sys.argv[2] == 'show':
+    print('shown')
+elif len(calls.read_text().splitlines()) == 2:
+    sys.exit('{{"code":"not_found","reason":"pending"}}')
+else:
+    sys.exit('{{"code":"rejected","reason":"not_found"}}')
+""")
+    lux.chmod(0o755)
+    monkeypatch.setattr("tools.demo_stack.driver.PAINT_WAIT", 1)
+    with pytest.raises(StackError, match="rejected"):
+        _driver(tmp_path, monkeypatch, tmp_path).show("proof", source)
+    assert calls.read_text().splitlines() == ["show", "inspect", "inspect"]
 
 
 def test_a_missing_binary_names_the_package_to_install(

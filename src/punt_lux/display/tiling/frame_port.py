@@ -2,16 +2,36 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
+    from punt_lux.display.tiling.place_memory import PlaceMemory
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
 __all__ = ["FramePort"]
+
+
+@runtime_checkable
+class PlacementSink(Protocol):
+    """A connected frame provider that also reports assignments."""
+
+    def reconcile(self, memory: PlaceMemory) -> None:
+        """Publish the current decisions."""
+
+    def initial_room(self, frame: HubScopedKey) -> str | None:
+        """Return the Hub's creation-time assignment for an arriving window."""
+
+    def generation(self, frame: HubScopedKey) -> FrameGeneration:
+        """Identify the showing that arrived."""
+        ...
+
+    def restore(self, frame: HubScopedKey) -> None:
+        """Restore saved visibility without issuing a user raise."""
 
 
 class FramePort(Protocol):
@@ -23,6 +43,10 @@ class FramePort(Protocol):
 
     def can_end(self, frame: HubScopedKey) -> bool:
         """Return whether ``frame`` declares an end action."""
+        ...
+
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """Return whether the frame shows a terminal, which the person opened."""
         ...
 
     def floats_by_default(self, frame: HubScopedKey) -> bool:
@@ -40,9 +64,12 @@ class FramePort(Protocol):
         ...
 
     def rename(
-        self, session: str, label: str, answer: Callable[[RenameAnswer], None]
+        self,
+        terminal: HubScopedKey,
+        label: str,
+        answer: Callable[[RenameAnswer], None],
     ) -> None:
-        """Ask the terminal daemon to name ``session``."""
+        """Ask the owning Hub's terminal daemon to name ``terminal``."""
         ...
 
     def retitle(self, frame: HubScopedKey, title: str) -> None:

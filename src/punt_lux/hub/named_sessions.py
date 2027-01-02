@@ -22,6 +22,7 @@ from punt_lux.hub.project_key import ProjectKey
 from punt_lux.hub.roster_name import RosterName
 from punt_lux.kernel.local_host import LocalHost
 from punt_lux.wire.model.top_menu import TopMenu
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_roster import RosterNames
     from punt_lux.hub.client_session import ClientSession
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.session_callback import SessionCallback
 
 __all__ = ["NamedGroup", "NamedSession", "NamedSessions"]
@@ -41,7 +43,17 @@ class NamedSession:
     _connection_id: ConnectionId
     _name: RosterName
     _session: ClientSession
-    __slots__ = ("_connection_id", "_name", "_session")
+    _folder: str
+    _menu_identity: ClientIdentity | None
+    _callbacks: tuple[SessionCallback, ...]
+    __slots__ = (
+        "_callbacks",
+        "_connection_id",
+        "_folder",
+        "_menu_identity",
+        "_name",
+        "_session",
+    )
 
     def __new__(
         cls,
@@ -53,7 +65,33 @@ class NamedSession:
         self._connection_id = connection_id
         self._name = name
         self._session = session
+        self._menu_identity = session.identity
+        self._folder = ""
+        self._callbacks = session.callbacks
         return self
+
+    def menu_parts(self) -> Iterator[NamedSession]:
+        """Split launcher placement without changing the connection that owns clicks."""
+        identity = self._session.identity
+        if identity is None or not identity.is_terminal_daemon or not self.callbacks:
+            yield self
+            return
+        for (folder, project), callbacks in self._destinations().items():
+            part = NamedSession(self._connection_id, self._name, self._session)
+            if project:
+                part._menu_identity = identity.model_copy(update={"repo": project})
+            part._folder = folder if folder != self.project else ""
+            part._callbacks = tuple(callbacks)
+            yield part
+
+    def _destinations(self) -> dict[tuple[str, str], list[SessionCallback]]:
+        parts: dict[tuple[str, str], list[SessionCallback]] = {}
+        for callback in self.callbacks:
+            location = (self.project, "")
+            if LauncherCallback.is_named(callback.id):
+                location = (callback.folder or self.project, callback.project)
+            parts.setdefault(location, []).append(callback)
+        return parts
 
     @property
     def connection_id(self) -> ConnectionId:
@@ -96,19 +134,23 @@ class NamedSession:
         session shares it, it does not change when one of them leaves, and the
         per-machine numbering is left to number it.
         """
-        identity = self._session.identity
+        identity = self._menu_identity
         if identity is None:
             return self._name.base
         if identity.checkout is None:
-            return identity.listed_as(self._name.base)
+            return self._folder or identity.listed_as(self._name.base)
         return identity.project_name
 
     @property
     def project_key(self) -> ProjectKey:
         """The submenu this client's commands go under, apart from its name."""
-        identity = self._session.identity
+        identity = self._menu_identity
         if identity is None:
             return ProjectKey(("anonymous", str(self._connection_id)))
+        if self._folder:
+            return ProjectKey(
+                ("session", "folder", str(self._connection_id), self._folder)
+            )
         return ProjectKey.of(self._connection_id, identity)
 
     @property
@@ -117,7 +159,7 @@ class NamedSession:
 
         An anonymous session declared no repository, so it is read as a service.
         """
-        identity = self._session.identity
+        identity = self._menu_identity
         return TopMenu.SERVICES if identity is None else TopMenu.of(identity)
 
     @property
@@ -129,7 +171,7 @@ class NamedSession:
     @property
     def callbacks(self) -> tuple[SessionCallback, ...]:
         """The commands this client registered, in registration order."""
-        return self._session.callbacks
+        return self._callbacks
 
     @property
     def session(self) -> ClientSession:
@@ -213,7 +255,8 @@ class NamedSessions:
         """
         groups: dict[ProjectKey, list[NamedSession]] = {}
         for named in self.commanding():
-            groups.setdefault(named.project_key, []).append(named)
+            for part in named.menu_parts():
+                groups.setdefault(part.project_key, []).append(part)
         for members in groups.values():
             yield NamedGroup(tuple(members))
 

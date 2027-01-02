@@ -55,7 +55,7 @@
 \section{Overview}
 % ===================================================================
 
-Lux is a visual output window for Claude Code agents and local
+Lux is a visual output window for agents and local
 applications.  An agent or an app describes a user interface as a tree of
 typed JSON elements and submits it to Lux; Lux installs that interface in
 one authoritative store and renders it in a native ImGui window.
@@ -93,7 +93,21 @@ A third daemon, \tool{luxd-pty}, runs terminal sessions for the
 service) and \path{packages/punt-lux-client/src/punt_lux/} (\texttt{kernel/},
 \texttt{wire/}, \texttt{client/}, \texttt{applets/}).
 
-\texttt{lux terminal restart} keeps the sessions (ADR-0011). It signals the
+The Python workspace builds five distributions: \tool{punt-lux},
+\tool{punt-lux-client}, \tool{punt-service}, \tool{punt-lux-files}, and
+\tool{punt-lux-test}. The service package supplies supervisor backends.
+\tool{lux-files} is a separate daemon and Hub client; \tool{lux-test} is
+an optional workspace applet, not installed by default. The Go
+\tool{lux-trust} executable is built separately and provisions trust;
+it is not a daemon.
+
+The Display does not dial \tool{luxd-pty}. Terminal input, resize events, output
+and snapshots cross a connection the owning Hub opens to the Display
+(\S\ref{sec:terminal-tunnel}); \tool{luxd-pty} owns the shells.
+
+\texttt{lux terminal restart} normally keeps the sessions (ADR-0011).
+Use \texttt{-{}-end-programs} to request a restart that ends them.
+For handover, the command signals the
 daemon, which writes its state to a private, unlinked file and runs the
 installed \texttt{luxd-pty} on that file as a rehearsal. If the rehearsal
 passes, the daemon replaces its own code with \texttt{exec}, keeping its
@@ -148,26 +162,21 @@ its Z specification with held sessions is unproven.
 \subsection{Current Process and Front Doors}
 
 \begin{lstlisting}
-Claude Code plugin -- MCP HTTP /mcp --+
+Agent tools ------- MCP HTTP /mcp ----+
 lux CLI / LuxClient ------ REST -----+--> 127.0.0.1:8430
 applets -- REST + WS ----------------+
                                               v
 luxd-hub: MCP / RestSurface -> Operations -> HubDisplay
-                                               |
-                                         HubReplicator
-                                               |
-                                          DisplayLink
-                                               |
-                         Unix socket: framed JSON scenes
-                                               v
-luxd-display: SceneReplica -> ImGui -> wrapped handler
-                                               |
-                          RemoteEventHandlerInvocation
-                                               |
-                              Unix socket back to Hub
-                                               v
-luxd-hub: HubInteractionDispatch -> real handler
-                      -> mark dirty -> replicate scene
+
+HubReplicator / DisplayLink == content ==> luxd-display: SceneReplica / ImGui
+HubInteractionDispatch      <== input ==== wrapped handlers (same content link)
+
+luxd-hub: TerminalTunnel == terminal ===> luxd-display: terminal view
+            |
+            +-- local Unix socket ---> luxd-pty: shells and scrollback
+
+The Hub dials the Display on both links: loopback or remote mTLS
+when provisioned; unconfigured/legacy Unix socket otherwise.
 \end{lstlisting}
 
 The applets' WebSocket leg listens for callbacks and topic events;
@@ -203,8 +212,8 @@ reaches the Hub over REST. Three facts qualify that summary:
     \S\ref{sec:addressing} and \S\ref{sec:crosshost} describe a Display
     aggregating more than one Hub, including Hubs on other machines
     (DES-089, DES-090). The addressing types and multi-Hub replica stores
-    are implemented. The cross-host transport and trust components exist,
-    but no entry point wires the network leg. The design for both is in
+    are implemented, and so is the cross-host transport (DES-169).
+    Enrollment has no command yet. The design for both is in
     \texttt{target/crosshost.md}.
 \end{itemize}
 
@@ -356,7 +365,10 @@ Display       & \modpath{display/}               & The ImGui render loop
                 the current Room is painted, DES-144; a new frame joins the
                 Room of the terminal it was sent from, else the current one
                 (DES-147); there it
-                splits the selected tile, a closed tile gives its space to its
+                splits the selected tile and takes the keyboard only if it
+                holds a terminal, the Room was empty or it lands under the
+                pointer, and otherwise is dotted (DES-168); a closed tile
+                gives its space to its
                 sibling, and typed keys go to the most recently selected frame
                 that reads them, per \texttt{KeyboardAcceptance}; the
                 layout is kept in \texttt{rooms.json}, where a lost frame
@@ -392,9 +404,8 @@ Gateway       & \modpath{hub/luxd.py}                & Builds the one FastAPI
                 app on uvicorn, mounts the MCP leg and the REST routes,
                 and starts the frame-expiry sweep on the event loop. \\
 Display client & \modpath{hub/display\_link.py}    & \texttt{DisplayLink}
-                --- the Unix-socket client of the Display.  Constructed in
-                exactly one place, \modpath{hub/clients.py}, and an
-                AST guard enforces that (Section \S\ref{sec:ipc}). \\
+                --- the Hub's content link to the Display, over a Unix
+                socket or mutual TLS (Section \S\ref{sec:ipc}). \\
 Paths         & \modpath{service/display\_paths.py} & \texttt{DisplayPaths}
                 --- display socket discovery, PID lifecycle, and
                 auto-spawn.  \modpath{kernel/hub\_paths.py} is the symmetric
@@ -534,6 +545,12 @@ where the real handler runs.
     whole scene and the Display renders the current tree.
 \end{enumerate}
 
+A control's built-in handler changes its own state before any declared publish
+runs, so the user sees the result without waiting for an agent. A checkbox sets
+its value. A drawing with a \field{pick\_mark} sets \field{picked} to the clicked
+region (\modpath{wire/model/elements/draw\_marks.py}), paints the mark there, and
+takes no more clicks until the agent sets \field{marked} (DES-167).
+
 Minimizing a frame is Display-local; pressing its close button sends the
 owning Hub a frame-end request (Section \S\ref{sec:frames}).
 
@@ -578,11 +595,12 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.12}
+The Hub-to-Display protocol version is \texttt{0.20}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
-and \texttt{heading\_clicked} there), the two-state frame visibility, the frame
+and \texttt{heading\_clicked} there, a drawing with regions
+\texttt{region\_selected}, and a terminal \texttt{path\_clicked}), the two-state frame visibility, the frame
 generation on every scene, and a sequence number on every Hub-to-Display
 frame. A terminal element names a
 running session and carries no command line; a scene that sends one is refused.
@@ -805,7 +823,7 @@ registry without touching the module default.
 \msg{CallbackMenuMessage} & Replicate callback menu entries. \\
 \msg{ThemeMessage}  & Apply a theme by name. \\
 \msg{QueryRequest}  & A control or introspection request the display
-  answers.  Fields: \field{method}, \field{params}. \\
+  answers.  Fields: \field{id}, \field{method}, \field{params}. \\
 \msg{IntrospectRequest}, \msg{ListScenesRequest} & Read the Display's
   replica of one scene, or list its scenes. \\
 \bottomrule
@@ -841,7 +859,7 @@ registry without touching the module default.
   Subscribe/Publish path: \field{topic} + \field{payload}. \\
 \msg{PongMessage}        & Ping response. \\
 \msg{QueryResponse}      & A control or introspection response:
-  \field{method}, \field{result}, optional \field{error}. \\
+  \field{id} (the request's), \field{method}, \field{result}, optional \field{error}. \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -859,7 +877,32 @@ All are on the Element-ABC path (Section \S\ref{sec:hubdisplay}).  The
 
 \texttt{SplitPaneElement} (\modpath{wire/model/elements/split_pane.py}) is a
 \texttt{GroupElement} refinement whose JSON codec emits \texttt{kind="group"}
-with a \texttt{split\_ratio}; it is not an additional wire kind.
+with a \texttt{split\_ratio}; it is not an additional wire kind.  Its panes are
+stacked (\field{rows}) or side by side (\field{columns}), and the Display saves
+where the person leaves the divider in \path{display.toml} (DES-161).
+
+Files, the repository file browser, is an applet in its own distribution,
+\path{packages/punt-lux-files/}.  Its service holds one connection to the Hub,
+with one menu entry and one frame for each enabled checkout.  It reads the disk;
+the Hub and the Display do not.  \texttt{lux-files open} and the MCP tool
+\tool{files\_open} ask it, over the Hub's relay (DES-107), to open any path on its
+machine; the Hub adds the asking terminal to every relayed request, so the frame
+lands in that terminal's Room (DES-168).  A path may end in a line number:
+Files sends the listing with a \field{start\_line}, and the Display brings
+that line into view and marks it; a formatted document opens at the heading on
+or above the line (DES-178).  A frame already open is dotted, not
+raised.  Its design is in
+\path{docs/architecture/repo-files.md}.
+
+A file path printed in a terminal is a link while Ctrl is held (Cmd on macOS).
+The Display finds the path under the pointer and sends \texttt{path\_clicked};
+the Hub answers it with a handler it gives every terminal element itself
+(\modpath{hub/element\_built\_ins.py}).  The handler only queues the click.  A
+separate thread asks the terminal service, by its \field{folder} operation,
+which folder the program in that terminal is in, then asks Files to open the
+full path.  When nothing opens, the Hub writes a few words into the element's
+\field{notice}, which the Display paints over the terminal's last row for five
+seconds; the words never repeat the path (DES-178).
 
 Every kind has one wire form: the plain JSON dict its per-kind codec writes.
 An agent sends it to the Hub, and the Hub sends the same form to the Display
@@ -883,7 +926,7 @@ which the group decoder turns back into a split pane.
 \endhead
 \texttt{basics}    & \elem{text}              & Content plus style
               (heading, caption, success, error, code); optional
-              \field{color} hex string.  ABC. \\
+              \field{color} hex string and \field{elide}.  ABC. \\
             & \elem{markdown}          & CommonMark via imgui\_bundle.rich\_md; optional \texttt{dialect}, \texttt{document}, \texttt{fold}, \texttt{sources}, \texttt{fenced} and click events \texttt{link\_clicked}, \texttt{wikilink\_clicked}, \texttt{heading\_clicked} (DES-126).  ABC. \\
             & \elem{image}             & File path or base64 data.  ABC. \\
             & \elem{separator}         & Visual divider.  ABC. \\
@@ -917,7 +960,7 @@ which the group decoder turns back into a split pane.
             & \elem{window}            & Movable, resizable floating panel.
               ABC container. \\
             & \elem{tree}              & Recursive node hierarchy;
-              \field{flat} flag.  ABC. \\
+              \field{flat} flag; \field{filter} adds a search box.  ABC. \\
             & \elem{modal}             & Modal popup; emits \texttt{"closed"}.
               ABC container. \\
 \midrule
@@ -964,6 +1007,13 @@ Self}).
 \end{tabular}
 \end{center}
 
+A drawing may name clickable \field{regions}. \field{marks} holds named command
+lists, \field{marked} says which regions show which mark, \field{pick\_mark} is
+the mark a click leaves, and \field{picked} is the region the user chose, set by
+the Hub (\texttt{DrawMarks}, \texttt{draw\_marks.py}). A marked region takes no
+click, and none does while \field{picked} is set; setting \field{marked} clears
+it. The Display paints each mark from its region's top-left corner.
+
 Shared value classes live in \texttt{draw\_values.py} and
 \texttt{draw\_bounds.py}: \texttt{Point2} (a validated $[x, y]$ pair),
 \texttt{Color} (\texttt{\#RRGGBB} / \texttt{\#RRGGBBAA} hex),
@@ -1006,12 +1056,21 @@ no content event writes it (DES-088).
 Closing is a different gesture. The frame's owner declares a close-button
 action when it shows into the frame (\texttt{FrameEnding},
 \modpath{wire/model/frame\_ending.py}): \texttt{hub\_remove} lets the Hub take
-the content down, \texttt{owner} asks the owner to end it, and \texttt{none}
+the content down, \texttt{owner} tells the owner, and \texttt{none}
 offers no close button. The Display ends nothing itself: pressing the button
 sends the owning Hub a frame-end \msg{RemoteEventHandlerInvocation}
 (\texttt{FrameEndButton}, \modpath{display/replica/frame\_end\_button.py}),
 and the Hub checks the declaration and acts. The \tool{frame\_end} tool runs
 the same path.
+
+What \texttt{owner} means depends on who the owner is (\modpath{hub/owner\_ends.py}).
+A program with a listen leg, such as the terminal daemon, is asked to end its
+content and clear it. An agent is never waited for: the Hub removes the frame at
+once and puts a \texttt{lux.frame} event on the session's inbox
+(\modpath{hub/frame\_closed.py}), which \tool{topic\_recv} returns with no
+subscription and which wakes the agent when wake is on (DES-162, DES-167). A
+session that returns gets the events it missed in its new inbox. A session with neither an inbox nor a listen leg cannot declare it, because nothing
+could tell it.
 
 \subsection{Scenes Survive Their Session}
 
@@ -1113,7 +1172,7 @@ split out of \texttt{SceneReplica} so each has one job.
 \end{tabular}
 \end{center}
 
-Left-clicking the docking background opens the World menu, which is the menu
+Left-clicking the desktop background opens the World menu, which is the menu
 bar brought to where the user clicked.  Both render one menu model
 (\modpath{display/menus/model.py}) that \texttt{MenuReplica} composes each
 frame: the display's own Lux, Frames, and Help menus, then the bars agents
@@ -1191,9 +1250,10 @@ listings are in \texttt{target/crosshost.md}.
 \section{Cross-Host Transport and Trust}\label{sec:crosshost}
 % ===================================================================
 
-A Hub on another machine would reach the Display over mutually
-authenticated TLS 1.3, with the peer certificate's host name checked against
-the declared \field{hub\_id} (DES-090). The components exist:
+An enrolled Hub reaches the Display over mutually authenticated TLS 1.3,
+on loopback or a reachable private network. The peer certificate's host
+name is checked against the declared \field{hub\_id} (DES-090, DES-169).
+The runtime parts are:
 
 \begin{itemize}
   \item \modpath{trust/}: \texttt{CertificateAuthority}, \texttt{KeyPair},
@@ -1213,11 +1273,25 @@ the declared \field{hub\_id} (DES-090). The components exist:
     whose \field{hub\_id} host name does not match its verified certificate.
 \end{itemize}
 
-No entry point wires the network leg: \tool{luxd-display} constructs its
-\texttt{DisplayProcess} without a cross-host pump, and nothing outside
-\modpath{hub/cross\_host\_link.py} constructs a \texttt{CrossHostConnector}.
-Every Hub reaches the Display over the local Unix socket
-(\S\ref{sec:ipc}). The threat model, enrollment flows, trust-anchor
+A matching installer invokes the Go \tool{lux-trust local} command to
+provision a loopback endpoint. Remote enrollment uses \tool{lux-trust accept}
+and \tool{lux-trust join}. SSH can run the setup on the other host and,
+when explicitly requested, install Lux there; runtime traffic does not
+go through SSH. \texttt{DisplayTlsSettings}
+(\modpath{trust/display\_tls\_settings.py}) reads provisioned settings or
+explicit transport options for both programs: host, port, CA, certificate
+and key. The Display listens on that address beside its Unix socket,
+and the Hub dials it for content and terminal traffic. Unconfigured Hubs
+use the Unix socket, which the legacy published setup can forward over SSH.
+\texttt{TcpLiveness} (\modpath{trust/tcp\_liveness.py}) sets keepalive on
+both ends, so a machine that vanishes is noticed in about 30 seconds.
+\texttt{LinkPatience} (\modpath{kernel/connection\_timing.py}) keeps Lux's own limits
+from ending a direct link sooner: each is stretched to 31 seconds, so a shorter pause
+in the network ends nothing. A caller's request still gives up after 2.5 seconds, with
+the link kept, and a link on one machine keeps its short limits.
+Several links share a thread, and OpenSSL keeps a failed call's error for the whole
+thread, so every handshake, read and write on one goes through \texttt{TLS\_CALL}
+(\modpath{kernel/tls\_residue.py}), which clears it. The threat model, enrollment flows, trust-anchor
 providers, connection lifecycle and invariants are in
 \texttt{target/crosshost.md}; the connection-lifecycle and preemption
 invariants are model-checked in \path{docs/specs/crosshost_connection_lifecycle.tex}
@@ -1239,6 +1313,12 @@ mounted as an ASGI application at \texttt{/mcp} on the same FastAPI app as
 the REST routes.  Claude Code connects to
 \texttt{http://127.0.0.1:8430/mcp} directly through its native HTTP MCP
 configuration; no per-session process sits in the tool path.
+When enabled, a separate \tool{mcp-proxy} connection delivers wake
+notices to Claude Code. OpenCode and native Pi have their own packaged
+integrations; the published Pi installer path is skills-only. Devin's
+plugin archive bundles its manifest, MCP configuration and the shared
+Lux skill. The three archives ship in the Lux wheel; Claude Code uses
+the marketplace plugin in \path{plugin/}.
 
 Each MCP session has its own identity.  \texttt{McpAsgiApp}
 (\modpath{hub/mcp_endpoint.py}) resolves the session identity on each request
@@ -1270,12 +1350,11 @@ Hub\textendash{}Display socket, whose own off-loopback story is mTLS
 
 \subsection{The Display Socket Is Hub-Internal}
 
-The Display listens on a Unix domain socket, and luxd is its only client.
-Nothing else in the package opens that socket.  \texttt{DisplayLink}
-(\modpath{hub/display\_link.py}) is the class that opens it, and it is
-constructed in exactly one place: \texttt{ClientRegistry} in
-\modpath{hub/clients.py}, which holds luxd's one lazy connection and
-its reconnect policy.
+The Hub, not an agent or applet, dials the Display. The Hub's
+\texttt{ClientRegistry} in \modpath{hub/clients.py} owns the lazy content
+link and its reconnect policy. A separate terminal tunnel dials the same
+selected Display endpoint. The Unix domain socket remains available for
+unconfigured and legacy use.
 
 The Hub-private \texttt{PeripheralRegistry}
 (\modpath{hub/peripheral\_registry.py}) owns endpoint selection and worker
@@ -1292,6 +1371,28 @@ Screenshots, menus, UI introspection, menu-before-scene replication and the
 Display PID/dial restart proof are Display-only. The registry defines no audio
 endpoint; Vox plays audio itself.
 
+\subsection{The Terminal Tunnel}\label{sec:terminal-tunnel}
+
+Each luxd dials its Display a second time with a \msg{ConnectMessage} of kind
+\texttt{terminal} (\modpath{hub/terminal\_tunnel.py}, started by
+\modpath{hub/hub\_lifespan.py}). The Display applies the same identity gates as
+to a content connection, then hands the socket to that Hub's
+\texttt{TerminalLink}. When the Display sends its first bytes, luxd dials its own
+machine's \tool{luxd-pty}, \path{~/.punt-labs/lux/pty/luxd-pty.sock} unless
+\texttt{LUX\_PTY\_SOCKET} in the Hub's environment names another, and copies
+bytes both ways without reading them. The hello, frames, flow control and
+snapshots pass between the Display and the daemon unchanged. The Display asks
+for a session only on its owning Hub's stream and never dials a daemon.
+
+A Hub restart closes the tunnel and removes the old viewer, not the shell.
+The Display keeps the terminal's place, drops input that cannot be sent,
+then reattaches to the same session and restores scrollback and output from
+a full checkpoint. If keys may have been lost and the shell may contain a
+partial line, the Display overlays a quiet \texttt{Typing paused} line.
+The user inspects the shell and explicitly resumes that terminal with
+Ctrl+Shift+Space. The terminal stream uses the same transport selection
+as content (\S\ref{sec:crosshost}).
+
 \subsection{The Display's Connection Thread}
 
 Inside the Display, one \texttt{ConnectionThread}
@@ -1299,8 +1400,8 @@ Inside the Display, one \texttt{ConnectionThread}
 client socket (DES-123). It starts at process start, before the window
 exists. It accepts dials, sends \msg{ReadyMessage}, identifies peers, reads
 and decodes frames, and answers pings and the queries that need no render
-state. It also owns the cross-host listener and the terminal daemon
-connection. It never imports the replica, ImGui or GL.
+state. It also owns the cross-host listener and the terminal
+streams. It never imports the replica, ImGui or GL.
 
 The render thread paints and applies what the connection thread delivers; it
 never touches a socket. Two typed queues, an inbox and an outbox, carry
@@ -1397,6 +1498,7 @@ adapter function names) are:
     \tool{error\_ls}.
   \item \textbf{Services and repository:} \tool{service\_register},
     \tool{service\_ls}, \tool{status}, \tool{enablement}.
+  \item \textbf{Files:} \tool{files\_open}, in \modpath{tools/files\_tools.py}.
   \item \textbf{Session pub-sub:} \tool{topic\_subscribe},
     \tool{topic\_unsubscribe}, \tool{topic\_publish}, \tool{topic\_recv}.
 \end{itemize}
@@ -1405,8 +1507,11 @@ Scene introspection reads Hub-authoritative state; optional visibility,
 geometry, and widget facts are proxied from the Display. Display-fact
 operations proxy reads over the Hub's connection. Menus are Hub-owned
 submitted interface state, pushed by the replicator. The screenshot
-operation asks the Display for its next painted frame and returns the path of
-the PNG on the Display's host (DES-104). It captures the whole window.
+operation asks the Display for its next painted frame and returns the picture
+itself as a PNG, so a caller on another machine can see it (DES-104, DES-163).
+The base64 text is at most 5~MiB; a larger screen is shrunk whole and the reply
+carries both sizes. The Display writes no file. It captures the whole window.
+\texttt{lux display screenshot} saves the PNG on the machine where it runs.
 
 \subsection{REST Routes}
 
@@ -1442,14 +1547,22 @@ the OpenAPI schema from the model, so there is no second schema to maintain.
 \end{tabular}
 \end{center}
 
-The \texttt{GET /display/screenshot} route writes a file on the Display's
-host, so it needs a caller identity like a write route (DES-104). A second
+The \texttt{GET /display/screenshot} route returns everything on the screen,
+so it needs a caller identity like a write route (DES-104, DES-163). A second
 capture while one waits is refused.
 
 REST writes resolve caller identity and scope per request through
 \modpath{rest/identity.py}, rather than sharing one anonymous write scope.
 The companion WebSocket listen leg in \modpath{hub/ws_listen.py} carries
 callbacks and topic events. MCP exposes the subscribe/publish/recv tools.
+
+A second WebSocket route, \texttt{/wake} in \modpath{hub/wake\_transport.py},
+wakes an idle Claude Code session (DES-162). The plugin starts
+\texttt{mcp-proxy} on it as a channel server with no tools. The route and the
+session's HTTP tools name the same Claude Code process, so they share one
+connection id. \modpath{hub/wake\_channel.py} sends one fixed notice when that
+session's inbox turns unread, and \modpath{hub/wake\_lease.py} renews the
+session's lease while the socket is open. Tool calls do not pass through it.
 
 \subsection{The Command-Line Tool}
 
@@ -1536,18 +1649,22 @@ composed controls change; the Display grid uses native scrolling and sorting.
 
 \subsection{Trust Boundaries}
 
-There are two boundaries in the code as shipped today.  The first is
+There are two boundaries around the interface state in the code as shipped
+today.  The first is
 luxd's HTTP listener: it binds loopback, refuses a non-loopback bind at
 startup, and rejects a foreign \texttt{Host} or \texttt{Origin} header
-(Section \S\ref{sec:ipc}).  The second is the Display's Unix socket: luxd
-is its only client, filesystem permissions protect the socket directory
-(user-only, mode \texttt{0700}), and an oversize or malformed frame
+(Section \S\ref{sec:ipc}). The second is the Display listener:
+configured links authenticate both peers, even on loopback.
+For the legacy Unix socket, filesystem permissions protect its directory
+(user-only, mode \texttt{0700}). An oversize or malformed frame
 disconnects the peer rather than crashing the Display.
 
-An opt-in, mutually authenticated TLS listener is implemented as a
-transport component in \modpath{display/cross_host_listener.py}, but is
-not wired by the standard Display entry point. It supports the cross-host
-case where a Display aggregates Hubs on other machines.  Section
+A terminal stream (\S\ref{sec:terminal-tunnel}) arrives on the Display socket and
+passes the same gates as any connection; the daemon leg requires the same user.
+
+The mutually authenticated TLS listener
+(\modpath{display/cross_host_listener.py}) also lets a Display aggregate
+Hubs on other machines (\S\ref{sec:crosshost}). Section
 \texttt{target/crosshost.md} (DES-090) specifies its threat model, its
 transport choice (TLS 1.3 against a per-user personal CA), and its
 invariants; it does not weaken, bypass, or share state with the two boundaries
@@ -1607,7 +1724,8 @@ that historical execution path is not part of the current rendering API.
 
 The following four foundational Z specifications are checked with Spivey's
 \texttt{fuzz} and ProB. Additional lifecycle, visibility, namespacing,
-listen, and cross-host models and their coverage audits are indexed in
+listen, cross-host and retired terminal-relay models and their coverage audits are
+indexed in
 \texttt{docs/README.md}. Refinement tests hold the Display's
 \texttt{RenderLoop} to the display-server model.
 

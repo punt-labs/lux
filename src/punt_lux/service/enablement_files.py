@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
+from punt_lux.kernel.checkout import Checkout, Scope
 from punt_lux.service.activation_file import ActivationFile
 from punt_lux.service.claude_import import ClaudeImport
 from punt_lux.service.claude_permissions import ProjectPermissions
-from punt_lux.service.repo_activation import Checkout, Scope
 
 logger = logging.getLogger(__name__)
 

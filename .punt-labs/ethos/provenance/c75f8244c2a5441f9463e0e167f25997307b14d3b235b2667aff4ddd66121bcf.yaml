@@ -1,0 +1,511 @@
+schema_version: 1
+branch_head: ad2cee07fcece43165357da2869c09ec800f0340
+base: dd99abf90cc3f9858f77aeea87efa6ddea6d1e1c
+missions:
+    - m-2026-12-23-017
+    - m-2026-12-23-019
+    - m-2026-12-25-012
+    - m-2027-01-01-050
+associations:
+    - mission: m-2026-12-25-012
+      delegation: d-2026-12-25-033
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-23-017/contract.yaml
+      sha256: c01062abdf624292c24524037fc3a489ec3d686d7e7e9eb558b77f4dcbe5e337
+    - path: .punt-labs/ethos/missions/m-2026-12-23-017/corrections.yaml
+      sha256: 7b6544847cf4b65d637d4cb83223ca548b99933852a791f3ee8edffc8e8fdade
+    - path: .punt-labs/ethos/missions/m-2026-12-23-017/results.yaml
+      sha256: a34bdea393c159a001432e29599822c3b4aaee2af5099e7048c05910f5fdd847
+    - path: .punt-labs/ethos/missions/m-2026-12-23-019/contract.yaml
+      sha256: c3adacd10cef2c8db5610b3f5235fe33d7021248e8cee43558ec933c975db22a
+    - path: .punt-labs/ethos/missions/m-2026-12-23-019/corrections.yaml
+      sha256: 0f25a86e7a0b936fcb862ea02967548a23706714163ec6a8ce12c779f79630bd
+    - path: .punt-labs/ethos/missions/m-2026-12-23-019/results.yaml
+      sha256: 4cd59e89da87b0ca069fa37aa031e1728a4abed32bd6c1905529e3179283a747
+    - path: .punt-labs/ethos/missions/m-2026-12-25-012/contract.yaml
+      sha256: 1445d8625aeccf8e5cb1614aec243616589fe909ae57922860a5b5a76d59eeda
+    - path: .punt-labs/ethos/missions/m-2026-12-25-012/corrections.yaml
+      sha256: 43a84f36fe72210ece43e89fc2957ee7e9d5eb4d8287d93838f4d4e6e0ad8541
+    - path: .punt-labs/ethos/missions/m-2026-12-25-012/delegations/d-2026-12-25-033/record.yaml
+      sha256: af8c2bd0e4d968df2ead659a434fc372dd5f9b05ffdc7c11fd8369a852b45252
+    - path: .punt-labs/ethos/missions/m-2026-12-25-012/results.yaml
+      sha256: 4b56730c12040a7fcfa37ddfbcb4628b7ff0d2b83b9a01d11ca682b65a0ddf92
+    - path: .punt-labs/ethos/missions/m-2027-01-01-050/contract.yaml
+      sha256: 2f7b0267f00a63f9d1bcbe8524fa1f76f294d175beffae0f8710fae4c1bebe33
+    - path: .punt-labs/ethos/missions/m-2027-01-01-050/corrections.yaml
+      sha256: 484e4c17bd3fd0a993bd430d2c389783ffe88e0e38143523bb46ba7c30bc8911
+    - path: .punt-labs/ethos/missions/m-2027-01-01-050/results.yaml
+      sha256: e1de92735b01a9a928ec878280416fd2265797401eb5d1696d4816cbea491dea
+summaries:
+    - mission: m-2026-12-23-017
+      sha256: b00300b0f61e9845d1e1dd2840855b3b13f82a2e0cd493ffa31ac64e7ef743a7
+    - mission: m-2026-12-23-019
+      sha256: 5714726f365fa26231f248cb2be6d41d67c497ed727c98f9888390bfacf41855
+    - mission: m-2026-12-25-012
+      sha256: 65561aca3928689778317b64a4c3ab6a3bab164bb4d653a9c227610d688f68c1
+    - mission: m-2027-01-01-050
+      sha256: 912afdcc3f9554431a8db2d8db1d3a4fdc1835dfe5fafabd73e92eb9e3bceb65
+sources:
+    - path: CHANGELOG.md
+      blob: ffe1fec0f63b1dcb9547ce255a11fe3b12606d45
+      ranges:
+        - start: 456
+          end: 456
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: CHANGELOG.md
+            line: 456
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 457
+          end: 457
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: CHANGELOG.md
+            line: 457
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 458
+          end: 458
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: CHANGELOG.md
+            line: 458
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 459
+          end: 459
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: CHANGELOG.md
+            line: 459
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/package-lock.json
+      blob: 061372f27c63e2cd2651587d8a930d8052ef7750
+      ranges:
+        - start: 1342
+          end: 1342
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 1342
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1343
+          end: 1343
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 1343
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1344
+          end: 1344
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 1344
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4280
+          end: 4280
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 4280
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4281
+          end: 4281
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 4281
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4282
+          end: 4282
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 4282
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4285
+          end: 4285
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 4285
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4286
+          end: 4286
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 4286
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4289
+          end: 4289
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 4289
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5021
+          end: 5021
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5021
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5022
+          end: 5022
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5022
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5023
+          end: 5023
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5023
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5026
+          end: 5026
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5026
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5027
+          end: 5027
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5027
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5643
+          end: 5643
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5643
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5644
+          end: 5644
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5644
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5645
+          end: 5645
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5645
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5648
+          end: 5648
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 5648
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6343
+          end: 6343
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 6343
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6344
+          end: 6344
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 6344
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6345
+          end: 6345
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package-lock.json
+            line: 6345
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/package.json
+      blob: 3c9e55987373cfb9cb21500db0f56f08e5074abb
+      ranges:
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package.json
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package.json
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/opencode/package.json
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/pi/package-lock.json
+      blob: e31e9688c8a733c728b4614dee7fe3de24cd814e
+      ranges:
+        - start: 2726
+          end: 2726
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 2726
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2727
+          end: 2727
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 2727
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2728
+          end: 2728
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 2728
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2732
+          end: 2732
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 2732
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2733
+          end: 2733
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 2733
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2736
+          end: 2736
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 2736
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3380
+          end: 3380
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3380
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3381
+          end: 3381
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3381
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3382
+          end: 3382
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3382
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3386
+          end: 3386
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3386
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3387
+          end: 3387
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3387
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3396
+          end: 3396
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3396
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3397
+          end: 3397
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3397
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3398
+          end: 3398
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3398
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3399
+          end: 3399
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3399
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3401
+          end: 3401
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3401
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3402
+          end: 3402
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3402
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3403
+          end: 3403
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3403
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3404
+          end: 3404
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3404
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3406
+          end: 3406
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3406
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3679
+          end: 3679
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3679
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3680
+          end: 3680
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3680
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3681
+          end: 3681
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3681
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3685
+          end: 3685
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package-lock.json
+            line: 3685
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/pi/package.json
+      blob: f6b6ab727da40f676a0a9b43f9c9b788249bd408
+      ranges:
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package.json
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package.json
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package.json
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: ad2cee07fcece43165357da2869c09ec800f0340
+            path: plugins/pi/package.json
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple

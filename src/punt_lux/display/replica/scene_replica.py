@@ -30,7 +30,7 @@ __all__ = ["OnSceneReplacedFn", "SceneReplica"]
 
 # Receives the session names the replica's scenes still hold, after every
 # change; a replica built without terminal replicas settles nothing.
-type _OnTerminalsHeldFn = Callable[[frozenset[str]], None]
+type _OnTerminalsHeldFn = Callable[[frozenset[HubScopedKey]], None]
 
 # handle_framed_scene's own-Hub default; stands in for the many existing
 # callers with no real Hub connection -- production resolves the real HubId.
@@ -59,7 +59,7 @@ class SceneReplica:
         *,
         on_scene_replaced: OnSceneReplacedFn,
         popups: PopupLedger,
-        on_terminals_held: _OnTerminalsHeldFn = lambda _names: None,
+        on_terminals_held: _OnTerminalsHeldFn = lambda _terminals: None,
         on_frame_raised: Callable[[HubScopedKey], None] = lambda _key: None,
     ) -> Self:
         self = super().__new__(cls)
@@ -128,6 +128,10 @@ class SceneReplica:
         """Return the frames closed since last asked, then forget them."""
         return self._book.take_closed()
 
+    def take_asked(self) -> tuple[HubScopedKey, ...]:
+        """Return the frames a show asked about since last time."""
+        return self._book.take_asked()
+
     def on_screen_frames(self) -> list[Frame]:
         """Return the frames the renderer paints."""
         return self._book.on_screen()
@@ -173,9 +177,12 @@ class SceneReplica:
     ) -> None:
         """Route a scene into its frame; an empty push removes it, husk and all."""
         key = HubScopedKey(hub, msg.id)
+        if not self._book.admit(msg, hub, self):
+            return
         if not msg.elements:
             self._departure.of_empty_push(key, msg)
             return
+        self._departure.sweep.supersede(msg.frame_id, hub)
         frame = self._book.ensure(msg, owner_fd, hub)
         self._owner_facts.adopt(
             HubScopedKey(frame.hub, frame.frame_id), msg.frame_owner_facts
@@ -183,6 +190,7 @@ class SceneReplica:
         is_new = msg.id not in frame.scenes
         old_scene = frame.scenes.get(msg.id)
         frame.scenes[msg.id] = msg
+        self._departure.lost.recover(hub, msg.id)
         self._settling += 1
         try:
             self._departure.from_other_frame(frame, key)
@@ -193,6 +201,8 @@ class SceneReplica:
         else:
             self._replace_scene_state(key, msg, old_scene)
         self._book.record_owner(key, owner_fd)
+        if msg.worth_a_look:
+            self._ask_for_a_look(frame, key)
         self._settle_terminals()
 
     def _admit_new_scene(self, frame: Frame, key: HubScopedKey) -> None:
@@ -203,6 +213,12 @@ class SceneReplica:
         if frame.active_tab is None:
             frame.active_tab = scene_id
         self._book.set_frame(key, frame.frame_id)
+
+    def _ask_for_a_look(self, frame: Frame, key: HubScopedKey) -> None:
+        """Note the ask, and have the scene's documents open at their heading."""
+        self._book.note_asked(HubScopedKey(frame.hub, frame.frame_id))
+        if (state := self._widget_state.get(key)) is not None:
+            state.forget_arrivals()
 
     def resolve_scene(self, scene_id: str) -> SceneMessage | None:
         """Find a scene in its frame, or None when no frame holds it."""
@@ -255,10 +271,14 @@ class SceneReplica:
         if self._settling:
             return
         walk = SceneTreeWalk()
-        held: set[str] = set()
-        for scene in self._book.framed_scenes():
-            held |= walk.terminal_sessions(scene.elements)
-        self._on_terminals_held(frozenset(held))
+        self._on_terminals_held(
+            frozenset(
+                HubScopedKey(hub, session)
+                for hub in self._book.scene_hubs()
+                for scene in self._book.framed_scenes_of(hub)
+                for session in walk.terminal_sessions(scene.elements)
+            )
+        )
 
     def frame_ids(self) -> frozenset[str]:
         return frozenset(self._book.frames)
@@ -297,6 +317,13 @@ class SceneReplica:
             # A renderer cannot see its frame; a stacked one must not fill it.
             state.set(f"frame{state.STACKED_SUFFIX}", self._book.is_stacked(key))
         return state
+
+    def widget_snapshot(self, key: HubScopedKey) -> WidgetState:
+        """Copy one scene's settings without sharing any mutable rendering state."""
+        state = self._widget_state.get(key)
+        snapshot = (state or self.blank_widget_state()).for_capture()
+        snapshot.set(f"frame{snapshot.STACKED_SUFFIX}", self._book.is_stacked(key))
+        return snapshot
 
     def all_widget_snapshots(self) -> dict[str, dict[str, WireScalar]]:
         """Return every tracked scene's curated widget-state snapshot, keyed by id."""

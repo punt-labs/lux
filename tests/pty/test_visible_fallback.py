@@ -106,7 +106,7 @@ def _only_session(core: SessionCore) -> str:
 
 def _replicate(frames: tuple[Frame, ...], name: str) -> RemoteSession:
     sent: list[Frame] = []
-    replica = RemoteSession(name, sent.append)
+    replica = RemoteSession(name, sent.append, host="okinos")
     for frame in frames:
         replica.receive(frame)
     return replica

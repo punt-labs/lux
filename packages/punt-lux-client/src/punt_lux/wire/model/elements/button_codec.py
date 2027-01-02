@@ -97,6 +97,8 @@ class JsonButtonDecoder:
             arrow=ctx.optional_nullable_str(raw, "arrow"),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
             publish=publish,
+            width=ctx.optional_int(raw, "width"),
+            height=ctx.optional_int(raw, "height"),
         )
         self._handlers.install(elem, raw)
         self._install_publish(elem, publish)
@@ -141,6 +143,8 @@ class JsonButtonEncoder:
             "kind": elem.kind,
             "id": elem.id,
             "label": elem.label,
+            "width": elem.width,
+            "height": elem.height,
             "action": elem.action,
             "tooltip": elem.tooltip,
             "publish": None if declaration is None else declaration.to_wire(),

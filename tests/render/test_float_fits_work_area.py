@@ -67,11 +67,11 @@ def _opened(
     for _ in range(6):
         imgui.new_frame()
         placement = WindowPlacement.for_pass(
-            imgui.ImVec2(display[0], display[1] - _MENU),
+            free=fits.free_window(
+                imgui.ImVec2(display[0], display[1] - _MENU), _area(display)
+            ),
             placements=placements or {},
             frames=(),
-            fits=fits,
-            work_area=_area(display),
         )
         placement.place(frame, imgui, frame.frame_id)
         imgui.begin(frame.frame_id)
@@ -131,7 +131,19 @@ def test_a_frame_that_fits_its_slot_stays_there(
     display: tuple[float, float],
 ) -> None:
     rect = _opened(_frame(2), display, (300.0, 100.0))
-    assert (rect.x, rect.y) == (90.0, 100.0)
+    assert (rect.x, rect.y) == (90.0, _MENU + 90.0)
+
+
+# The menu bar is as tall as its text: 14 gives 40, 11.5 less.
+@pytest.mark.parametrize("menu", [33.0, 40.0], ids=["size-11.5", "size-14"])
+def test_the_first_frame_opens_as_far_below_the_bar_as_from_the_left(
+    display: tuple[float, float], monkeypatch: pytest.MonkeyPatch, menu: float
+) -> None:
+    monkeypatch.setitem(globals(), "_MENU", menu)
+
+    rect = _opened(_frame(0), display, (300.0, 100.0))
+
+    assert (rect.x, rect.y - menu) == (30.0, 30.0)
 
 
 def test_a_returning_frame_keeps_its_rect(display: tuple[float, float]) -> None:
@@ -176,11 +188,12 @@ def _passes(
         display = imgui.get_io().display_size
         imgui.new_frame()
         placement = WindowPlacement.for_pass(
-            imgui.ImVec2(display.x, display.y - _MENU),
+            free=fits.free_window(
+                imgui.ImVec2(display.x, display.y - _MENU),
+                _area((display.x, display.y)),
+            ),
             placements=placements,
             frames=(),
-            fits=fits,
-            work_area=_area((display.x, display.y)),
         )
         placement.place(frame, imgui, frame.frame_id)
         imgui.begin(frame.frame_id)

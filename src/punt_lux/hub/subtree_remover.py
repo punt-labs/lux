@@ -7,11 +7,12 @@ orphaned descendant the observer cascade already tore down. This class owns
 that walk so ``HubDisplay`` stays a facade over the collaborators rather than
 carrying the teardown mechanics itself.
 
-Two entry points, one shared walk:
+Removal paths:
 
 - ``remove_subtree`` — storage-only. The ``update`` remove tool and the
   ABC observer cascade both land here through ``HubDisplay.apply``.
 - ``drop_root`` — one scene-root, owned or not (see its own docstring).
+- ``recover_report`` — complete a durable revocation after an interrupted walk.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.hub.child_index import ChildIndex
     from punt_lux.hub.element_index import ElementIndex
     from punt_lux.hub.owner_tracker import OwnerTracker
@@ -30,7 +33,7 @@ if TYPE_CHECKING:
 
 __all__ = ["SubtreeRemover"]
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 @final
@@ -41,7 +44,8 @@ class SubtreeRemover:
     _owners: OwnerTracker
     _roots: RootRegistry
     _children: ChildIndex
-    __slots__ = ("_children", "_index", "_owners", "_roots")
+    _pending: dict[SceneId, tuple[ElementId, ...]]
+    __slots__ = ("_children", "_index", "_owners", "_pending", "_roots")
 
     def __new__(
         cls,
@@ -55,6 +59,7 @@ class SubtreeRemover:
         self._owners = owners
         self._roots = roots
         self._children = children
+        self._pending = {}
         return self
 
     def remove_subtree(self, scene_id: SceneId, element_id: ElementId) -> None:
@@ -90,8 +95,8 @@ class SubtreeRemover:
             )
         except ProgrammerError:
             raise
-        except Exception:  # noqa: BLE001 — fan-out cleanup boundary; continue past failure
-            _log.exception(
+        except Exception:
+            logger.exception(
                 "drop_root: cleanup failed for root %s in scene %s (conn %s)",
                 element_id,
                 scene_id,
@@ -109,6 +114,39 @@ class SubtreeRemover:
             owner = owned_by(scene_id, element_id)
             connection_id = owner.connection_id if owner else None
             self.drop_root(scene_id, element_id, connection_id)
+
+    def recover_report(self, scene: SceneId, evict: Callable[[SceneId], None]) -> bool:
+        """Evict a revoked report. Return whether the caller must finish notification.
+
+        An observer can mark a root removed before dropping its children. Keep
+        all handles while visible. Passive reports have no client end actions
+        to deliver, so a retry can finish storage cleanup without observers.
+        """
+        if scene not in self._pending:
+            keys = self._index.element_ids(scene)
+            if self._evicted(scene, evict, keys):
+                return False
+            self._pending[scene] = keys
+        # A failed retry leaves even already marked roots findable by the sweep.
+        for key in self._pending[scene]:
+            self._drop_storage(scene, key)
+        del self._pending[scene]
+        return True
+
+    def _evicted(
+        self,
+        scene: SceneId,
+        evict: Callable[[SceneId], None],
+        keys: tuple[ElementId, ...],
+    ) -> bool:
+        try:
+            evict(scene)
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception("Revoked report eviction failed; retrying storage cleanup")
+            return False
+        return not any(self._index.contains(scene, key) for key in keys)
 
     def _drop_storage(self, scene_id: SceneId, element_id: ElementId) -> None:
         """Drop one element from every storage collaborator. Idempotent."""

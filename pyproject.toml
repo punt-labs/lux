@@ -34,7 +34,8 @@ dependencies = [
     # (fastmcp governs the effective upper bound).
     "mcp>=2.3.0,<3",
     "mcp-types>=2.3.0,<3",
-    "pydantic>=2.0.0,<3",
+    "pydantic>=2.12.0,<3",
+    "rfc8785>=0.1.4,<0.2",
     "starlette>=1.3.1,<2",
     "fastapi>=0.115.0,<1",
     "uvicorn>=0.34.0",
@@ -60,6 +61,7 @@ dependencies = [
 terminal = ["pyghostty==0.1.4"]  # headless PTY owner; no GPU dependencies
 
 display = [
+    "markdown-it-py>=4.0.0,<5",
     "imgui-bundle==1.93.101",
     "Pillow>=12.3.0",
     "numpy>=2.0.0",
@@ -88,7 +90,10 @@ aws = [
 [dependency-groups]
 dev = [
     "httpx>=0.28,<1",
-    "punt-oo-ratchet==0.15.0",
+    # Installed for development; the published punt-lux does not depend on it.
+    "punt-lux-files",
+    "punt-lux-test",
+    "punt-oo-ratchet==0.19.0",
     "ruff>=0.13.0",
     "mypy>=1.18.1",
     "pyright>=1.1.400",
@@ -134,10 +139,17 @@ module-name = "punt_lux"
 namespace = true
 
 [tool.uv.workspace]
-members = ["packages/punt-lux-client", "packages/punt-service"]
+members = [
+    "packages/punt-lux-client",
+    "packages/punt-lux-files",
+    "packages/punt-lux-test",
+    "packages/punt-service",
+]
 
 [tool.uv.sources]
 punt-lux-client = { workspace = true }
+punt-lux-files = { workspace = true }
+punt-lux-test = { workspace = true }
 punt-service = { workspace = true }
 
 [tool.oo-ratchet.coupling]
@@ -151,13 +163,19 @@ stateless-values = "any"
 # number of concerns and their inputs.
 "src/punt_lux/operations/operations_deps.py" = { efferent_coupling = 17 }
 "src/punt_lux/tools/subscribe_tools.py" = { efferent_coupling = 20 }
+# The ctypes bindings share state through inherited members, which the cohesion
+# score does not follow, so it reads the class as sharing none.
+"src/punt_lux/terminal/ffi.py" = { max_lcom = 1.0, avg_lcom = 1.0 }
 # The package exports the tool functions the characterization corpus exercises
 # by name, so its public names track the tool count.
 "src/punt_lux/tools/__init__.py" = { public_names = 40 }
 # The client package re-exports one accessor per noun, plus the refusal error a
 # service provider raises, so its fan-out tracks the accessor count.
 "packages/punt-lux-client/src/punt_lux/client/__init__.py" = { efferent_coupling = 14 }
-"packages/punt-lux-client/src/punt_lux/client/facade.py" = { efferent_coupling = 13 }
+"packages/punt-lux-client/src/punt_lux/client/facade.py" = { efferent_coupling = 14 }
+# The one place every REST router is listed, so its fan-out is the number of
+# concerns the Hub serves over REST.
+"src/punt_lux/rest/routers.py" = { efferent_coupling = 11 }
 "src/punt_lux/hub/hub_composition.py" = { efferent_coupling = 20 }
 # The registry is the one place every noun sub-app is wired onto the CLI, so its
 # fan-out is the number of sub-apps.
@@ -289,11 +307,18 @@ skip-magic-trailing-comma = false
 line-ending = "auto"
 
 [tool.ruff.lint.isort]
-known-first-party = ["punt_lux", "punt_service"]
+known-first-party = ["punt_lux", "punt_lux_files", "punt_lux_test", "punt_service"]
 combine-as-imports = true
 
 [tool.mypy]
-mypy_path = ["typings", "src", "packages/punt-lux-client/src", "packages/punt-service/src"]
+mypy_path = [
+    "typings",
+    "src",
+    "packages/punt-lux-client/src",
+    "packages/punt-lux-files/src",
+    "packages/punt-lux-test/src",
+    "packages/punt-service/src",
+]
 explicit_package_bases = true
 python_version = "3.13"
 strict = true
@@ -348,7 +373,14 @@ typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"
 include = ["src", "packages", "tests"]
-extraPaths = [".", "src", "packages/punt-lux-client/src", "packages/punt-service/src"]
+extraPaths = [
+    ".",
+    "src",
+    "packages/punt-lux-client/src",
+    "packages/punt-lux-files/src",
+    "packages/punt-lux-test/src",
+    "packages/punt-service/src",
+]
 reportMissingTypeStubs = false
 
 [[tool.pyright.executionEnvironments]]

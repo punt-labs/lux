@@ -9,7 +9,7 @@ from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.wire.model.geometry import Rect
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -32,13 +32,15 @@ class FloatGeometry:
 
     _FLOATING: ClassVar[frozenset[Mode]] = frozenset({Mode.FREE, Mode.FLOATING})
     _TILES: ClassVar[frozenset[Mode]] = frozenset({Mode.TILED, Mode.FULLSCREEN})
+    _STEP: ClassVar[float] = 30.0  # across and down, from a place that is taken
     _LIMIT: ClassVar[int] = 128  # rects kept; the longest untouched goes first
 
     _rects: dict[PlaceKey, Rect]
     _displaced: set[PlaceKey]
     _held: dict[PlaceKey, Rect]  # where a frame is shown while its own rect cannot fit
     _region: Rect  # where a returning frame must lie; empty until known
-    __slots__ = ("_displaced", "_held", "_rects", "_region")
+    _anew: set[PlaceKey]  # frames that open as new, their rects kept until then
+    __slots__ = ("_anew", "_displaced", "_held", "_rects", "_region")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -46,6 +48,7 @@ class FloatGeometry:
         self._displaced = set()
         self._held = {}
         self._region = Rect(0.0, 0.0, 0.0, 0.0)
+        self._anew = set()
         return self
 
     def fit(self, region: Rect) -> None:
@@ -57,9 +60,22 @@ class FloatGeometry:
         """Return each frame's last floating rect."""
         return dict(self._rects)
 
-    def restore(self, rects: Mapping[PlaceKey, Rect]) -> None:
-        """Take saved rects; each frame returns to its own when it floats."""
+    def restore(
+        self,
+        rects: Mapping[PlaceKey, Rect],
+        *,
+        opening_anew: Collection[PlaceKey] = (),
+    ) -> None:
+        """Take saved rects; each frame returns to its own when it floats.
+
+        Args:
+            rects: Where each frame last floated.
+            opening_anew: Frames that open as new instead, wherever ImGui had them.
+                Each keeps its rect until then, so a save before it is shown
+                again still tells which frames these are.
+        """
         self._rects = dict(rects)
+        self._anew = set(opening_anew)
         self._displaced = set(rects)
         self._held = {}
 
@@ -70,6 +86,7 @@ class FloatGeometry:
         """
         self._rects.pop(PlaceKey.of(frame), None)
         self._held.pop(PlaceKey.of(frame), None)
+        self._anew.discard(PlaceKey.of(frame))
         self._displaced.add(PlaceKey.of(frame))
 
     def remember(self, frame: HubScopedKey, painted: Rect, *, is_open: bool) -> None:
@@ -95,8 +112,12 @@ class FloatGeometry:
     ) -> None:
         """Remember the window being painted now as where ``frame`` floats.
 
-        Call between the frame's ``begin`` and ``end``.
+        Call between the frame's ``begin`` and ``end``, after ``decide`` has run
+        for the pass. A displaced frame is skipped: ``decide`` displaces one
+        placed as a tile, whose rect is the layout's, not the frame's own.
         """
+        if PlaceKey.of(frame) in self._displaced:
+            return
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         self.remember(frame, Rect(pos.x, pos.y, size.x, size.y), is_open=is_open)
 
@@ -120,11 +141,43 @@ class FloatGeometry:
         return placement
 
     def _returning(self, place: PlaceKey, placement: Placement) -> Placement:
+        if place in self._anew and place in self._rects:
+            return self._opening_apart(place, placement)
         if (rect := self._rects.get(place)) is not None:
             return Placement(Mode.RETURNING, self._shown(place, rect))
         if placement.mode is Mode.FLOATING:
             return Placement(Mode.RETURNING, placement.rect)
         return Placement(Mode.FREE_AGAIN, placement.rect)
+
+    def _opening_apart(self, place: PlaceKey, placement: Placement) -> Placement:
+        """Open a frame as new, by its saved place but where no other frame is.
+
+        The place is kept at once, so another frame opening in this pass avoids it.
+        """
+        self._anew.discard(place)
+        saved = self._inside(self._rects.pop(place))
+        others = [self._inside(rect) for rect in self._rects.values()]
+        taken = {(rect.x, rect.y) for rect in others}
+        steps = (self._STEP, -self._STEP)  # back from an edge it would be held at
+        spots = [self._stepped(saved, step, taken) for step in steps]
+        held = [self._inside(spot) for spot in spots]
+        apart = [spot for spot in held if (spot.x, spot.y) not in taken]
+        spot = next(iter(apart), spots[0])
+        x, y = spot.x, spot.y
+        self._rects[place] = spot
+        if placement.mode is Mode.FLOATING:
+            seed = placement.rect
+            seeded = self._inside(Rect(x, y, seed.width, seed.height))
+            return Placement(Mode.RETURNING, seeded)
+        return Placement(Mode.FREE_AGAIN, Rect(x, y, 0.0, 0.0))
+
+    @staticmethod
+    def _stepped(rect: Rect, step: float, taken: set[tuple[float, float]]) -> Rect:
+        """Return ``rect`` moved along the diagonal to the first corner not taken."""
+        x, y = rect.x, rect.y
+        while (x, y) in taken:
+            x, y = x + step, y + step
+        return Rect(x, y, rect.width, rect.height)
 
     def _refitted(self, place: PlaceKey, placement: Placement) -> Placement:
         """Move a held frame when the area has changed, else leave it be."""

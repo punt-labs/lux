@@ -7,6 +7,7 @@ from typing import cast
 
 import pytest
 
+from punt_lux.operations.board import BoardOperations, Unplaced
 from punt_lux.operations.concerns import OperationsConcerns
 from punt_lux.operations.frame_ender import FrameEnder
 
@@ -16,6 +17,7 @@ def _concerns() -> OperationsConcerns:
     # type validation, so a stand-in per field proves the bundle shape without
     # constructing the real, heavily-collaborating concern classes.
     return OperationsConcerns(
+        board=BoardOperations.local(Unplaced()),
         scenes=object(),  # type: ignore[arg-type]  # sentinel; carrier has no runtime type check
         pubsub=object(),  # type: ignore[arg-type]  # sentinel
         config=object(),  # type: ignore[arg-type]  # sentinel
@@ -34,6 +36,7 @@ def _concerns() -> OperationsConcerns:
 
 def test_every_field_round_trips() -> None:
     concerns = _concerns()
+    assert isinstance(concerns.board, BoardOperations)
     assert concerns.scenes is not None
     assert concerns.pubsub is not None
     assert concerns.config is not None

@@ -5,8 +5,11 @@ with libghostty-vt (see [the ADRs](adr/README.md) and
 [the user guide](user-guide.md#terminals)). This list covers what a polished
 terminal still needs and does not have.
 
-The Display connects directly to `luxd-pty`'s local Unix socket; the Hub
-stores the scenes that name the sessions and does not carry terminal bytes.
+Each Hub opens a terminal connection to the Display and forwards it to its own
+`luxd-pty`. A remote Hub connects over direct mutual TLS or an SSH-forwarded
+Display socket. The Hub stores the scenes that name the sessions, handles
+rename requests for its own terminals, and copies terminal bytes without
+reading them.
 
 **Priority:** P0 blocks wider use; P1 is expected by users of any good
 terminal; P2 is polish.
@@ -17,24 +20,25 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 1.1 | No way to list or end sessions from the command line | P1 | missing | `lux terminal` has `install`, `uninstall`, `restart` and `status` only. The daemon can list, watch and kill sessions, but nothing in the CLI or a menu exposes it. |
+| 1.1 | No way to list or end individual sessions from the command line | P1 | missing | `lux terminal` has service commands and `launcher add`, `launcher ls`, and `launcher remove`. The launcher commands manage Terminals menu entries, not running sessions. |
 | 1.2 | Who may start a shell is not gated | P0 | partial | A `new` request carries no command line, so it can start only the login shell or a program the user listed in `terminals.toml`, and a scene element can name only a session the daemon issued. Any process of the same user that reaches the daemon's socket can still send `new`; there is no consent check. |
 | 1.3 | No restart action on an exited terminal | P1 | missing | A shell's frame closes when it exits, and a failed launcher's frame stays until closed. Click the menu entry again for another. |
 | 1.4 | No environment or shell choice | P1 | partial | A launcher in `terminals.toml` sets a program and its directory. **New terminal** is always the login shell in the home directory, and neither can set environment variables or another shell. |
 | 1.5 | Agents aren't told a program's exit status | P2 | partial | A failed launcher's frame shows it. No interaction event carries it to an agent. |
 | 1.6 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
-| 1.7 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.2) should account for it. |
-| 1.8 | Some restarts of the daemon still end every shell | P2 | partial | `lux terminal restart` keeps the shells (ADR-0011). A crash, a logout, `--end-programs`, a daemon from Lux 0.41 or earlier, and an upgrade that changes the Ghostty version end them, and new sessions get new ids. |
-| 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and the Display routes to one local daemon only. |
+| 1.7 | A shell may load secrets from its directory's `.envrc` | P1 | missing | Lux starts a login shell. Whether it loads `.envrc` depends on the shell and the user's direnv setup. A terminal that agents can start (1.2) should account for it. |
+| 1.8 | Some restarts of the daemon still end every shell | P2 | partial | `lux terminal restart` normally keeps the shells (ADR-0011). A crash, logout, `--end-programs`, or a restart of an older daemon without handover support can end them. If the Ghostty version changes, handover is refused and the old shells keep running unless you restart with `--end-programs`. |
+| 1.9 | One daemon per user, 16 sessions | P2 | partial | Each machine has a Terminals submenu under Services with **New terminal** and any configured launchers. There is no terminal manager scene, and each Hub reaches only its own machine's daemon. |
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
-| 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. The Display routes to one local daemon only (1.9). |
+| 1.12 | Terminal input is dropped during a Hub outage | P1 | partial | The Display shows a disconnected banner, then restores, once the Hub reconnects, the same shell's scrollback and output from a full checkpoint (PL-2664). Input typed while disconnected is deliberately not buffered or replayed, and pauses every terminal; each is resumed on its own with Ctrl+Shift+Space (DES-171). Input already sent when a link drops is detected only if no output followed it. A new Display process pauses every terminal already running; a terminal service that cannot report a session's age has all its terminals paused. |
+| 1.13 | An unavailable terminal may stand for a shell that has ended | P2 | partial | A terminal whose Hub is gone stays on screen, reading no input (DES-166). If the Hub restarted and the shell ended meanwhile, nothing says so; close the window. |
 
 ## 2. Input
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
 | 2.1 | Input-method (IME) composition | P1 | partial | Committed text works; the in-progress text isn't shown at the cursor, and the IME isn't positioned at the cursor. |
-| 2.2 | Option as Meta (Alt) on macOS | P1 | missing | Option composes characters (é, ∑). Needs a setting, like other macOS terminals. |
+| 2.2 | Option as Alt on macOS cannot be chosen | P2 | partial | Option is Alt on Apple's **U.S.** and **U.S. International** layouts and types characters on every other one, including **ABC** and **U.S. International – PC**, as in Ghostty. There is no setting to change that. |
 | 2.3 | Key repeat, dead keys, non-US layouts | P1 | partial | Repeat works; other layouts and dead keys aren't tested. |
 | 2.4 | Function keys above F12, media keys, keypad | P2 | partial | F1–F12 are mapped; the numeric keypad is mapped only for Enter. |
 | 2.5 | Copy and paste shortcuts aren't configurable | P2 | missing | Cmd+C/V on macOS, Ctrl+Shift+C/V elsewhere. Conflicts with Lux menus aren't designed. |
@@ -46,11 +50,11 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 3.1 | Some programs keep the old theme | P2 | partial | A program is told of a change only if it set mode 2031, or is a local tmux (run directly, not through `ssh` or a script) that asked for the colours. Others see the new theme when they next ask. A shell opened in the second after the terminal daemon restarts starts Dark until Lux reconnects. A program that dies with mode 2031 set leaves it set, so the next change types a report into the shell. Only tmux 3.4 on Linux has been run. |
+| 3.1 | Some programs keep the old theme | P2 | partial | A program is told of a change only if it set mode 2031, or is a local tmux (run directly, not through `ssh` or a script) that asked for the colours. Others see the new theme when they next ask. A shell opened after the terminal daemon restarts and before Lux reconnects starts Dark; with no terminal open, reconnecting can take 30 seconds. A program that dies with mode 2031 set leaves it set, so the next change types a report into the shell. Only tmux 3.4 on Linux has been run. |
 | 3.2 | No keys for the terminal's font size | P2 | partial | Lux > Fonts > Terminal size changes it for every terminal. Cmd +, - and 0 do nothing, and one terminal cannot have a size of its own. |
 | 3.3 | Three terminal fonts to choose from | P3 | partial | JetBrains Mono, Inconsolata and the system monospace (Lux > Fonts > Terminal). Another installed font cannot be named. |
 | 3.4 | Bold and italic are partly faked | P2 | partial | JetBrains Mono and Menlo have real bold and italic faces. Inconsolata has neither here: bold is drawn twice and italic is slanted. Characters from the system fallback fonts (Chinese, Japanese, Korean, some symbols) are thickened for bold and stay upright in italic. |
-| 3.5 | Most colour emoji draw blank on macOS | P2 | missing | Apple Color Emoji glyphs bake with no visible pixels. Use an emoji font the loader can draw. |
+| 3.5 | Some emoji are drawn plainly | P3 | partial | Emoji come from Twemoji, in colour. A joined emoji (a woman with a laptop) or one with a skin tone draws its parts side by side, or only the first when the program turns on grapheme clusters (mode 2027). A flag draws as its two letters. A symbol made an emoji by a selector (`❤️`) keeps the colour of text, as does one that the chosen typeface has itself: `⚡` in JetBrains Mono, and also `☕`, `⚓` and `♿` in the system one. Emoji newer than Unicode 14 draw as a missing character. |
 | 3.6 | Wide characters aren't centred in their two cells | P2 | partial | Chinese, Japanese and Korean characters fit their two cells but start at the left edge: on macOS 13 px of 16. Centre each one. |
 | 3.7 | Fallback fonts are a fixed list of paths | P1 | partial | macOS and common Linux paths (DejaVu, Liberation, Noto) are tried; a font installed elsewhere is not found. A fontconfig lookup would fix it. |
 | 3.8 | Dashed and diagonal box lines come from the font | P2 | partial | Light, heavy and double lines, rounded corners, blocks and braille are painted from the cell. Dashes (U+2504 to U+250B, U+254C to U+254F) and diagonals (U+2571 to U+2573) are glyphs, so gaps can appear. |
@@ -58,7 +62,7 @@ terminal; P2 is polish.
 | 3.10 | Underline styles | P2 | partial | Only a straight underline; Ghostty reports curly, dotted, dashed and double, plus underline colour. |
 | 3.11 | Cursor blink and styles | P2 | partial | Block, bar, underline and hollow are drawn; blinking isn't. |
 | 3.12 | Strikethrough, overline, faint, hidden | P2 | partial | Hidden works; the others aren't drawn. |
-| 3.13 | Hyperlinks (OSC 8) and clickable URLs | P2 | missing | Ghostty tracks hyperlinks; nothing opens them. |
+| 3.13 | Web links and file paths need a modifier | P2 | partial | Ctrl+click (Cmd+click on macOS) opens plain web URLs and OSC 8 web links in the browser, or a recognized file path in Files in the terminal's Room. Relative paths resolve on the terminal's machine from the running program's working directory. |
 | 3.14 | Inline images (kitty graphics, sixel) | P2 | missing | Ghostty decodes kitty graphics; nothing draws them. |
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |

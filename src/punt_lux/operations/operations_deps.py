@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, Literal, final
 
 from punt_lux.operations.callbacks import CallbackOperations
 from punt_lux.operations.client_listing import ClientListing
@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.menu_registry import HubMenuRegistry
     from punt_lux.operations.display_link import ReplicatorLink
     from punt_lux.operations.ports import HubPorts
+    from punt_lux.operations.room_requests import RoomAccess
 
 __all__ = ["OperationsDeps"]
 
@@ -55,18 +56,25 @@ class OperationsDeps:
     callback_router: CallbackRouter
     callback_menus: CallbackMenuSource
     ports: HubPorts
+    rooms: RoomAccess | Literal["pre_cutover"]
 
     def concerns(self) -> OperationsConcerns:
         """Wire every concern from injected collaborators, with no singletons."""
+        rooms = None if self.rooms == "pre_cutover" else self.rooms
+        if self.rooms != "pre_cutover":
+            if self.rooms.store is not self.display:
+                raise ValueError("Room access must use the Hub's own store")
+            self.hub.restrict(self.rooms)
+            self.callback_router.restrict()
         self.lifecycle.present_as(
             self.replicator, MenuDepartureSink(self.menu_registry, self.replicator)
         )
         deps = SceneOperationsDeps(
             self.display, self.replicator, self.ports.element_factory, self.hub
         )
-        scenes = SceneOperations(deps)
+        scenes = SceneOperations(deps, rooms)
         callbacks = CallbackOperations(
-            self.lifecycle, self.callback_router, self.replicator
+            self.lifecycle, self.callback_router, self.replicator, rooms
         )
         arming = MenuArmingDeps(
             self.lifecycle, self.clients, self.ports.ensure_writer
@@ -74,13 +82,19 @@ class OperationsDeps:
         listing = ClientListing(
             self.display, self.clients, self.hub, self.ports.inbox_depth
         )
-        queries = QueryOperations(self.display, self.ports.display_port, listing)
-        services = ServiceOperations(self.lifecycle, self.clients)
+        queries = QueryOperations(
+            self.ports.frame_reader(self.display, rooms),
+            self.ports.display_port,
+            listing,
+        )
+        services = ServiceOperations(self.lifecycle, self.clients, rooms)
         return OperationsConcerns(
+            board=self.ports.board(),
+            rooms=rooms,
             scenes=scenes,
-            pubsub=PubSubOperations(self.hub, self.lifecycle, self.ports),
+            pubsub=PubSubOperations(self.hub, self.lifecycle, self.ports, rooms),
             config=DisplayModeOperations(),
-            display=DisplayControlOperations(self.ports.display_port),
+            display=DisplayControlOperations(self.ports.display_port, rooms),
             queries=queries,
             menus=MenuOperations(
                 MenuOperationsDeps(

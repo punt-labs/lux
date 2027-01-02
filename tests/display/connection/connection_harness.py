@@ -19,7 +19,11 @@ from punt_lux.display.connection.arrivals import (
     ManifestArrived,
 )
 from punt_lux.display.connection.connection_thread import ConnectionThread
+from punt_lux.display.connection.cross_host_leg import CrossHostLeg
 from punt_lux.display.connection.frame_handler import FrameDecision, FrameHandler
+from punt_lux.display.connection.link_requests import HubTerminalRequest
+from punt_lux.display.connection.terminal_link import TerminalLink
+from punt_lux.display.connection.terminal_links import TerminalLinks
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import (
     AcceptedMessage,
@@ -36,6 +40,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.cross_host_pump import CrossHostPump
     from punt_lux.display.display_log import ErrorRecorder
+    from punt_lux.display.handoff import Handoff
 
 __all__ = [
     "BAD_DEPARTURE_NAME",
@@ -46,6 +51,8 @@ __all__ = [
     "Peer",
     "RecordingHandler",
     "ServedDisplay",
+    "offer_daemon",
+    "terminal_requests",
     "wait_for",
 ]
 
@@ -59,6 +66,29 @@ BAD_DEPARTURE_NAME = "leaves-badly"
 # Resolving this Hub token makes the handler raise.
 EXPLODING_HUB = "explode"
 _WAIT_SECONDS = 3.0
+
+
+def offer_daemon(link: TerminalLink | TerminalLinks, path: Path) -> socket.socket:
+    """Offer ``link`` a connection to a fixture daemon, as a Hub's tunnel would."""
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(str(path))
+    if isinstance(link, TerminalLinks):
+        link.offer(HUB, sock)
+    else:
+        link.offer(sock)
+    return sock
+
+
+def terminal_requests(handoff: Handoff) -> tuple[object, ...]:
+    """Drain the outbox, unwrapping the terminal requests, all of which name HUB."""
+    posted: list[object] = []
+    for item in handoff.outbox.drain():
+        if isinstance(item, HubTerminalRequest):
+            assert item.hub == HUB
+            posted.append(item.request)
+        else:
+            posted.append(item)
+    return tuple(posted)
 
 
 def _ignore_errors(_severity: str, _message: str, _context: str) -> None:
@@ -247,7 +277,7 @@ class ServedDisplay[H: FrameHandler]:
             handler=self._handler,
             wake=self._gate,
             record_error=record_error,
-            cross_host=cross_host,
+            cross_host=None if cross_host is None else CrossHostLeg(cross_host),
         )
         self._peers = []
         return self

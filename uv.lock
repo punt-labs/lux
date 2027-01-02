@@ -13,6 +13,8 @@ resolution-markers = [
 members = [
     "punt-lux",
     "punt-lux-client",
+    "punt-lux-files",
+    "punt-lux-test",
     "punt-service",
 ]
 
@@ -1605,6 +1607,7 @@ dependencies = [
     { name = "punt-observe" },
     { name = "punt-service" },
     { name = "pydantic" },
+    { name = "rfc8785" },
     { name = "rich" },
     { name = "setproctitle" },
     { name = "starlette" },
@@ -1619,6 +1622,7 @@ aws = [
 ]
 display = [
     { name = "imgui-bundle" },
+    { name = "markdown-it-py" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "pyghostty" },
@@ -1637,6 +1641,8 @@ dev = [
     { name = "httpx" },
     { name = "markdown" },
     { name = "mypy" },
+    { name = "punt-lux-files" },
+    { name = "punt-lux-test" },
     { name = "punt-oo-ratchet" },
     { name = "pyright" },
     { name = "pytest" },
@@ -1661,6 +1667,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115.0,<1" },
     { name = "fastmcp", specifier = ">=4.2.0,<5" },
     { name = "imgui-bundle", marker = "extra == 'display'", specifier = "==1.93.101" },
+    { name = "markdown-it-py", marker = "extra == 'display'", specifier = ">=4.0.0,<5" },
     { name = "mcp", specifier = ">=2.3.0,<3" },
     { name = "mcp-types", specifier = ">=2.3.0,<3" },
     { name = "numpy", marker = "extra == 'display'", specifier = ">=2.0.0" },
@@ -1668,12 +1675,13 @@ requires-dist = [
     { name = "punt-lux-client", editable = "packages/punt-lux-client" },
     { name = "punt-observe", specifier = "==0.1.1" },
     { name = "punt-service", editable = "packages/punt-service" },
-    { name = "pydantic", specifier = ">=2.0.0,<3" },
+    { name = "pydantic", specifier = ">=2.12.0,<3" },
     { name = "pyghostty", marker = "extra == 'display'", specifier = "==0.1.4" },
     { name = "pyghostty", marker = "extra == 'terminal'", specifier = "==0.1.4" },
     { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin' and extra == 'display'", specifier = ">=10.0" },
     { name = "pyobjc-framework-quartz", marker = "sys_platform == 'darwin' and extra == 'display'", specifier = ">=10.0" },
     { name = "pyopengl", marker = "extra == 'display'", specifier = ">=3.1.0" },
+    { name = "rfc8785", specifier = ">=0.1.4,<0.2" },
     { name = "rich", specifier = ">=15,<16" },
     { name = "setproctitle", specifier = ">=1.3.0" },
     { name = "starlette", specifier = ">=1.3.1,<2" },
@@ -1690,7 +1698,9 @@ dev = [
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "markdown", specifier = "==3.11.4" },
     { name = "mypy", specifier = ">=1.18.1" },
-    { name = "punt-oo-ratchet", specifier = "==0.15.0" },
+    { name = "punt-lux-files", editable = "packages/punt-lux-files" },
+    { name = "punt-lux-test", editable = "packages/punt-lux-test" },
+    { name = "punt-oo-ratchet", specifier = "==0.19.0" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pytest", specifier = ">=8.4.2" },
     { name = "pytest-cov", specifier = ">=6.0.0" },
@@ -1713,14 +1723,46 @@ source = { editable = "packages/punt-lux-client" }
 dependencies = [
     { name = "punt-observe" },
     { name = "pydantic" },
+    { name = "rfc8785" },
     { name = "websockets" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "punt-observe", specifier = "==0.1.1" },
-    { name = "pydantic", specifier = ">=2.0.0,<3" },
+    { name = "pydantic", specifier = ">=2.12.0,<3" },
+    { name = "rfc8785", specifier = ">=0.1.4,<1" },
     { name = "websockets", specifier = ">=16.0,<18" },
+]
+
+[[package]]
+name = "punt-lux-files"
+version = "0.41.0"
+source = { editable = "packages/punt-lux-files" }
+dependencies = [
+    { name = "punt-lux-client" },
+    { name = "punt-service" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "punt-lux-client", editable = "packages/punt-lux-client" },
+    { name = "punt-service", editable = "packages/punt-service" },
+]
+
+[[package]]
+name = "punt-lux-test"
+version = "0.41.0"
+source = { editable = "packages/punt-lux-test" }
+dependencies = [
+    { name = "punt-lux-client" },
+    { name = "typer" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "punt-lux-client", editable = "packages/punt-lux-client" },
+    { name = "typer", specifier = ">=0.15.0,<1" },
 ]
 
 [[package]]
@@ -1738,7 +1780,7 @@ wheels = [
 
 [[package]]
 name = "punt-oo-ratchet"
-version = "0.15.0"
+version = "0.19.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio", version = "4.14.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
@@ -1748,9 +1790,9 @@ dependencies = [
     { name = "punt-observe" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2c/7e/8d8b3481a0dc51fc98873dfe0896686f66f30fe262c4e3cb34be209ad892/punt_oo_ratchet-0.15.0.tar.gz", hash = "sha256:f99acb27e51c75e10e63edcf95d5158acb81945cc066b5fdf158e94c6f75d734", size = 409994, upload-time = "2026-12-27T01:31:07.388Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b6/e3/37f1e1fdd41f9c91f0576d5cac8f1e1d6aaaf5bf6e3141f9aca8774385fd/punt_oo_ratchet-0.19.0.tar.gz", hash = "sha256:80e6fcf5ca60e7eb4e728db3a72a59a0662c91e61712b36a8a830a045b71be9c", size = 495843, upload-time = "2026-12-30T19:41:34.601Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c0/f4/61db3ff380f3f039f3c7d1509afbeb92f90d2c60cd0560aaa50a95551417/punt_oo_ratchet-0.15.0-py3-none-any.whl", hash = "sha256:a72896d3660b919a2ffa765ffdae91120cfd5bd2a0d71637377f1650fc4f9f21", size = 546700, upload-time = "2026-12-27T01:31:06.218Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/5e/35291d60c9d351eb81fa6c1fb406342c4d04b279afc2a5cf7e36faf7f801/punt_oo_ratchet-0.19.0-py3-none-any.whl", hash = "sha256:4b5ca9fb5ba8cbf9422f92b087fcfc18d33288504ac3e98db2d1a11df1a1fb70", size = 656229, upload-time = "2026-12-30T19:41:33.239Z" },
 ]
 
 [[package]]
@@ -2190,6 +2232,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/22/f5/df4e9027acead3ecc63e50fe1e36aca1523e1719559c499951bb4b53188f/referencing-0.37.0.tar.gz", hash = "sha256:44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8", size = 78036, upload-time = "2025-10-13T15:30:48.871Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl", hash = "sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231", size = 26766, upload-time = "2025-10-13T15:30:47.625Z" },
+]
+
+[[package]]
+name = "rfc8785"
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/2f/fa1d2e740c490191b572d33dbca5daa180cb423c24396b856f5886371d8b/rfc8785-0.1.4.tar.gz", hash = "sha256:e545841329fe0eee4f6a3b44e7034343100c12b4ec566dc06ca9735681deb4da", size = 14321, upload-time = "2024-09-27T16:33:31.206Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4d/78/119878110660b2ad709888c8a1614fce7e2fab39080ab960656dc8605bf6/rfc8785-0.1.4-py3-none-any.whl", hash = "sha256:520d690b448ecf0703691c76e1a34a24ddcd4fc5bc41d589cb7c58ec651bcd48", size = 9240, upload-time = "2024-09-27T16:33:29.683Z" },
 ]
 
 [[package]]

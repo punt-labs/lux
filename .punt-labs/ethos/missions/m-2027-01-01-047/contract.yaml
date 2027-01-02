@@ -1,0 +1,29 @@
+mission_id: m-2027-01-01-047
+status: closed
+type: implement
+created_at: "2027-01-01T02:50:47Z"
+updated_at: "2027-01-01T03:21:42Z"
+closed_at: "2027-01-01T03:21:42Z"
+leader: claude
+worker: opencode
+evaluator:
+    handle: gvr
+    pinned_at: "2027-01-01T02:50:47Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2886
+write_set:
+    - src/punt_lux/hub/room_writer.py
+    - tests/hub/test_room_writer.py
+    - tests/hub/test_room_writer_transport.py
+success_criteria:
+    - Profile and verify Linux local socket writer attribution. Preserve refusal of ambiguous, absent and stale processes; no caller-supplied identity. Keep macOS behavior intact.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 50
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Oriel opencode:tty27. Python only. First commit within 30 minutes. Solve high latency of local board writer attribution without weakening verified process lifetime or retaining stale author data. No live services.

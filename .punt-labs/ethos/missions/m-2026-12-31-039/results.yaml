@@ -1,0 +1,209 @@
+results:
+    - mission: m-2026-12-31-039
+      round: 1
+      created_at: "2027-01-01T01:18:17Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/rooms-placement/.punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 25
+          removed: 0
+        - path: .tmp/rooms-placement/.punt-labs/oo-ratchet/oo-baseline.json
+          added: 121
+          removed: 41
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 9
+          removed: 2
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/client/session.py
+          added: 5
+          removed: 0
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+          added: 8
+          removed: 0
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/model/room_placement.py
+          added: 51
+          removed: 0
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/model/scene_presentation.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/operations/display_frames.py
+          added: 3
+          removed: 6
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/operations/room_status.py
+          added: 13
+          removed: 0
+        - path: .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux/wire/ops/__init__.py
+          added: 5
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/cli/session.py
+          added: 17
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/commands/room_status.py
+          added: 42
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/display/interaction_outbox.py
+          added: 2
+          removed: 1
+        - path: .tmp/rooms-placement/src/punt_lux/display/render_loop.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/display/replica/offline_ends.py
+          added: 185
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/display/replica/scene_departure.py
+          added: 11
+          removed: 1
+        - path: .tmp/rooms-placement/src/punt_lux/display/replica_frame_port.py
+          added: 16
+          removed: 1
+        - path: .tmp/rooms-placement/src/punt_lux/display/room_updates.py
+          added: 75
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/display/scene_reports.py
+          added: 1
+          removed: 4
+        - path: .tmp/rooms-placement/src/punt_lux/display/settings/saved_rooms.py
+          added: 20
+          removed: 1
+        - path: .tmp/rooms-placement/src/punt_lux/display/tiling/frame_port.py
+          added: 13
+          removed: 1
+        - path: .tmp/rooms-placement/src/punt_lux/display/tiling/layout_snapshot.py
+          added: 36
+          removed: 4
+        - path: .tmp/rooms-placement/src/punt_lux/display/tiling/place_memory.py
+          added: 51
+          removed: 7
+        - path: .tmp/rooms-placement/src/punt_lux/display/tiling/tile_layout.py
+          added: 22
+          removed: 4
+        - path: .tmp/rooms-placement/src/punt_lux/hub/client_lifecycle.py
+          added: 14
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/hub/hub_display.py
+          added: 59
+          removed: 35
+        - path: .tmp/rooms-placement/src/punt_lux/hub/hub_interaction_dispatch.py
+          added: 18
+          removed: 2
+        - path: .tmp/rooms-placement/src/punt_lux/hub/hub_store_factory.py
+          added: 2
+          removed: 5
+        - path: .tmp/rooms-placement/src/punt_lux/hub/outside_clients.py
+          added: 67
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/hub/quarantine_registry.py
+          added: 12
+          removed: 2
+        - path: .tmp/rooms-placement/src/punt_lux/hub/room_placement.py
+          added: 226
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/hub/room_visits.py
+          added: 54
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/hub/scene_eviction.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-placement/src/punt_lux/hub/scene_updates.py
+          added: 10
+          removed: 2
+        - path: .tmp/rooms-placement/src/punt_lux/operations/facade.py
+          added: 9
+          removed: 1
+        - path: .tmp/rooms-placement/src/punt_lux/operations/queries.py
+          added: 9
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/operations/scene_installer.py
+          added: 2
+          removed: 2
+        - path: .tmp/rooms-placement/src/punt_lux/rest/scenes.py
+          added: 6
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/tools/__init__.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-placement/src/punt_lux/tools/read_tools.py
+          added: 8
+          removed: 0
+        - path: .tmp/rooms-placement/tests/characterization/test_parity.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-placement/tests/cli/test_session_event_error.py
+          added: 13
+          removed: 0
+        - path: .tmp/rooms-placement/tests/commands/_family_stubs.py
+          added: 3
+          removed: 0
+        - path: .tmp/rooms-placement/tests/display/settings/test_saved_rooms.py
+          added: 50
+          removed: 0
+        - path: .tmp/rooms-placement/tests/display/test_frame_origin_rooms.py
+          added: 24
+          removed: 1
+        - path: .tmp/rooms-placement/tests/display/test_offline_close.py
+          added: 92
+          removed: 0
+        - path: .tmp/rooms-placement/tests/display/test_room_updates.py
+          added: 24
+          removed: 0
+        - path: .tmp/rooms-placement/tests/display/tiling/test_manual_placement.py
+          added: 57
+          removed: 0
+        - path: .tmp/rooms-placement/tests/display/tiling/test_saved_places.py
+          added: 14
+          removed: 0
+        - path: .tmp/rooms-placement/tests/hub/test_handshake_connector.py
+          added: 2
+          removed: 2
+        - path: .tmp/rooms-placement/tests/hub/test_outside_clients.py
+          added: 96
+          removed: 0
+        - path: .tmp/rooms-placement/tests/hub/test_ready_handshake.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-placement/tests/hub/test_room_inheritance.py
+          added: 54
+          removed: 0
+        - path: .tmp/rooms-placement/tests/hub/test_room_placement.py
+          added: 118
+          removed: 0
+        - path: .tmp/rooms-placement/tests/hub/test_room_visits.py
+          added: 19
+          removed: 0
+        - path: .tmp/rooms-placement/tests/operations/test_room_status.py
+          added: 23
+          removed: 0
+        - path: .tmp/rooms-placement/tests/test_protocol.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-placement/tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-placement/tests/wire/model/test_hub_display_store.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-placement/tests/wire/model/test_room_placement.py
+          added: 35
+          removed: 0
+        - path: .tmp/rooms-placement/tests/wire/operations/test_room_status.py
+          added: 11
+          removed: 0
+      evidence:
+        - name: 457 focused tests passed; Ruff, mypy and Pyright clean on 61 Python files. Git hooks passed.
+          status: pass
+        - name: 'Private Xvfb, Hub, PTY and Display: CLI and SDK agreed after move, dock, restart, undock and close. Offline 1 to 2 to 3 and dock survived Hub and Display restarts. Same shell returned, then offline close ended the shell on Hub restart.'
+          status: pass
+        - name: 'ProB room_frames: 1920 states and 35761 transitions; retaining a docked writer produced a five-step counterexample.'
+          status: pass
+        - name: RoomAccess at 1c939411 rejected leave-return and disconnect; MeshRoster at 06310379 accepted the migrated layout UUID.
+          status: pass
+        - name: Pushed 4229ef688429c0502fa793f1ee40f6f0e175facd; draft PR https://github.com/punt-labs/lux/pull/940. First commit timestamp 16:14:43 PST after mission dispatch at 15:45 PST. Commit hooks took additional time under load.
+          status: pass
+      prose: Parent session owns the full gates and release records. Separate branches handle combined access, launch, publication and peer policy. No merge, deployment or live service change. Qodo review completed; no delegated reviews by instruction.

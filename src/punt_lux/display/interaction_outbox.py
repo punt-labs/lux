@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Any, Self, final
 from punt_lux.kernel.tracing import trace
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Iterator
 
+    from punt_lux.display.connection.delivery_report import DeliveryReport
     from punt_lux.display.interaction_delivery import InteractionDelivery
     from punt_lux.display.pending_interactions import PendingInteractions
     from punt_lux.display.replica import SceneReplica
@@ -72,7 +73,17 @@ class InteractionOutbox:
         real handler. A menu-sourced event already carries its own routing hint
         (``hub_token``) and no scene, so the stamp is skipped whenever it is set.
         """
+        # Placement belongs to the frame's explicit Hub. Never borrow the
+        # painting scene's address, even if the report lacks its own.
+        if event.is_placement:
+            if event.hub_token:
+                self._queue.append(event)
+            return
         self._queue.append(self._delivery.stamped(event, self._current))
+
+    def inputs(self) -> Iterator[RemoteEventHandlerInvocation]:
+        """Yield only user actions, in the order the Display queued them."""
+        return (event for event in self._queue if not event.is_placement)
 
     def painting(self, scene: HubScopedKey) -> None:
         """Name the scene whose elements are about to paint, for ``emit`` to stamp."""
@@ -93,11 +104,18 @@ class InteractionOutbox:
         self._queue, evicted = self._pending.drain_elements(self._queue, retired)
         self._scenes.compensate(evicted)
 
+    def apply_delivery(self, report: DeliveryReport) -> None:
+        """Reconcile the interactions we offered with the connection's outcomes."""
+        evicted = self._delivery.apply_outcomes(
+            self._pending, report.outcomes, time.monotonic()
+        )
+        self._scenes.compensate(evicted)
+
     def flush(self) -> None:
         """Offer queued interactions to the connection thread; hold the rest."""
         if not self._queue and self._pending.is_empty:
             return
-        for event in self._queue:
+        for event in self.inputs():
             self._record_event(event.to_log_entry())
         now = time.monotonic()
         self._pending.admit(self._queue, now)

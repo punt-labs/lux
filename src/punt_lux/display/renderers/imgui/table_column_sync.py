@@ -109,9 +109,15 @@ class TableColumnSync:
         )
 
     def header_row(self, heading: TableHeading) -> None:
-        """Draw the header row, carrying the sort across a reset that has run."""
+        """Draw the header row, carrying the sort across a reset that has run.
+
+        A table that is not sortable takes no sort, so its reset stays pending and
+        the sort comes back once it is sortable again.
+        """
         reset_has_run = (
-            self._table.is_reset_pending and not self._reset_is_armed_this_frame()
+            self._table.is_reset_pending
+            and not self._reset_is_armed_this_frame()
+            and self._sort.is_accepted()
         )
         with FontLoader.header_face():
             self._sort.header_row(heading, reset_has_run=reset_has_run)

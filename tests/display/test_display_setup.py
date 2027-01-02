@@ -10,6 +10,8 @@ if TYPE_CHECKING:
 
     import pytest
 
+from punt_lux.display import setup
+from punt_lux.display.keys.display_keys import DisplayKeys
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.monitor_work_area import MonitorWorkArea
 from punt_lux.display.setup import DisplaySetup
@@ -34,7 +36,7 @@ def test_addons_include_plots_and_markdown() -> None:
     assert addons.with_markdown_options is not None or addons.with_markdown
 
 
-def test_background_fills_the_desktop_then_docks_then_draws_idle(
+def test_background_fills_the_desktop_then_draws_idle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     events: list[str] = []
@@ -48,7 +50,6 @@ def test_background_fills_the_desktop_then_docks_then_draws_idle(
         return (0.0, 0.0, 0.0, 1.0)
 
     class FakeImgui:
-        DockNodeFlags_ = SimpleNamespace(passthru_central_node=SimpleNamespace(value=7))
         Col_ = SimpleNamespace(docking_empty_bg=0)
 
         @staticmethod
@@ -70,14 +71,26 @@ def test_background_fills_the_desktop_then_docks_then_draws_idle(
         def get_window_draw_list() -> FakeDrawList:
             return FakeDrawList()
 
-        @staticmethod
-        def dock_space_over_viewport(*, flags: int) -> None:
-            assert flags == 7
-            events.append("dock")
-
     def render_idle(_imgui: object) -> None:
         events.append("idle")
 
     monkeypatch.setattr("punt_lux.display.setup.render_idle", render_idle)
     DisplaySetup.background(FakeImgui)
-    assert events == ["desktop", "dock", "idle"]
+    assert events == ["desktop", "idle"]
+
+
+def test_post_init_watches_the_windows_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    watched: list[bool] = []
+
+    def watch() -> None:
+        watched.append(True)
+
+    def activate() -> None:
+        pass
+
+    monkeypatch.setattr(DisplayKeys, "watch_window", watch)
+    monkeypatch.setattr(setup, "start_as_mac_app", activate)
+
+    DisplaySetup.post_init()
+
+    assert watched == [True]

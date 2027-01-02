@@ -1,0 +1,41 @@
+mission_id: m-2026-12-29-107
+status: closed
+type: implement
+created_at: "2026-12-29T04:29:39Z"
+updated_at: "2026-12-29T06:24:22Z"
+closed_at: "2026-12-29T06:24:22Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T04:29:39Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-647
+write_set:
+    - packages/punt-service/src/punt_service/service_spec.py
+    - packages/punt-service/src/punt_service/_backend_launchd.py
+    - src/punt_lux/service/
+    - tests/service/
+    - tests/e2e/test_install_sh.py
+    - install.sh
+    - README.md
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - each behaviour has a test that failed before the change and passes after
+    - install, restart, stop and uninstall behave as DES-168 states, and any failure to place the app gives today's plist
+    - the Hub's plist is byte for byte unchanged and Linux is unchanged
+    - make check passes
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Implement the installer half of DES-168 (approved by the operator 2026-12-28) on branch feat/lux-app-service: the LuxApp class, the launcher path in the launchd plist, the install, restart and uninstall order, install.sh and the user documentation. Commit locally only. Never touch the operator''s Lux, Dock preferences, LaunchAgents or ~/Applications.'
+pipeline: lux-app-identity
+depends_on:
+    - m-2026-12-29-103

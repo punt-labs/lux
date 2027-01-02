@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Lux } from '../../src/rpc.ts'
-import { inspectScene, rectangle } from './inspection.mjs'
+import { afterShow, inspectScene, rectangle } from './inspection.mjs'
 
 /** @import { OpenCodeHost, ProbeSession } from './open-code.mjs' */
 
@@ -67,7 +67,7 @@ export async function readiness({ client, session, location, expectWake }, demo,
   const request = { signal: AbortSignal.timeout(30000) }
   async function waitForPaint() {
     for (;;) {
-      const tree = inspectScene(await a.call('scene_inspect', { scene_id, want_geometry: true }))
+      const tree = inspectScene(await afterShow(a, scene_id))
       const painted = tree.geometry?.elements
       if (painted?.doc) {
         return painted
@@ -105,8 +105,13 @@ export async function readiness({ client, session, location, expectWake }, demo,
       demo('click', Math.round(rect.x + 32), Math.round(y), '--expect-event')
     }
     if (turn) {
-      while (turn.results.length < 2) {
-        await delay(50, undefined, { signal })
+      while (turn.results.length < 2 && !signal.aborted) {
+        await delay(50)
+      }
+      if (signal.aborted) {
+        assert.fail(
+          `${id}: wake returned ${turn.results.length} results; owner pending: ${await pending(a)}, synthetic turns: ${(await wakes(a)) - count}`,
+        )
       }
       await client.experimental.session.wait({ sessionID: a.id }, { signal })
       const [event, inspection] = turn.results

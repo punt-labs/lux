@@ -37,7 +37,8 @@ Three rules bound the design.
 **Connection thread.** `ConnectionThread` (`connection/connection_thread.py`)
 is the only thread that reads or writes a socket. It owns:
 
-- the listening `AF_UNIX` socket and the opt-in cross-host listener;
+- the Unix listener for unconfigured or legacy Hubs and the configured
+  mutual TLS listener for loopback or remote Hubs;
 - every client socket, its frame reader and its `ClientWriter` (section 4);
 - `ClientRegistry` (`connection/client_registry.py`): names, kinds, `HubId`s
   and connect times;
@@ -46,8 +47,8 @@ is the only thread that reads or writes a socket. It owns:
   Invariant 1);
 - `FrameAcceptance` (`connection/frame_acceptance.py`): the expected sequence
   number per socket, and the accepts and rejections (section 6);
-- `TerminalLink` (`connection/terminal_link.py`): the terminal daemon socket
-  and its buffers (section 8).
+- `TerminalLinks` (`connection/terminal_links.py`): one `TerminalLink` per Hub,
+  each holding the terminal stream that Hub opened and its buffers (section 8).
 
 No module under `display/connection/` imports `imgui_bundle`, `OpenGL`,
 `display.replica` or `display.renderers`.
@@ -58,9 +59,9 @@ factory, the texture cache and its GL upload, window settings, theme, the
 screenshot pixel read, and window placement. It never touches a socket, a file
 descriptor or the client registry.
 
-**Workers.** `ScreenshotWriter` (`connection/screenshot_writer.py`) encodes
-and writes each captured frame as a PNG on its own worker thread, then posts
-the reply. Image decoding stays on the render thread (PL-2242).
+**Workers.** `ScreenshotEncoder` (`connection/screenshot_encoder.py`) encodes
+each captured frame as a PNG on its own worker thread, then posts the reply
+that carries it. Image decoding stays on the render thread (PL-2242).
 
 ## 3. The handoff: two queues of typed values
 
@@ -148,8 +149,9 @@ Waits for the render thread:
   theme, frame state, performance). They are answered on the frame after they
   arrive, through the outbox (`connection/render_questions.py`). A
   screen-state query to a Display whose swap is blocked can outlast the Hub's
-  query timeout, and a timed-out query retires its dial (DES-102).
-- **Screenshots.** The pixels are read before the swap; `ScreenshotWriter`
+  query timeout. The caller gets the timeout, the dial stays, and the late reply
+  is dropped by its number (DES-177).
+- **Screenshots.** The pixels are read before the swap; `ScreenshotEncoder`
   encodes and replies.
 
 **Interaction delivery.** The render thread keeps every pending interaction
@@ -173,7 +175,7 @@ redial under the existing expiry.
 
 ## 6. Every Hub message is accepted, once, by sequence number
 
-Wire version 0.12 (`PROTOCOL_VERSION`,
+Wire version 0.20 (`PROTOCOL_VERSION`,
 `wire/model/messages/lifecycle.py`). The rule covers every message the Hub
 sends the Display: scenes, menus, callback menus, theme, the manifest,
 `ConnectMessage`, pings and queries.
@@ -208,10 +210,21 @@ sends the Display: scenes, menus, callback menus, theme, the manifest,
 A hidden window that idles at 1 fps accepts within one pass of the connection
 loop, so the stuck rule does not depend on frame rate.
 
-**An old peer.** A 0.12 Hub refuses a 0.11 Display at `ReadyHandshake`
-(`hub/ready_handshake.py`), and a 0.11 Hub refuses a 0.12 Display the same way.
-Nothing is negotiated; `lux display restart` brings the Display to the
-installed version.
+**An old peer.** A 0.20 Hub refuses a 0.19 Display at `ReadyHandshake`
+(`hub/ready_handshake.py`), and a 0.19 Hub refuses a 0.20 Display the same way.
+Version 0.13 adds the `region_selected` handler bucket and checks the canvas
+showing and region revision before dispatch. A 0.12 Display cannot install
+that bucket. Version 0.14 adds the side-by-side split, a tree's `filter`, a
+text's `elide`, and markdown's `fill`, `sources.hidden` and `sources.base`, which
+a 0.13 Display refuses (DES-161). In version 0.15 the reply to `screenshot`
+carries the picture instead of a path (DES-163). Version 0.16 adds the
+`terminal` connect a Hub uses for its terminal stream (DES-164). Version 0.17
+adds a drawing's `marks`, `marked`, `pick_mark` and `picked` (DES-167). Version 0.18
+adds a scene's `worth_a_look` and a markdown document's `start_at` (DES-168).
+Version 0.19 numbers each query, and its reply echoes the number (DES-177).
+Version 0.20 adds a code listing's `start_line` (DES-178).
+Nothing is negotiated; update both peers and restart the older one as directed by the
+handshake diagnostic. The terminal protocol is unchanged.
 
 ## 7. A scene the Display cannot install
 
@@ -228,10 +241,14 @@ scenes among the dial's unaccepted frames (`AcceptLedger.scene_ids()`,
 
 ## 8. Terminal daemon connection
 
-The terminal daemon socket is split across the threads.
+The Display reaches each terminal daemon through that daemon's own Hub. The Hub
+opens a second connection with a `terminal` connect (`hub/terminal_tunnel.py`);
+once it passes the identity gates, `ConnectionLoop` stops reading it as a client
+and hands the socket to that Hub's `TerminalLink`. The Display dials nothing. The
+link is split across the threads.
 
-- `TerminalLink` (connection thread): dials the daemon on demand, reads its
-  frames, writes input, and redials.
+- `TerminalLink` (connection thread): takes the offered stream on demand, reads
+  the daemon's frames, writes input, and reports a missing or lost stream by Hub.
 - `PoolLink` (`display/terminal/pool_link.py`, render thread): tracks whether
   the link is wanted and up, and posts the render thread's requests.
 
@@ -274,7 +291,7 @@ startup deadline and runs the render loop. So:
 
 **Stop.** `ConnectionThread.stop()` sets its stopped flag, posts `Stop`, wakes
 the loop and joins for `STOP_JOIN_SECONDS` (3 s). On its way out the thread
-closes its clients, the cross-host listener and the terminal link. The socket
+closes its clients, the cross-host listener and the terminal links. The socket
 path is then unlinked and the pid file removed. The connection thread is a
 daemon thread, so a wedged one never keeps the process alive.
 
@@ -320,9 +337,9 @@ sequenceDiagram
     participant RT as Display render thread
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
-    HLT->>CT: dial the Unix socket
-    CT->>HLT: Ready, protocol 0.12
-    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.12
+    HLT->>CT: dial selected endpoint (mTLS or legacy Unix)
+    CT->>HLT: Ready, protocol 0.20
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.20
     CT->>HLT: Accepted seq 1
     CT->>CT: identify the peer, check identity gates
     CT->>RT: inbox ClientIdentified, wake the loop
@@ -420,7 +437,7 @@ sequenceDiagram
         RT->>CT: outbox Reply, at the next frame
         CT->>HLT: QueryResponse
     end
-    HLT->>HEL: response matched as the one query in flight
+    HLT->>HEL: response matched by the number of the query in flight
     HEL-->>AG: result
 ```
 

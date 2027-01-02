@@ -39,7 +39,6 @@ class _Screen:
         io = imgui.get_io()
         io.set_ini_filename(None)
         io.display_size = imgui.ImVec2(900.0, 700.0)
-        io.config_flags |= imgui.ConfigFlags_.docking_enable.value
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
         self._loop = RenderLoop("/tmp/test-lux-log-real.sock")
         self._loop._tiles.toggle_tiling()  # the frame keeps its declared size

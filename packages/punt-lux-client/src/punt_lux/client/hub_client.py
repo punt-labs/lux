@@ -33,6 +33,7 @@ import websockets
 from punt_lux.client.end_server import END_SERVICE, EndServer
 from punt_lux.client.request_server import RequestHandler, RequestServer
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.client.window_launch import WindowLaunch
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.identity_headers import ClientHeaders
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
     from websockets.asyncio.client import ClientConnection
 
     from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 logger = logging.getLogger(__name__)
 
@@ -78,13 +80,95 @@ _RENEW_INTERVAL_SECONDS = 15.0
 
 
 @final
+class _MenuCallbacks:
+    """Order clicks behind earlier closes of their frame on this listener only."""
+
+    _ends: EndServer
+    _handler: CallbackHandler
+    _starting: dict[asyncio.Future[None], str]
+    _waiting: dict[asyncio.Task[None], str]
+    __slots__ = ("_ends", "_handler", "_starting", "_waiting")
+
+    def __new__(cls, ends: EndServer, handler: CallbackHandler) -> Self:
+        self = super().__new__(cls)
+        self._ends = ends
+        self._handler = handler
+        self._starting = {}
+        self._waiting = {}
+        return self
+
+    def close(self, frame: RequestFrame) -> None:
+        """Register before the receive loop can read another buffered message."""
+        started = self._ends.start(frame)
+        frame_id = frame.payload.get("frame_id")
+        if isinstance(frame_id, str):
+            self._starting[started] = frame_id
+            started.add_done_callback(self._forget)
+
+    def _forget(self, started: asyncio.Future[None]) -> None:
+        self._starting.pop(started, None)
+
+    async def dispatch(self, frame: CallbackFrame) -> None:
+        """Keep ordinary clicks inline. Only a click overtaking a close waits."""
+        target = self._ends.entry_frame(frame.callback_id)
+        if target is None:
+            await self._click(frame)
+            return
+        earlier = tuple(
+            start
+            for start, key in self._starting.items()
+            if key == target and not start.done()
+        )
+        previous = next(
+            (task for task in reversed(self._waiting) if self._waiting[task] == target),
+            None,
+        )
+        if previous is not None and not previous.done():
+            earlier = (*earlier, previous)
+        if not earlier:
+            await self._click(frame)
+            return
+
+        async def deferred() -> None:
+            await asyncio.wait(earlier)
+            await self._click(frame)
+
+        task = asyncio.create_task(deferred())
+        self._waiting[task] = target
+        task.add_done_callback(self._finished)
+
+    async def _click(self, frame: CallbackFrame) -> None:
+        with WindowLaunch(frame.launch).serving():
+            self._ends.clicked(frame.callback_id)
+            result = self._handler(frame.callback_id)
+            if result is not None:
+                await result
+
+    def _finished(self, task: asyncio.Task[None]) -> None:
+        self._waiting.pop(task, None)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logger.error("deferred menu callback failed", exc_info=error)
+
+    def cancel_all(self) -> None:
+        """Cancel queued clicks when their original listener disconnects."""
+        self._starting.clear()
+        cancelled = sum(task.cancel() for task in tuple(self._waiting))
+        if cancelled:
+            logger.warning(
+                "Disconnect: cancelled %d deferred menu callback(s); no replay",
+                cancelled,
+            )
+        self._waiting.clear()
+
+
+@final
 class LuxHubClient:
     """Maintain a daemon's connection to luxd and dispatch pushed events."""
 
     _url: str
     _reresolve: bool
     _headers: dict[str, str]
-    _on_callback: CallbackHandler
+    _menu: _MenuCallbacks
     _on_event: EventHandler
     # A receive-only client can rely on topic re-subscription.
     _on_connect: ConnectHandler | None
@@ -94,11 +178,13 @@ class LuxHubClient:
     _topics: set[str]
     _stopped: asyncio.Event
     _connection_id: str
+    _files_session: str
     __slots__ = (
         "_connection_id",
         "_ends",
+        "_files_session",
         "_headers",
-        "_on_callback",
+        "_menu",
         "_on_connect",
         "_on_event",
         "_renew_interval",
@@ -131,16 +217,26 @@ class LuxHubClient:
         self._url = url
         self._reresolve = reresolve
         self._headers = ClientHeaders.of_process(identity, os.environ)
-        self._on_callback = on_callback
         self._on_event = on_event
         self._on_connect = on_connect
         self._requests = RequestServer(on_request)
         self._ends = EndServer(None) if ends is None else ends
+        self._menu = _MenuCallbacks(self._ends, on_callback)
         self._renew_interval = renew_interval
         self._topics = set()
         self._stopped = asyncio.Event()
         self._connection_id = ""
+        self._files_session = ""
         return self
+
+    def maintain_files(self) -> None:
+        """Request the local Files maintenance registration at each handshake."""
+        self._headers["X-Lux-Files-Provider"] = "1"
+
+    @property
+    def files_session(self) -> str:
+        """Return this socket's credential, empty without a current registration."""
+        return self._files_session
 
     @classmethod
     def connect(
@@ -153,6 +249,7 @@ class LuxHubClient:
         on_request: RequestHandler | None = None,
         ends: EndServer | None = None,
         renew_interval: float = _RENEW_INTERVAL_SECONDS,
+        origin: TerminalOrigin | None = None,
     ) -> Self:
         """Build a client for ``identity``, resolving luxd's port, or raise if down.
 
@@ -160,13 +257,15 @@ class LuxHubClient:
         running, and there is nothing to connect to yet. Once built, the client
         re-reads the port file on every reconnect (``reresolve=True``), so a later
         luxd restart onto a new port is followed rather than stranded.
+        Each handshake declares the same terminal origin. The Hub resolves
+        its current Room when the listener subscribes.
         """
         url = cls._read_hub_endpoint()
         if url is None:
             raise HubUnavailableError(
                 "luxd is not running. Run 'lux hub install' to register the service."
             )
-        return cls(
+        listener = cls(
             url,
             identity,
             on_callback=on_callback,
@@ -177,6 +276,10 @@ class LuxHubClient:
             renew_interval=renew_interval,
             reresolve=True,
         )
+        if origin is not None:
+            # Follow the REST caller's resolved origin, including absence in tmux.
+            listener._headers = ClientHeaders.to_wire(identity) | origin.to_headers()
+        return listener
 
     @staticmethod
     def _read_hub_endpoint() -> str | None:
@@ -238,7 +341,10 @@ class LuxHubClient:
                     url, additional_headers=self._headers
                 ) as connection:
                     backoff = _BASE_BACKOFF_SECONDS
-                    await self._run_session(connection)
+                    try:
+                        await self._run_session(connection)
+                    finally:
+                        self._files_session = ""
             except (OSError, websockets.WebSocketException):
                 if self._stopped.is_set():
                     return
@@ -255,6 +361,7 @@ class LuxHubClient:
         """Read the handshake, subscribe, re-register, then dispatch frames."""
         ready = self._parse_ready(await connection.recv())
         self._connection_id = ready.connection_id
+        self._files_session = ready.files_session
         if self._topics:
             await connection.send(
                 SubscribeFrame(topics=tuple(sorted(self._topics))).model_dump_json()
@@ -282,6 +389,7 @@ class LuxHubClient:
             async for raw in connection:
                 await self._dispatch(raw)
         finally:
+            self._menu.cancel_all()
             self._requests.cancel_all()
             self._ends.cancel_all()
             renew.cancel()
@@ -334,13 +442,14 @@ class LuxHubClient:
         """Route one server frame to its handler; a stray ready frame is ignored."""
         frame = ServerFrames.validate_json(raw)
         if isinstance(frame, CallbackFrame):
-            self._ends.clicked(frame.callback_id)
-            await self._await_maybe(self._on_callback(frame.callback_id))
+            await self._menu.dispatch(frame)
         elif isinstance(frame, EventFrame):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
         elif isinstance(frame, RequestFrame):
-            served = self._ends if frame.service == END_SERVICE else self._requests
-            served.start(frame)
+            if frame.service == END_SERVICE:
+                self._menu.close(frame)
+            else:
+                self._requests.start(frame)
 
     async def _renew_loop(self, connection: ClientConnection) -> None:
         """Send a keepalive each interval so a quiet app's lease never lapses."""

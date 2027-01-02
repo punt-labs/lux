@@ -11,12 +11,14 @@ from __future__ import annotations
 
 from typing import Self
 
+from punt_lux.hub.backoff_config import BackoffConfig
 from punt_lux.hub.crash_attribution import (
     ATTRIBUTION_THRESHOLD,
     ATTRIBUTION_WINDOW,
     STABLE_INTERVAL,
     CrashAttribution,
 )
+from punt_lux.hub.late_display_grace import LATE_GRACE_SECONDS
 from punt_lux.hub.quarantine_record import QuarantineRecord
 from punt_lux.wire.model.ids import SceneId
 
@@ -84,8 +86,8 @@ def test_constants_match_the_design() -> None:
     # Named exactly, per the design contract, so the policy is one place to
     # read and to tune.
     assert ATTRIBUTION_THRESHOLD == 2
-    assert ATTRIBUTION_WINDOW == 60.0
-    assert STABLE_INTERVAL == 60.0
+    assert ATTRIBUTION_WINDOW == 180.0
+    assert STABLE_INTERVAL == 180.0
     assert STABLE_INTERVAL >= ATTRIBUTION_WINDOW
 
 
@@ -294,3 +296,26 @@ def test_exit_isolation_if_stable_clears_stale_tallies() -> None:
     assert attribution.exit_isolation_if_stable() is True
     assert attribution._tallies == {}
     assert attribution._last_death_at is None
+
+
+def test_the_window_holds_two_kills_of_a_display_that_is_waited_out() -> None:
+    # One kill costs the grace, then the redials and the pause before the reap.
+    one_kill = LATE_GRACE_SECONDS + BackoffConfig().max_delay
+    assert 2 * one_kill <= ATTRIBUTION_WINDOW
+
+
+def test_a_hanging_scene_is_quarantined_at_the_second_kill_and_its_neighbours_not() -> (
+    None
+):
+    clock = _FakeClock()
+    port = _FakePort()
+    attribution = CrashAttribution(port, clock)
+    harmless = frozenset({SceneId("b"), SceneId("c")})
+    _strike(attribution, frozenset({_A}) | harmless)  # the first kill: one batch
+    clock.advance(LATE_GRACE_SECONDS + BackoffConfig().max_delay)
+    assert not attribution.exit_isolation_if_stable()
+
+    newly = _strike(attribution, frozenset({_A}))  # probed alone
+
+    assert newly == frozenset({_A})
+    assert set(port.records) == {_A}

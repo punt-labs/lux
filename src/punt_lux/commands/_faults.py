@@ -16,6 +16,7 @@ functions with no shared vocabulary with any one command, only with
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from punt_lux.commands._result import CommandResult
@@ -24,7 +25,7 @@ from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 if TYPE_CHECKING:
     from punt_lux.wire.operations import OpError
 
-__all__ = ["render_error", "render_fault"]
+__all__ = ["render_error", "render_fault", "render_screenshot_fault"]
 
 
 def render_fault(err: OpError) -> CommandResult:
@@ -47,6 +48,17 @@ def render_fault(err: OpError) -> CommandResult:
         error=True,
         exit_code=1,
     )
+
+
+def render_screenshot_fault(err: OpError) -> CommandResult:
+    """Render a refused screenshot, saying what to do where that is known."""
+    result = render_fault(err)
+    advice = {
+        "not running": "The Lux Display is not running. "
+        "Run `lux display start` on its machine.",
+        "timeout": "The screenshot took too long. Try again.",
+    }
+    return replace(result, text=advice.get(result.text, result.text))
 
 
 def render_error(err: OpError, prefix: str = "") -> CommandResult:

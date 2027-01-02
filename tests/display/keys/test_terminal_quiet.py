@@ -20,11 +20,13 @@ class _Screen:
     is_open: bool
     is_awaiting_release: bool
     is_naming: bool
+    has_focus: bool
     quiet: TerminalQuiet
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.is_open = self.is_awaiting_release = self.is_naming = False
+        self.has_focus = False
         self.quiet = TerminalQuiet(self, self)
         return self
 
@@ -122,3 +124,45 @@ def test_naming_while_the_panels_keys_drain_loses_neither_hold(
     assert while_open == (True, True)
     assert screen.withheld(imgui.Key.enter)
     assert screen.withheld(imgui.Key.escape)
+
+
+def test_keys_the_focused_panel_reads_are_marked_as_its_own(screen: _Screen) -> None:
+    screen.has_focus = True
+
+    screen.frame(down=(imgui.Key.down_arrow,))
+
+    assert KeyClaims.shared().is_panel_read
+    assert not KeyClaims.shared().any_claimed
+
+
+@final
+class _Panel:
+    has_focus: bool = True
+
+
+def test_the_escape_that_shuts_a_focused_panel_is_withheld_until_it_is_up(
+    screen: _Screen,
+) -> None:
+    panel = _Panel()
+    screen.quiet = TerminalQuiet(screen, screen, (panel,))
+
+    screen.frame(down=(imgui.Key.escape,))
+    assert screen.withheld(imgui.Key.escape)
+
+    panel.has_focus = False
+    screen.frame()
+    assert screen.withheld(imgui.Key.escape)
+
+    screen.frame(up=(imgui.Key.escape,))
+    screen.frame()
+    assert not screen.withheld(imgui.Key.escape)
+
+
+def test_escape_without_a_focused_panel_is_the_terminals(screen: _Screen) -> None:
+    panel = _Panel()
+    panel.has_focus = False
+    screen.quiet = TerminalQuiet(screen, screen, (panel,))
+
+    screen.frame(down=(imgui.Key.escape,))
+
+    assert not screen.withheld(imgui.Key.escape)

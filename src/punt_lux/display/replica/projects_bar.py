@@ -29,10 +29,13 @@ class ProjectsBar:
         cls,
         emit_event: Callable[..., None],
         on_raise_frame: Callable[[str, HubId], None],
+        click_room: Callable[[], str] = str,
     ) -> Self:
         self = super().__new__(cls)
         # Every line of a composed tree names its own Hub; this one is only the default.
-        self._handlers = MenuHandlers(emit_event, on_raise_frame, HubId.stub())
+        self._handlers = MenuHandlers(
+            emit_event, on_raise_frame, HubId.stub(), click_room
+        )
         self._tree = ()
         self._sections = ()
         return self

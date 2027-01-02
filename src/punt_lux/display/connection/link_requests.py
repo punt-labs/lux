@@ -6,9 +6,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
 if TYPE_CHECKING:
+    from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.stream.frames import Frame
 
 __all__ = [
+    "HubTerminalRequest",
     "TerminalDropped",
     "TerminalEstablished",
     "TerminalReleased",
@@ -73,3 +75,12 @@ type TerminalRequest = (
     | TerminalEstablished
 )
 """What the render thread asks of the connection thread's terminal link."""
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class HubTerminalRequest:
+    """A request for the terminal link of one Hub."""
+
+    hub: HubId
+    request: TerminalRequest

@@ -63,10 +63,11 @@ structural interface, the `Element` class from `wire.model.element`.
 `ConnectionId` and `ProgrammerError` live in kernel; protocol-aware display
 socket/process lifecycle belongs to `service.display_paths`. No alias module
 re-exports a symbol under a second path.
-Protocol version `0.12` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
+Protocol version `0.20` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
 requires scene elements as per-kind JSON with the `remote_handlers` table (no
-pickles, DES-111; a tree declares `node_toggled` and a markdown block
-`link_clicked`, `wikilink_clicked` and `heading_clicked` there), the two-state
+pickles, DES-111; a tree declares `node_toggled`, an interactive canvas
+`region_selected` with the marks it can leave, and a markdown block `link_clicked`, `wikilink_clicked`
+and `heading_clicked`, and a terminal `path_clicked` there), the two-state
 frame visibility, the frame generation on every scene, and a sequence number on every Hub-to-Display frame, which the
 Display answers with `AcceptedMessage` or `RejectedMessage`. A Display on a
 different protocol version must be restarted before it accepts scenes (on the
@@ -80,8 +81,26 @@ This separation means: protocol bugs break agents. Rendering bugs break the disp
 ## Three-tier distributed architecture
 
 - **`luxd-display`** — ImGui renderer. Receives element objects from the Hub, wraps their handlers in a `RemoteDispatchGroup` (`wire/model/handlers/remote_dispatch.py`), renders every frame. A connection thread owns the sockets and answers the Hub between painted frames. Native dependencies (`imgui-bundle`, `numpy`, `Pillow`) live here behind the `[display]` optional extra.
-- **`luxd-hub`** — Session hub. Fronts everything through the typed `Operations` facade (`operations/`); stores authoritative scenes in `HubDisplay`, menus in `HubMenuRegistry`, and sessions in `HubClientRegistry`; serves MCP (streamable HTTP) and REST (FastAPI, same port) as thin adapters; pushes replicas to the display via the HubReplicator; receives and dispatches remote handler invocations from display clicks. The CLI is a third thin client over REST (`LuxClient`). The plugin's MCP config connects directly to `http://127.0.0.1:8430/mcp` — no per-session process in the tool path.
-- **Lux applets** — standalone programs on the library client (REST + the WebSocket listen leg) that own menu entries and service clicks (DES-063). Species: machine-global daemon (vox's music player, in the vox repo), on-demand renderer (z-spec). Applet support code (`AppletLeg`, `SessionWatch`) lives in `packages/punt-lux-client/src/punt_lux/applets/`. The Lux core ships few applets, if any (DES-122): today only the Terminal menu helper that `luxd-pty` starts (`punt_lux.pty.menu_entry`). Lux may ship more applets of its own, each as a discrete package, and other repos ship theirs the same way.
+- **`luxd-hub`** — Session hub. Fronts everything through the typed `Operations` facade; owns scenes, menus and client sessions; and serves MCP (streamable HTTP), REST and the WebSocket listen leg. It sends replicas to the Display and dispatches interactions back to their owners.
+- **`luxd-pty`** — Owns shells and scrollback independently of the Hub. Its terminal helper is a Hub client; the Hub relays the Display's terminal stream over a separate local Unix socket to the daemon. `lux terminal restart` preserves shells on a successful handover unless given `--end-programs`.
+- **`lux-trust`** — Go provisioning CLI, not a daemon. The matching installer uses `lux-trust local` to set up loopback trust; `accept` and `join` pair additional hosts.
+- **Lux applets** — Standalone library clients (REST and WebSocket) that own menu entries and service clicks. These include the Files daemon and optional workspace-only `lux-test` applet. Other tools can ship their own, such as Vox's music player and z-spec's on-demand renderer.
+
+Claude Code calls the Hub's MCP tools directly and uses a separate notice
+proxy for wake. OpenCode and native Pi have packaged integrations; the
+published Pi installer path is skills-only. Devin's plugin archive bundles
+its manifest, MCP configuration and the shared Lux skill. See the
+[plugin catalog and packaging notes](../../plugins/README.md).
+
+Direct mTLS is the same Hub-to-Display path on one host and across hosts
+(DES-179). Each Hub dials separate content and terminal connections; a
+Hub with a configured TLS endpoint does not fall back to Unix if that
+endpoint is unreachable. The unconfigured and published legacy paths
+can still use Unix sockets, including the published SSH socket tunnel.
+That tunnel is distinct from using SSH only to enroll a Hub (DES-180).
+
+If an interruption may have left a partial terminal input line, the
+Display shows a quiet pause line and waits for Ctrl+Shift+Space to resume.
 
 The target documents for this split are
 `docs/architecture/target/target.md`,
@@ -95,8 +114,9 @@ with remote handler wrapping and Hub-side re-dispatch.
 Paths are relative to the `punt_lux` namespace package, which spans two source
 roots: `src/punt_lux/` (Hub, Display, PTY, CLI, tools, REST, operations,
 service) and `packages/punt-lux-client/src/punt_lux/` (`kernel/`, `wire/`,
-`client/`, `applets/`). The supervisor backends and `ServiceSpec` are a third
-distribution, `packages/punt-service/src/punt_service/`.
+`client/`, `applets/`). The five Python workspace members also include
+`punt-service` (supervisor backends and `ServiceSpec`), `punt-lux-files` and
+`punt-lux-test`. The Go `lux-trust` executable builds separately.
 
 | Module | Responsibility |
 |--------|---------------|
@@ -104,6 +124,7 @@ distribution, `packages/punt-service/src/punt_service/`.
 | `kernel/` | Shared implementation primitives: timing, tracing, bounded I/O, process/connection identity, credentials and code runtime |
 | `kernel/display_defaults.py` | Shared display round-trip timeout, independent of Hub implementation |
 | `hub/luxd.py`, `hub/mcp_*.py`, `hub/ws_*.py`, `hub/hub_{composition,lifespan}.py` | Hub gateway, transports, sessions and lifetime composition |
+| `hub/terminal_tunnel.py` | `TerminalTunnel` — dials the Display for terminal bytes and pipes that stream to this Hub's `luxd-pty` |
 | `display/luxd_display.py`, `display/__main__.py` | Display renderer entry point and module executable; `service/display_foreground.py` owns foreground launch without a CLI-to-Display import |
 | `cli/hook_cli.py` | Log-sink setup for the hidden `lux hook` commands |
 | `service/terminal_service.py`, `service/terminal_enablement.py` | Terminal supervisor registration and opt-in lifecycle, independent of PTY execution |
@@ -120,6 +141,7 @@ distribution, `packages/punt-service/src/punt_service/`.
 | `operations/` | Hub-owned `Operations` facade, `HubPorts`, and concern classes; public request/result values live in `wire/operations/` |
 | `wire/operations/`, `wire/ops/` | Public operation requests/results and per-family operation Protocols, shared by SDK and commands without loading the Hub |
 | `service/service_spec.py` | `HUB_SPEC` and `DISPLAY_SPEC`: Lux's daemon identities and supervisor policy, as `punt_service.ServiceSpec` values for the reusable launchd/systemd backends |
+| `service/lux_app.py` | `LuxApp`: installs, updates and removes the macOS app the Display runs as; its launcher source is `macos/launcher.c` |
 | `rest/` | Typed FastAPI app on luxd (`RestSurface`, one router per concern in `RestRouters`, one `OpError`→HTTP table) |
 | `client/facade.py` | `LuxClient` — public library facade; its private REST transport serves the CLI and library |
 | `client/` | Runtime-isolated SDK: WebSocket/HTTP transports and direct async operation-port accessors; no commands or Hub imports |
@@ -127,7 +149,7 @@ distribution, `packages/punt-service/src/punt_service/`.
 | `wire/model/client_identity.py`, `wire/model/applet_name_format.py` | Shared client identity declaration and applet-name contract, independent of Hub behavior |
 | `tools/server.py` | FastMCP instance and per-session identity binding; transport lifecycle lives in `hub/mcp_transport.py` and `hub/mcp_session.py` |
 | `tools/{read,write,composite,display_write,subscribe}_tools.py` | MCP tool definitions — zero-logic adapters over the `Operations` facade, split by concern |
-| `hub/display_link.py` | `DisplayLink` — the Hub's (luxd's) sole Unix-socket client to the display; constructed only in `hub/clients.py`, guard-enforced |
+| `hub/display_link.py` | `DisplayLink` — the Hub's content link to the Display over the configured endpoint |
 | `applets/` (in `packages/punt-lux-client/src/punt_lux/`) | Lux applet support (DES-063): `AppletLeg` (listener + register-on-connect + click servicing), `SessionWatch` (parent-pid lifetime) |
 
 The wire element kinds cover ImGui's core primitives plus the `terminal` element. Primary consumers: tables (`client.scene.table()`), dashboards (`client.scene.show()`), custom rendering (`draw` element). `SplitPaneElement` is a `GroupElement` refinement with the same JSON kind, not a separate wire kind.
@@ -138,7 +160,7 @@ Start with `docs/architecture/target/target.md`. Use
 
 ## Vision
 
-**v1 (current):** A display canvas for Claude Code agents — tables, data, dashboards — **plus agent↔user interaction**: the agent can ask the user a question and receive the response. Hub-side handler dispatch plus `recv`/`publish` (the Dialog/Checkbox/Button path) implements that loop. The protocol is the API — agents describe JSON, Lux renders it.
+**v1 (current):** A display canvas for agents and applets — tables, data, dashboards — **plus agent↔user interaction**: the agent can ask the user a question and receive the response. Hub-side handler dispatch plus `recv`/`publish` (the Dialog/Checkbox/Button path) implements that loop. The protocol is the API — agents describe JSON, Lux renders it.
 
 **v2 (future):** **Full ImGui element coverage** — every ImGui widget available as a Lux element — evolving toward a Pharo-inspired live environment where MCP is the message bus and Lux is the Morphic rendering layer (agent introspects and reshapes UI at runtime; system browser, inspector, workspace).
 

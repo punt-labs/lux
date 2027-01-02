@@ -49,7 +49,7 @@ class LauncherMenu:
     _daemon: DaemonExchange
     _stale: asyncio.Event
     _is_connected: bool
-    _registered: set[str]  # entries after New terminal the Hub may be holding
+    _registered: dict[str, str]  # callback id to the label shown on failure
     _problems: ProblemsFrame
     _terminals: TerminalStart
 
@@ -58,7 +58,7 @@ class LauncherMenu:
         self._clients, self._daemon = clients, daemon
         self._stale = asyncio.Event()
         self._is_connected = False
-        self._registered = set()
+        self._registered = {}
         self._problems = ProblemsFrame(clients)
         self._terminals = TerminalStart(clients, daemon)
         return self
@@ -131,20 +131,33 @@ class LauncherMenu:
             )
         )
         listing = await self._listing()
-        listed = {LauncherCallback(n).callback_id: n for n in listing.names}
-        for name in listing.added:
-            listed[LauncherCallback(name).callback_id] = self._added_label(name)
+        listed = self._items(listing)
+        for gone in self._registered.keys() - listed.keys():
+            self._require(await callbacks.unregister(gone))
+            self._registered.pop(gone, None)
+        for entry, (label, folder, project) in listed.items():
+            # Noted first: a register that fails late may still have landed.
+            self._registered[entry] = label
+            if project:
+                self._require(await callbacks.register(entry, label, project=project))
+            elif folder:
+                self._require(await callbacks.register(entry, label, folder=folder))
+            else:
+                self._require(await callbacks.register(entry, label))
+        await self._problems.follow(listing)
+
+    @classmethod
+    def _items(cls, listing: LauncherListing) -> dict[str, tuple[str, str, str]]:
+        listed: dict[str, tuple[str, str, str]] = {}
+        first_added = len(listing.names) - listing.added_count
+        for index, name in enumerate(listing.names):
+            entry = LauncherCallback(listing.key(index)).callback_id
+            label = cls._added_label(name) if index >= first_added else name
+            listed[entry] = label, listing.folder(index), listing.project(index)
         if count := listing.problem_count:
             noun = "problem" if count == 1 else "problems"
-            listed[self._PROBLEMS_ID] = f"terminals.toml: {count} {noun}"
-        for gone in self._registered - listed.keys():
-            self._require(await callbacks.unregister(gone))
-            self._registered.discard(gone)
-        for entry, label in listed.items():
-            # Noted first: a register that fails late may still have landed.
-            self._registered.add(entry)
-            self._require(await callbacks.register(entry, label))
-        await self._problems.follow(listing)
+            listed[cls._PROBLEMS_ID] = f"terminals.toml: {count} {noun}", "", ""
+        return listed
 
     async def clicked(self, callback: str) -> None:
         """Start a new terminal for each click, or show the file's problems.
@@ -161,7 +174,8 @@ class LauncherMenu:
             return
         if not LauncherCallback.owns(callback):
             return
-        await self._terminals.start(LauncherCallback.parse(callback).launcher)
+        key = LauncherCallback.parse(callback).launcher
+        await self._terminals.start(key, self._registered.get(callback, ""))
 
     async def _listing(self) -> LauncherListing:
         reply = await asyncio.to_thread(self._daemon.ask, LauncherListRequest(2))

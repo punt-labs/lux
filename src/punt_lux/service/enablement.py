@@ -7,17 +7,18 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
-from punt_lux.service.activation_file import ActivationFile
-from punt_lux.service.claude_import import ClaudeImport
-from punt_lux.service.display_preference import DisplayPreference
-from punt_lux.service.enablement_files import EnablementFiles, VendoredGuide
-from punt_lux.service.repo_activation import (
+from punt_lux.kernel.checkout import (
     PERSONAL,
     SHARED,
     ActivationState,
     Checkout,
     Scope,
 )
+from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
+from punt_lux.service.activation_file import ActivationFile
+from punt_lux.service.claude_import import ClaudeImport
+from punt_lux.service.display_preference import DisplayPreference
+from punt_lux.service.enablement_files import EnablementFiles, VendoredGuide
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +94,22 @@ class _ActivationMarkers:
         if clear_opt_out:
             self._opt_out.unlink(missing_ok=True)
 
+    def mark_by_hand(self, batch: EnablementFiles.WriteBatch) -> None:
+        """Record that a linked worktree inheriting the policy was turned on here.
+
+        Its committed marker came with it, so only a private marker says the
+        user chose this worktree. An unignored marker path is reported, not
+        written, and leaves the inherited integration on.
+        """
+        if not (self.inherited and self.checkout.is_linked_worktree):
+            return
+        try:
+            self.checkout.require_private(self.enabled)
+        except ValueError as error:
+            batch.note(f"This worktree is not on the checkout list: {error}")
+            return
+        batch.mark(self.enabled)
+
     def disable(self, batch: EnablementFiles.WriteBatch, *, opt_out: bool) -> None:
         """Mute inherited activation or withdraw this scope's marker."""
         if self.inherited:
@@ -131,6 +148,15 @@ class Enablement:
         opt_out: bool = False,
         clear_opt_out: bool = False,
     ) -> ActivationState:
+        """Change the markers, then make the checkout list agree with them."""
+        state = self._change(
+            action, refresh=refresh, opt_out=opt_out, clear_opt_out=clear_opt_out
+        )
+        return state.with_note(EnabledCheckouts.sync(self.checkout))
+
+    def _change(
+        self, action: Action, *, refresh: bool, opt_out: bool, clear_opt_out: bool
+    ) -> ActivationState:
         self._markers.validate(changes_policy=opt_out or clear_opt_out)
         if action == "enable":
             self._markers.require_consent(clear_opt_out=clear_opt_out)
@@ -153,11 +179,12 @@ class Enablement:
         with EnablementFiles.WriteBatch.writes() as batch:
             if action == "enable":
                 markers.enable(batch, clear_opt_out=clear_opt_out)
+                markers.mark_by_hand(batch)
             else:
                 markers.disable(batch, opt_out=opt_out)
         if action == "enable":
             self._migrate_display()
-        return self.checkout.state()
+        return self.checkout.state().with_note(batch.notice or "")
 
     def _enable(self, *, refresh: bool, clear_opt_out: bool) -> str | None:
         if self._markers.inherited:
@@ -176,6 +203,7 @@ class Enablement:
             if refresh:
                 self._refresh_local_guide(batch)
             self._markers.unmute()
+            self._markers.mark_by_hand(batch)
         return batch.notice
 
     def _refresh_local_guide(self, batch: EnablementFiles.WriteBatch) -> None:

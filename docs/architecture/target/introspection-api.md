@@ -24,6 +24,7 @@ The read-only introspection tools are:
 - `scene_inspect`
 - `scene_ls`
 - `frame_ls`
+- `frame_inspect`
 - `event_ls`
 - `error_ls`
 - `session_ls`
@@ -37,6 +38,22 @@ Together these let an agent confirm things like:
 - a click was registered
 - a scene changed after a handler ran
 - the display encountered or did not encounter an error
+
+### Room frame reads
+
+`frame_ls` and `frame_inspect` use the Hub's local placement records. A read
+ID names one showing, independent of its title, owner key and Room number.
+The Hub checks the reader's uninterrupted visit and the target's placement
+and lifetime before releasing the result. Expensive dataset expansion happens
+outside the store lock. A move away and back invalidates a pending read.
+
+The Hub records publisher attribution at creation. Every scene in a frame
+carries the same attribution. For passive reports, the Hub verifies the
+publishing process from the accepted socket outside the store lock. It saves
+`FrameProvenance` in the same SQLite transaction as the first body and grant.
+Restoration uses `Scope.on_behalf_of` and the stored source. The report body
+and caller-declared identity headers cannot supply that source. Revocation
+removes it with the body and credentials. See [Read a Room](../../reference.md#read-a-room).
 
 ### `scene_inspect` render fidelity
 

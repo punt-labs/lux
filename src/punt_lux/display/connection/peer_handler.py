@@ -23,6 +23,7 @@ from punt_lux.wire.model import (
     ConnectMessage,
     HubManifestMessage,
     MenuMessage,
+    QueryRequest,
     SceneMessage,
     ThemeMessage,
 )
@@ -103,7 +104,7 @@ class PeerHandler:
         """Forget ``generation``; the render thread learns who left."""
         identity = self._registry.forget(generation)
         hub = None if identity is None else identity.hub
-        return (ClientDeparted(generation, hub),)
+        return (ClientDeparted(generation, hub, self._registry.live_hubs()),)
 
     def handle(self, generation: ClientGeneration, message: Message) -> FrameDecision:
         """Decide the reply and the render-side arrivals for ``message``."""
@@ -116,6 +117,10 @@ class PeerHandler:
                 return self._manifest(generation, message)
             case MenuMessage() | CallbackMenuMessage() | ThemeMessage():
                 return self._content(generation, message)
+            case QueryRequest(method="screenshot") if not self.is_hub(generation):
+                return FrameDecision(
+                    replies=(message.failed("screenshot requires a Hub"),)
+                )
             case _:
                 return self._queries.decide(generation, message)
 

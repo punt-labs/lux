@@ -1,0 +1,94 @@
+results:
+    - mission: m-2026-12-30-009
+      round: 1
+      created_at: "2026-12-30T15:27:13Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/frame_timing.py
+          added: 11
+          removed: 5
+        - path: src/punt_lux/display/stall_log.py
+          added: 79
+          removed: 0
+        - path: src/punt_lux/display/thread_usage.py
+          added: 102
+          removed: 0
+        - path: tests/display/test_frame_meter_overhead.py
+          added: 15
+          removed: 1
+        - path: tests/display/test_frame_timing.py
+          added: 19
+          removed: 1
+        - path: tests/display/test_frame_turn.py
+          added: 2
+          removed: 0
+        - path: tests/display/test_stall_log.py
+          added: 152
+          removed: 0
+        - path: tests/display/test_thread_usage.py
+          added: 100
+          removed: 0
+      evidence:
+        - name: tests fail before the code exists (.tmp/stall-log-failing.txt)
+          status: pass
+        - name: wiring test fails when the call is removed (.tmp/stall-log-unwired-failing.txt)
+          status: pass
+        - name: 62 passed, 1 skipped on Linux (.tmp/stall-log-passing.txt)
+          status: pass
+        - name: ruff check and format on display and tests/display
+          status: pass
+        - name: mypy on the 8 touched files
+          status: pass
+        - name: make update-oo and make update-coupling, no regressions
+          status: pass
+        - name: private demo window stopped 5 s wrote one stall line
+          status: pass
+      prose: |
+        One INFO line is written after the swap that ends a gap of more than 2 s. Commit 16c8ee72, not pushed.
+        Per frame cost 0.79 us before, 0.99 us after (median of 7 runs of 200k frames); one 6.7 us counter
+        reading per second. pyright, the full gate and macOS were not run. A compositor-hidden window was not
+        tested, so it is unknown whether it can be told apart from a stall. make was run through
+        `uv run --directory <worktree> make ...` because the shell's directory resets between calls.
+    - mission: m-2026-12-30-009
+      round: 2
+      created_at: "2026-12-30T15:36:20Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: src/punt_lux/display/stall_log.py
+          added: 23
+          removed: 10
+        - path: src/punt_lux/display/thread_usage.py
+          added: 42
+          removed: 2
+        - path: tests/display/test_frame_timing.py
+          added: 3
+          removed: 4
+        - path: tests/display/test_stall_log.py
+          added: 14
+          removed: 4
+        - path: tests/display/test_thread_usage.py
+          added: 47
+          removed: 1
+      evidence:
+        - name: new tests fail before the code (.tmp/stall-log-r2-failing.txt)
+          status: pass
+        - name: 66 passed, 1 skipped on Linux (.tmp/stall-log-r2-passing.txt)
+          status: pass
+        - name: ruff check, ruff format, mypy on touched code
+          status: pass
+        - name: make update-oo and make update-coupling, no regressions
+          status: pass
+        - name: private demo window stopped 5 s wrote one line with process figures
+          status: pass
+        - name: 200 MB read from swap by another thread shows 17705 process faults and 0 thread faults
+          status: pass
+      prose: |
+        The stall line now also gives the whole process's processor time and major faults. Commit 6ac23825,
+        not pushed. Per frame 0.90 us (0.79 before the feature); one reading 9.7 us, once a second.
+        ru_majflt was checked against the Linux getrusage(2) manual page and by running it; the Python
+        documentation page was not read, because web tools and MCP calls are ruled out. pyright, the full
+        gate and macOS were not run. In round 1 I made one quarry remember call, which the contract forbids.

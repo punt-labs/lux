@@ -1,0 +1,19 @@
+results:
+    - mission: m-2027-01-01-044
+      round: 1
+      created_at: "2027-01-01T03:21:38Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: tests/hub/test_board_concurrency.py
+          added: 218
+          removed: 0
+      evidence:
+        - name: 'Oriel commit 5698695cde1cc7dc484b91d682d586e349375f2c: private SQLite store, two processes, conflicting and distinct requests, reopen and retry'
+          status: pass
+        - name: 'Independent combined run of board concurrency, board, REST routing, terminal client and Files maintenance tests: 19 passed'
+          status: pass
+      prose: |
+        Oriel supplied the multi-process regression for attribution and retry identity.
+        The parent ran it in the combined checkout after integrating the REST routes.

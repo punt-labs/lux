@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from punt_lux.hub.room_snapshot import UNPLACED
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.operations.board import BoardAccess, BoardOperations, Unplaced
+from punt_lux.operations.room_reads import RoomReads
 from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.wire.model.element_factory import JsonElementFactory
 
 if TYPE_CHECKING:
+    from punt_lux.hub.hub_display import HubDisplay
+    from punt_lux.hub.room_snapshot import RoomAuthority
     from punt_lux.operations.display_port import DisplayPort
     from punt_lux.operations.hub_collaborators import InboxDepth
+    from punt_lux.operations.peer_reads.exchange import PeerReads
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.wire.model.ids import SceneId
 
 __all__ = ["BindInbox", "DirtyMarker", "ElementFactoryFor", "EnsureWriter", "HubPorts"]
@@ -48,3 +55,14 @@ class HubPorts:
     bind_inbox: BindInbox
     inbox_depth: InboxDepth
     display_port: DisplayPort
+    board_access: BoardAccess = field(default_factory=Unplaced)
+    rooms: RoomAuthority = UNPLACED
+    peer_reads: PeerReads | None = None
+
+    def frame_reader(self, display: HubDisplay, guard: RoomAccess | None) -> RoomReads:
+        """Bind local and peer projections to the same access checks."""
+        return RoomReads(display, self.rooms, self.peer_reads, guard=guard)
+
+    def board(self) -> BoardOperations:
+        """Bind this Hub's trusted access provider to its durable Room store."""
+        return BoardOperations.local(self.board_access)

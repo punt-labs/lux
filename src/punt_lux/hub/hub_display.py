@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.hub.child_index import ChildIndex
@@ -38,16 +39,16 @@ from punt_lux.hub.element_index import (
     UnknownElementError,
     UnknownSceneError,
 )
-from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.files_maintenance import FilesMaintenance
+from punt_lux.hub.frame_lifecycle import FrameLifecycle, OwnerChannels
 from punt_lux.hub.hub_reads import HubReads
 from punt_lux.hub.indexed_scene_contents import IndexedSceneContents
 from punt_lux.hub.owner import Owner
-from punt_lux.hub.ownership_error import HubOwnershipError
 from punt_lux.hub.quarantine_registry import QuarantineRegistry
+from punt_lux.hub.room_placement import RoomPlacements
 from punt_lux.hub.root_registry import RootRegistry
 from punt_lux.hub.root_removal_router import RootRemovalRouter
 from punt_lux.hub.scene_eviction import SceneEviction
-from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.scene_snapshot import SceneReader
 from punt_lux.hub.scene_updates import SceneUpdates
 from punt_lux.hub.subtree_installer import SubtreeInstaller
@@ -59,9 +60,11 @@ from punt_lux.wire.model.update import AddElement, RemoveElement, SetProperty
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
+    from punt_lux.hub.click_launches import ClickLaunches
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.grace_setting import GraceSetting
     from punt_lux.hub.hub_clients import HubClientRegistry
+    from punt_lux.hub.owner_inbox_port import OwnerInbox
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.hub.store_lock import StoreGuard, StoreLock
@@ -76,10 +79,27 @@ if TYPE_CHECKING:
 
 __all__ = [
     "HubDisplay",
-    "HubOwnershipError",
     "UnknownElementError",
     "UnknownSceneError",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class StoreContext:
+    """Group the client door with its shared lock and ownership records."""
+
+    lock: StoreLock
+    owners: OwnerTracker
+    lifecycle: ClientLifecycle
+    clients: HubClientRegistry
+
+
+@dataclass(frozen=True, slots=True)
+class ShowSequence:
+    """Identify an owner's show or ordered refresh."""
+
+    request: ShowRequestId | None = None
+    push: PushNumber | None = None
 
 
 class HubDisplay:
@@ -100,7 +120,7 @@ class HubDisplay:
     _children: ChildIndex
     _dismissal: DismissalWalk
     _clients: HubClientRegistry
-    _frames: ScenePresentationRegistry
+    _inboxes: OwnerInbox
     _seam: WriteSeam
     _remover: SubtreeRemover
     _installer: SubtreeInstaller
@@ -109,42 +129,39 @@ class HubDisplay:
     _reads: HubReads
     _frame_lifecycle: FrameLifecycle
     _quarantine: QuarantineRegistry
-    _quarantine_cleared_observers: list[QuarantineClearedObserver]
     _eviction: SceneEviction
     _updates: SceneUpdates
     _lifecycle: ClientLifecycle
+    _rooms: RoomPlacements
+    _files: FilesMaintenance
 
     def __new__(
         cls,
-        lock: StoreLock,
-        owners: OwnerTracker,
-        lifecycle: ClientLifecycle,
-        clients: HubClientRegistry,
+        context: StoreContext,
         grace: GraceSetting,
         clock: Callable[[], float] = time.monotonic,
+        *,
+        inboxes: OwnerInbox,
     ) -> Self:
         self = super().__new__(cls)
         self._index = ElementIndex()
-        self._clients = clients
-        self._owners = owners
+        self._clients = context.clients
+        self._inboxes = inboxes
+        self._owners = context.owners
         self._roots = RootRegistry()
         self._children = ChildIndex()
         self._dismissal = DismissalWalk(self._index, self._children)
-        self._frames = ScenePresentationRegistry()
         self._quarantine = QuarantineRegistry()
-        self._quarantine_cleared_observers = []
         self._seam = WriteSeam(self._index)
         self._remover = SubtreeRemover(
             self._index, self._owners, self._roots, self._children
         )
         # The one path every scene-teardown flows through — replace_scene,
         # frame close, and TTL expiry — so quarantine never outlives the
-        # scene it was attached to. Uses the same _lift_quarantine helper
-        # the owner-driven paths do, so the observer cascade (tally reset,
-        # etc.) fires uniformly on every clear.
-        self._eviction = SceneEviction(self._remover, self._lift_quarantine)
+        # scene it was attached to.
+        self._eviction = SceneEviction(self._remover, self._quarantine.clear)
         contents = IndexedSceneContents(self._index, self._owners)
-        self._updates = SceneUpdates(clients, self._eviction, contents)
+        self._updates = SceneUpdates(self._clients, self._eviction, contents)
         root_removal = RootRemovalRouter(self._owners, self.apply)
         self._installer = SubtreeInstaller(
             self._index,
@@ -153,24 +170,56 @@ class HubDisplay:
             self._children,
             root_removal.route,
         )
-        self._lock = lock
-        self._lifecycle = lifecycle
+        self._lock = context.lock
+        self._lifecycle = context.lifecycle
         self._frame_lifecycle = FrameLifecycle(
-            self._frames,
             self._updates,
             clock,
             grace,
             self._lock,
             contents,
-            lambda owner: (
-                (session := self._clients.session_of(owner)) is not None
-                and session.listener is not None
+            OwnerChannels(
+                lambda owner: (
+                    (session := self._clients.session_of(owner)) is not None
+                    and session.takes_end_requests
+                ),
+                inboxes.offer,
             ),
+            drop_report=self._drop_report,
         )
         self._lifecycle.watch_owners(self._frame_lifecycle)
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
         self._reads = HubReads(self._index, self._owners, self._lock)
+        self._rooms = RoomPlacements(self, context, clock)
+        self._files = FilesMaintenance(self._lifecycle, self._clients, self.frames)
+        self._updates.when_empty(self._removed)
+        self._lifecycle.watch_disconnects(self._rooms.disconnected)
         return self
+
+    @property
+    def rooms(self) -> RoomPlacements:
+        """Return the Hub's placement records and local roster."""
+        return self._rooms
+
+    @property
+    def launches(self) -> ClickLaunches:
+        """Return the launch permits bound to this store's layout authority."""
+        return self._rooms.launches
+
+    @property
+    def files(self) -> FilesMaintenance:
+        """Return the authenticated Files listener's window bindings."""
+        return self._files
+
+    def _removed(self, scene: SceneId) -> None:
+        self._rooms.removed(scene)
+        self._files.removed(scene)
+
+    def _drop_report(self, scene: SceneId) -> None:
+        """Finish a committed revocation even if a root observer fails. Locked."""
+        if self._remover.recover_report(scene, self._updates.drop_scene_roots):
+            self._quarantine.clear(scene)
+            self._removed(scene)
 
     @property
     def write_seam(self) -> WriteSeam:
@@ -311,15 +360,7 @@ class HubDisplay:
     ) -> None:
         """Register a callback for quarantine-lift; runs under the lock, no I/O."""
         with self._lock.write():
-            self._quarantine_cleared_observers.append(observer)
-
-    def _lift_quarantine(self, scene_id: SceneId) -> None:
-        """Clear ``scene_id``'s quarantine and notify observers. Caller locks."""
-        if not self._quarantine.is_quarantined(scene_id):
-            return
-        self._quarantine.clear(scene_id)
-        for observer in self._quarantine_cleared_observers:
-            observer(scene_id)
+            self._quarantine.watch(observer)
 
     @trace
     def replace_scene(
@@ -354,6 +395,15 @@ class HubDisplay:
                     AddElement(scene_id=scene_id, element=root, parent_id=None),
                 )
 
+    def _check_owner(self, scope: Scope, presentation: ScenePresentation) -> bool:
+        """Require an end channel and report whether it is an inbox."""
+        if presentation.ending.lifetime != "owned":
+            return False
+        if self._inboxes.holds(scope.connection_id):
+            return True
+        self._clients.require_listener(scope.connection_id)
+        return False
+
     def show_scene(
         self,
         scope: Scope,
@@ -362,8 +412,7 @@ class HubDisplay:
         presentation: ScenePresentation,
         *,
         ttl_seconds: float | None = None,
-        request: ShowRequestId | None = None,
-        push: PushNumber | None = None,
+        sequence: ShowSequence = ShowSequence(),
     ) -> FrameGeneration:
         """Replace a scene's roots and show it into its frame with a TTL.
 
@@ -377,8 +426,8 @@ class HubDisplay:
         Raises:
             FrameEndingConflictError: the frame holds a different ending; nothing is
                 written.
-            PushRequiredError: the ending is ``owned`` and the caller holds no
-                listen leg; nothing is written.
+            PushRequiredError: the ending is ``owned`` and the caller holds
+                neither an inbox nor a listen leg; nothing is written.
             FrameGoneError: ``push`` is numbered and the frame holds no content; a
                 push updates a frame and never opens one.
             ShowAnsweredError: ``request`` was already answered unknown; nothing is
@@ -391,21 +440,34 @@ class HubDisplay:
         """
 
         def place() -> FrameGeneration:
-            if presentation.ending.lifetime == "owned":
-                self._clients.require_listener(scope.connection_id)
+            # An owner is told its frame ended in an inbox or on a leg.
+            told_by_inbox = self._check_owner(scope, presentation)
             self._frame_lifecycle.require_consistent_ending(presentation)
-            admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
-            framed = self._frame_lifecycle.framed_from(presentation, scope.origin)
+            initial = self.launches.place(scope, scene_id, presentation)
+            admitted = self._frame_lifecycle.admit_push(
+                presentation.frame_id, sequence.push
+            )
+            framed = self._frame_lifecycle.framed_from(
+                initial, scope, self._clients.identity_of(scope.connection_id)
+            )
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             if not admitted:
                 return generation
             with self._updates.replacing(scene_id, presentation.title or ""):
                 self.replace_scene(scope, scene_id, roots)
                 self._frame_lifecycle.present(scene_id, framed, ttl_seconds)
+                if framed.initial_room:
+                    self._rooms.inherit(framed.frame_id, framed.initial_room)
+            # A session with an inbox may also hold a leg that is asked, and that
+            # leg's loss scheduled a removal this show calls off.
+            if told_by_inbox:
+                self._frame_lifecycle.owner_showed(presentation.frame_id)
             return generation
 
         with self._lock.write():
-            return self._frame_lifecycle.recording(scope.connection_id, request, place)
+            return self._frame_lifecycle.recording(
+                scope.connection_id, sequence.request, place
+            )
 
     # -- apply -------------------------------------------------------------
 
@@ -453,5 +515,5 @@ class HubDisplay:
                         # quarantined from. Routes through the shared helper
                         # so the observer cascade (tally reset, etc.) fires
                         # exactly as on any other quarantine-clear path.
-                        self._lift_quarantine(sid)
+                        self._quarantine.clear(sid)
                         self._updates.removed(sid)

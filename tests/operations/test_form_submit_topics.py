@@ -15,11 +15,10 @@ from typing import Self, cast, final
 
 import pytest
 
-from punt_lux.hub import hub, hub_lifecycle
+from punt_lux.hub import hub, hub_display, hub_lifecycle
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.inbox import (
     bind_inbox,
-    drop_session,
     ensure_writer,
     inbox_depth_for,
 )
@@ -27,11 +26,17 @@ from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.display_port import DisplayPort
 from punt_lux.operations.ports import HubPorts
 from punt_lux.operations.pubsub import PubSubOperations
+from punt_lux.operations.room_requests import RoomAccess
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.elements.button import ButtonElement
+from punt_lux.wire.model.ids import SceneId
+from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations import OpError, PublishRequest
 from punt_lux.wire.operations.pubsub import BusEvent, Received
 from punt_lux.wire.operations.pubsub_acks import Published
 from punt_lux.wire.operations.recv_wait import RecvWait
+from tests.placed_caller import placed_caller
 
 _OLD_TOPIC = "form.submit"
 
@@ -57,7 +62,8 @@ class _Form:
         return self
 
     def subscribe(self) -> None:
-        self._ops.subscribe(self._topic, scope=self._scope)
+        result = self._ops.subscribe(self._topic, scope=self._scope)
+        assert not isinstance(result, OpError), result
 
     def unsubscribe(self) -> None:
         self._ops.unsubscribe(self._topic, scope=self._scope)
@@ -102,9 +108,19 @@ class _Form:
 @pytest.fixture
 def scope() -> Iterator[Scope]:
     connection = ConnectionId("anchor-form-topics")
-    yield Scope.in_process(connection)
-    hub.on_disconnect(connection)
-    drop_session(connection)
+    with placed_caller(str(connection)):
+        caller = Scope.in_process(connection)
+        scene = SceneId(ConnectionScopedId.compose(connection, "settings-form"))
+        hub_display.show_scene(
+            caller,
+            scene,
+            [ButtonElement(id="submit", label="Submit")],
+            ScenePresentation(scene),
+        )
+        try:
+            yield caller
+        finally:
+            hub_display.frames.remove_frame(scene)
 
 
 def _ops(scope: Scope) -> PubSubOperations:
@@ -116,7 +132,8 @@ def _ops(scope: Scope) -> PubSubOperations:
         inbox_depth=inbox_depth_for,
         display_port=cast("DisplayPort", object()),
     )
-    return PubSubOperations(hub, hub_lifecycle, ports)
+    rooms = RoomAccess(hub_display, hub_display.rooms)
+    return PubSubOperations(hub, hub_lifecycle, ports, rooms)
 
 
 def test_an_extra_click_on_form_a_cannot_complete_form_b(scope: Scope) -> None:

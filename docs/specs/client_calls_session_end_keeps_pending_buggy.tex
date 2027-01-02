@@ -19,7 +19,7 @@
 % The lock order is checked in docs/client_calls_locks.tex.
 %
 % Type-check:  fuzz -t docs/specs/client_calls_session_end_keeps_pending_buggy.tex
-% Model-check: scripts/verify_client_calls_model.sh
+% Model-check: scripts/models/verify_client_calls_model.sh
 %
 \documentclass[a4paper,10pt,fleqn]{article}
 \usepackage[margin=1in]{geometry}
@@ -469,14 +469,14 @@ Some operation is always enabled, until the carrier is spent.
 \label{sec:verify}
 
 \begin{verbatim}
-  scripts/verify_client_calls_model.sh
+  scripts/models/verify_client_calls_model.sh
 \end{verbatim}
 
 \section{Fidelity}
 
 Seven buggy variants sit beside this file; each must make a goal reachable
 that the intact model cannot reach, and leave the other invariants intact
-(see \texttt{scripts/verify\_client\_calls\_model.sh} for the exact commands).
+(see \texttt{scripts/models/verify\_client\_calls\_model.sh} for the exact commands).
 \begin{itemize}
   \item \texttt{client\_calls\_replay\_on\_reconnect\_buggy.tex}: a
     supersession tells the caller \texttt{lost} and also queues the request

@@ -1,0 +1,95 @@
+results:
+    - mission: m-2026-12-29-107
+      round: 1
+      created_at: "2026-12-29T06:14:23Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 9
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 12
+          removed: 5
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 9
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 22
+          removed: 12
+        - path: CHANGELOG.md
+          added: 5
+          removed: 0
+        - path: README.md
+          added: 7
+          removed: 0
+        - path: install.sh
+          added: 11
+          removed: 3
+        - path: packages/punt-service/src/punt_service/_backend_launchd.py
+          added: 18
+          removed: 5
+        - path: packages/punt-service/src/punt_service/service_spec.py
+          added: 21
+          removed: 2
+        - path: src/punt_lux/service/__init__.py
+          added: 83
+          removed: 5
+        - path: src/punt_lux/service/display_restart.py
+          added: 10
+          removed: 10
+        - path: src/punt_lux/service/lux_app.py
+          added: 139
+          removed: 0
+        - path: tests/service/_fake_launchd.py
+          added: 77
+          removed: 0
+        - path: tests/service/test_backend_launchd.py
+          added: 131
+          removed: 0
+        - path: tests/service/test_display_restart.py
+          added: 27
+          removed: 2
+        - path: tests/service/test_display_restart_end_to_end.py
+          added: 2
+          removed: 1
+        - path: tests/service/test_launchd_restart.py
+          added: 9
+          removed: 8
+        - path: tests/service/test_lux_app.py
+          added: 410
+          removed: 0
+        - path: tests/service/test_service.py
+          added: 4
+          removed: 4
+        - path: tests/service/test_service_spec.py
+          added: 35
+          removed: 0
+      evidence:
+        - name: 'tests/service, tests/cli, tests/test_install_sh_verify.py and tests/test_hub_never_spawns_display.py: exit 0, 2 Linux-only skips (.tmp/green-4.txt)'
+          status: pass
+        - name: 'make lint type check-suppressions check-layers: exit 0 (.tmp/quick-4.txt)'
+          status: pass
+        - name: 'make check-oo check-coupling check-suppressions after the updates: exit 0 (.tmp/ratchets-4.txt)'
+          status: pass
+        - name: 'Failing output before each fix: .tmp/red-1.txt, red-2.txt, red-2b.txt, red-3.txt, red-4.txt, red-4b.txt'
+          status: pass
+      prose: |
+        Commit 7100c4bf on feat/lux-app-service.
+
+        The full make check has not passed on this code. The leader told me to stop my
+        last run and commit without one, as an exception, and will run it on the joined
+        branch.
+
+        Not tested: a real install, real launchd and the real packaged app.
+        tests/e2e/test_install_sh.py was not run or changed; the leader does the real
+        install.
+
+        Files changed outside the write set:
+        - packages/punt-service/src/punt_service/__init__.py: one method that lets a
+          manager swap the spec it supervises.
+        - src/punt_lux/cli/display_service.py and tests/cli/test_display.py: service and
+          file errors are one line and exit 1. Asked for by the leader.
+        - tests/conftest.py: a stand-in launchctl for tests that are not e2e.
+        - tests/test_install_sh_verify.py: the installer starts the Display once.

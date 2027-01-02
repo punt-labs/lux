@@ -47,7 +47,7 @@ class FakePort:
     def terminal_of(self, frame: HubScopedKey) -> None:
         """No fake frame is a terminal."""
 
-    def rename(self, session: str, label: str, answer: object) -> None:
+    def rename(self, terminal: HubScopedKey, label: str, answer: object) -> None:
         """Nothing is renamed here."""
 
     def retitle(self, frame: HubScopedKey, title: str) -> None:
@@ -61,6 +61,10 @@ class FakePort:
 
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()
+
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """These tests' frames are terminals: each takes the keys as it arrives."""
+        return True
 
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return frame in self.floating
@@ -158,6 +162,16 @@ def test_move_to_the_current_room_does_nothing() -> None:
     desk.apply(MoveToRoom(1))
     assert desk.layout.rects == before
     assert desk.layout.selected == B
+
+
+def test_a_move_reports_the_frames_it_put_in_front_back_to_front() -> None:
+    desk = Desk(A)
+    desk.apply(SwitchRoom(2))
+    desk.arrive(B)
+    assert desk.layout.apply(MoveToRoom(1)) == (B, A)
+    assert desk.layout.apply(SwitchRoom(1)) == ()
+    # Sent to the Room it is in, the selected frame keeps its level.
+    assert desk.layout.apply(MoveToRoom(1)) == ()
 
 
 def test_a_moved_tile_does_not_become_the_remembered_one() -> None:

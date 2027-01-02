@@ -8,8 +8,9 @@ painter, the mouse code and the cursor all agree on where a cell is
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from math import floor, pi
+from math import ceil, floor, pi
 from typing import Self
 
 from imgui_bundle import ImVec2, imgui
@@ -57,13 +58,33 @@ class CellGrid:
 
     def cell_at(self, x: float, y: float, cols: int, rows: int) -> tuple[int, int]:
         """Find the grid cell beneath the point, clamped to the grid."""
-        col = int((x - self.origin.x) // self.cell_w)
-        row = int((y - self.origin.y) // self.cell_h)
+        col = floor((x - self.origin.x) / self.cell_w)
+        row = floor((y - self.origin.y) / self.cell_h)
+        # The painted edge may have snapped to either side of the nominal
+        # edge. Resolve against the same two corners used by rects().
+        low, high = self.on_pixel(col, row), self.on_pixel(col + 1, row + 1)
+        col += int(x >= high.x) - int(x < low.x)
+        row += int(y >= high.y) - int(y < low.y)
         return min(cols - 1, max(0, col)), min(rows - 1, max(0, row))
 
     def top_left(self, col: float, row: float) -> ImVec2:
         return ImVec2(
             self.origin.x + col * self.cell_w, self.origin.y + row * self.cell_h
+        )
+
+    def whole_cells(self, low: ImVec2, high: ImVec2) -> tuple[range, range]:
+        """Return the columns and the rows that lie wholly between two corners."""
+        slack = 0.01  # positions are summed in floats
+        first = self.origin
+        return (
+            range(
+                ceil((low.x - first.x) / self.cell_w - slack),
+                floor((high.x - first.x) / self.cell_w + slack),
+            ),
+            range(
+                ceil((low.y - first.y) / self.cell_h - slack),
+                floor((high.y - first.y) / self.cell_h + slack),
+            ),
         )
 
     def on_pixel(self, col: float, row: float) -> ImVec2:
@@ -180,6 +201,23 @@ class Painter:
                 self._cell_text.draw(dl, grid.cell_w, at, rgba(run.fg), run)
                 self._underline(dl, grid, run, y)
         self._cursor(dl, state, grid, focused=focused)
+
+    @staticmethod
+    def underline_cells(
+        grid: CellGrid, rows: Sequence[Row], spans: Iterable[tuple[int, int, int]]
+    ) -> None:
+        """Underline each ``(row, first, last)`` span in the colour of its text."""
+        for row, first, last in spans:
+            if not 0 <= row < len(rows):
+                continue
+            dl = imgui.get_window_draw_list()
+            base = grid.top_left(0, row + 1).y - 1
+            for run in rows[row].runs:
+                low, high = max(run.x, first), min(run.x + run.ncells, last + 1)
+                if low < high:
+                    left, right = grid.top_left(low, row), grid.top_left(high, row)
+                    ends = ImVec2(left.x, base), ImVec2(right.x, base)
+                    dl.add_line(*ends, rgba(run.fg))
 
     @staticmethod
     def _underline(dl: imgui.ImDrawList, grid: CellGrid, run: Run, row: int) -> None:

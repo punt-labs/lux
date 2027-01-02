@@ -23,4 +23,5 @@ def test_clearing_a_blank_id_is_refused_and_keeps_every_scene(blank: str) -> Non
 
     listed = facade.list_scenes()
     assert isinstance(refused, OpError), refused
+    assert not isinstance(listed, OpError)
     assert len(listed.scenes) == 2

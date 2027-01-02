@@ -21,6 +21,9 @@ class PushReplay(Protocol):
     ) -> None:
         """Send each held push; ``shown`` hears the Hub's answer to each."""
 
+    def discard_pending(self, frame_id: str) -> None:
+        """Discard buffered content when a new menu click supersedes it."""
+
     def forget(self, frame_id: str) -> None:
         """Drop the push held for ``frame_id``: its content was ended or removed."""
 
@@ -47,6 +50,9 @@ class NoPushes:
         self, shown: Callable[[RenderRequest, SceneShown | OpError], None]
     ) -> None:
         """Send nothing."""
+
+    def discard_pending(self, frame_id: str) -> None:
+        """Hold no pending pushes."""
 
     def forget(self, frame_id: str) -> None:
         """Hold nothing, so drop nothing."""

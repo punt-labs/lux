@@ -48,7 +48,7 @@ def test_helper_is_observed_without_blocking_or_restarting_while_live(
     assert spawn.call_count == 1
     assert "setsid" not in spawn.call_args.kwargs
     helper.close()
-    child.stop.assert_called_once_with()
+    child.stop.assert_called_once_with(grace_s=2.0)
 
 
 def test_exited_helper_logs_upgrade_guidance_once_before_retry(
@@ -119,4 +119,4 @@ def test_intentional_stop_does_not_log_a_helper_failure(
     helper.poll()
     helper.close()
     assert not caplog.records
-    child.stop.assert_called_once_with()
+    child.stop.assert_called_once_with(grace_s=2.0)

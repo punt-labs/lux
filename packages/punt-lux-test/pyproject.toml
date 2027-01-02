@@ -1,0 +1,21 @@
+[project]
+name = "punt-lux-test"
+version = "0.41.0"
+description = "Show live test results and rerun failures in Lux."
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Punt Labs" }]
+dependencies = [
+    "punt-lux-client==0.41.0",
+    "typer>=0.15.0,<1",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.14,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "punt_lux_test"
+
+[project.scripts]
+lux-test = "punt_lux_test.cli:main"

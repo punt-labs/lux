@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, final
 from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.display_commands import DisplayCommands
 from punt_lux.display.keys.key_dispatch import KeyDispatch, TileSink
+from punt_lux.display.keys.key_order import KeyOrder
 from punt_lux.display.keys.keys_panel import KeysPanel
 from punt_lux.display.keys.keys_table import KeysTable
 from punt_lux.display.keys.panel_tiles import ClosingPanel, PanelTiles
@@ -101,6 +102,11 @@ class DisplayKeys:
         self._panel = KeysPanel(KeysTable(layout.listing()))
         return self
 
+    @staticmethod
+    def watch_window() -> None:
+        """Keep each key press with its modifiers. Call it once the window is up."""
+        KeyOrder.watch_window()
+
     def open_panel(self) -> None:
         """Show the Keys panel, in front of everything else."""
         self._panel.open()
@@ -127,7 +133,9 @@ class DisplayKeys:
     def bind(self, tiles: DisplayTiles, menus: DisplayMenus) -> None:
         """Wire the key dispatch to the tiles and the Hub menus it acts on."""
         self._picker = TerminalPicker(menus, tiles)
-        self._quiet = TerminalQuiet(self._picker, tiles.editing)
+        self._quiet = TerminalQuiet(
+            self._picker, tiles.editing, (self._panel, self._performance)
+        )
         behind = PanelTiles(self._performance, tiles)
         self._dispatch = KeyDispatch.standard(
             keys=self._layout.keymap(),

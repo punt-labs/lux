@@ -34,9 +34,16 @@ removal of its window.
 | Hub | Stores the helper's scenes and delivers clicks. Holds no terminal state: no session, id or label. |
 | Display | One replica per terminal element. Never creates a session. |
 
-The helper is a *client* of its daemon, over the same local socket the Display
-uses, authenticated by same-user peer credentials. The Display reads terminal
-bytes straight from the daemon; the Hub carries scenes, not the stream.
+The helper is a *client* of its daemon, over the daemon's local socket,
+authenticated by same-user peer credentials. The Display does not dial that
+socket. Each Hub dials the Display a second time, with a `terminal` connect,
+and pipes that stream to one connection to its own daemon
+(`hub/terminal_tunnel.py`). The tunnel copies bytes both ways without reading
+them, so the stream protocol runs between the Display and the daemon. The Display
+asks for a session only on its owning Hub's stream. The Display admits the dial
+through the same identity gates as a Hub's content connection, the daemon leg
+checks same-user peer credentials, and the Hub closes one leg when the other
+ends.
 
 ## 2. Identity
 
@@ -76,9 +83,9 @@ label, counts toward the 16 sessions and can be attached to.
 | remove session | Every viewer has been sent `CLOSE`, or has gone, or 30 s have passed | daemon | Delete from the session map; the label is free. Does not wait for the helper. | Nobody needs to learn: the id is dead. |
 | dock | The user clicks – on the frame | Display | The frame is `DOCKED` instead of `ON_SCREEN`. Local; the Hub never hears of it, and content is untouched. | None. |
 | × | The user clicks × on the frame | Display, Hub, helper | The Display sends the frame-end event to the Hub. The window's frame is `owned` with end action `owner`, so the Hub relays the event to the helper, which asks the daemon to kill the shell. While the helper has no listen leg, the Hub removes the window itself and owes the helper the end. | The shell ends as in exit; the Hub pushes the removal; the Display drops the replica. |
-| viewer reconnect | The socket drops and returns | Display | Replica goes `DISCONNECTED`, then re-attaches by id; if the session is gone it fails as in resume. | Status line. |
+| viewer reconnect | The socket drops and returns | Display | Replica goes `DISCONNECTED`, then re-attaches by id over its Hub's stream; if the session is gone it fails as in resume. | Status line. |
 | watch lost | The helper's watch socket drops or overflows | helper | Re-dial; reconcile (below). | None. |
-| Hub restart | The Hub loses its scenes | helper | Reconcile against the daemon's list. | Windows of running and held sessions reappear. |
+| Hub restart | The Hub loses its scenes | helper | Reconcile against the daemon's list. | Until a window reappears, the Display keeps its frame as unavailable and discards input (DES-166). Windows of running and held sessions reappear. The tunnel closes both legs, and the daemon's PeerBook drops the old viewer. Replicas go `DISCONNECTED` and discard input until the new Hub dials and the Display reattaches to the same session. A full checkpoint restores scrollback and output before live I/O resumes (PL-2664). The shell stays in `luxd-pty`, with one Display viewer after reattach. |
 | hand-over | `lux terminal restart` (SIGUSR2) | daemon, helper | The daemon rehearses the installed build on its record, then replaces its own code with `exec` (ADR-0011). Every session keeps its id, program, screen and names. The helper is killed without clean-up just before, and the new one declares the same identity, which cancels the grace of DES-109. A refusal changes nothing. | Replicas go `DISCONNECTED`, then attach again by id. |
 | daemon restart | supervisor (`--end-programs`, or a daemon that cannot hand over) | daemon, helper, Hub | Every shell the restart can end ends (SIGHUP, then SIGKILL to the shell's process group after a grace period). A shell that survives SIGKILL, such as a process in uninterruptible I/O, keeps running; the daemon logs its pid and exits with a failure status. New boot value. The helper restarts with the daemon. On a clean stop the helper removes the windows it shows before it exits, bounded at 0.2 s; if the Hub does not answer in that time the helper logs "Terminal windows left behind at shutdown" and exits, and those windows are handled as after a kill. When the daemon and helper are killed instead, the old helper's listen leg goes and the Hub arms the owned-frame grace of DES-109, 5 minutes by default (the Hub's operator sets another period in seconds with `LUX_OWNED_FRAME_GRACE_SECONDS` in the Hub's environment; an owner cannot; the Hub reads it once at start, and when it is not a positive number it logs a critical record naming the variable and the value and exits with status 1). What happens next depends on the new helper's identity. A new helper that declares a different identity leaves the countdown running: the old windows leave the Hub no later than the grace period plus one sweep interval (the expiry sweep wakes at least once a second, so one second) after the old leg went. A new helper that declares the same identity cancels the countdown when it connects, and removes the windows of sessions that are not running when it reconciles, normally within seconds. If reconciliation fails (the Hub is unreachable or refuses a request), the helper retries after 2 s, doubling to 30 s while the same failure repeats, and the old windows stay until a retry succeeds; no countdown runs meanwhile, and if that helper departs first, the grace counts from its departure. The supervisors pass the Hub no environment, so a variable exported in a shell never reaches a supervised Hub. On Linux, add a drop-in with `systemctl --user edit luxd-hub` containing `[Service]` and `Environment=LUX_OWNED_FRAME_GRACE_SECONDS=60`, then `lux hub restart`; the drop-in survives `lux hub install`. On macOS, `launchctl setenv` does not reach the job, and `lux hub install` generates the plist without an `EnvironmentVariables` key. A hand-added `EnvironmentVariables` dictionary in `~/Library/LaunchAgents/com.punt-labs.luxd-hub.plist` reaches the Hub only after the job is loaded again: `lux hub restart` is a `launchctl kickstart -k`, which restarts the job with the environment it was loaded with, so run `launchctl bootout gui/$(id -u)/com.punt-labs.luxd-hub` then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.punt-labs.luxd-hub.plist`. The next `lux hub install` writes the plist again without the dictionary. Running `luxd-hub` in a shell with the variable exported also works. | Replicas go `DISCONNECTED`, then fail on re-attach (`unknown session`). Windows of the old instance leave the Hub as above. |
 
@@ -156,6 +163,22 @@ it. A replica in a terminal phase (`FAILED`, `CLOSED`) keeps its status on
 screen until its element goes; re-attaching is a new scene's job, never a retry
 loop's.
 
+A Hub that goes away says nothing about its shells. When another Hub's
+manifest would sweep a terminal of a Hub that is not connected, the Display
+keeps the frame instead: it keeps its space, selection and keyboard, reads no
+input, and names the host it lost. It leaves when its own Hub removes it or the
+user closes it, and is replaced in place when that Hub, restarted, shows the
+same terminal. The Display knows it by the host and by the persistent instance ID the Hub
+keeps in its state directory and declares on connect, so another Hub on the same
+host cannot take its place (DES-166).
+
+If input may have been lost, the Display pauses typing rather than sending
+more keys into a shell that may contain only part of a line. It overlays a
+quiet “Typing paused” line without resizing the terminal. Inspect the
+terminal, then use Ctrl+Shift+Space to resume it explicitly. A Hub restart
+preserves that terminal's pause state; a new Display pauses terminals that
+were already running.
+
 A docked frame keeps its replica attached, so a live session keeps streaming
 and keeps its scrollback.
 
@@ -163,8 +186,10 @@ and keeps its scrollback.
 
 `lux terminal install | uninstall | restart | status` manage the daemon on this
 machine. `install` registers and starts it with the supervisor; `uninstall`
-stops it and ends its shells; `restart` ends its shells; `status` reads state
-and starts nothing. There is no command to list or end single sessions.
+stops it and ends its shells; `restart` preserves sessions on a successful
+handover unless `--end-programs` is given; `status` reads state and starts
+nothing. The daemon management CLI does not list or end individual sessions;
+those are operations of the terminal stream protocol.
 
 ## 7. Formal model
 
@@ -175,7 +200,7 @@ been run on it. The goals, variants and results in this section describe what it
 checks, not what has been checked. The held-session goals are listed in
 [`terminal_lifecycle_coverage.md`](../specs/terminal_lifecycle_coverage.md).
 
-The checks are `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
+The checks are `scripts/models/verify_terminal_model.sh` from the repo root (it runs fuzz
 on the lifecycle files, then
 `probcli FILE -model_check -nodead -p DEFAULT_SETSIZE 2 -goal '<predicate>'`;
 a plain `-model_check` passes on the buggy variants too, because they violate
@@ -275,7 +300,7 @@ cancelled-attach memory (`terminal_release_attach_buggy.tex`), and a late reply
 that closes the channel but does not remember it as released
 (`terminal_release_late_reply_buggy.tex`). The daemon queues snapshot data
 behind the attach reply, so those frames reach the Display after a late reply
-was consumed. Reproduce with `scripts/verify_terminal_model.sh`.
+was consumed. Reproduce with `scripts/models/verify_terminal_model.sh`.
 
 [`docs/specs/terminal_reopen.tex`](../specs/terminal_reopen.tex) adds the attach request
 queue, the daemon's one-viewer-per-session rule (`ViewerBindings.add`

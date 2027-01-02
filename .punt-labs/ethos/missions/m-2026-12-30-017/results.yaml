@@ -1,0 +1,201 @@
+results:
+    - mission: m-2026-12-30-017
+      round: 1
+      created_at: "2026-12-30T21:27:23Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown.py
+          added: 4
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_content.py
+          added: 4
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_features.py
+          added: 16
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/files_results.py
+          added: 9
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_frame.py
+          added: 4
+          removed: 6
+        - path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+          added: 7
+          removed: 7
+        - path: packages/punt-lux-files/src/punt_lux_files/headings.py
+          added: 141
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/open_service.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/open_target.py
+          added: 72
+          removed: 9
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 24
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/press.py
+          added: 7
+          removed: 6
+        - path: packages/punt-lux-files/src/punt_lux_files/repository_browser.py
+          added: 13
+          removed: 9
+        - path: src/punt_lux/display/line_arrival.py
+          added: 71
+          removed: 0
+        - path: src/punt_lux/display/markdown_body.py
+          added: 9
+          removed: 3
+        - path: src/punt_lux/display/markdown_source_view.py
+          added: 8
+          removed: 2
+        - path: src/punt_lux/tools/files_tools.py
+          added: 6
+          removed: 5
+        - path: tests/display/test_line_arrival.py
+          added: 88
+          removed: 0
+        - path: tests/display/test_source_line_real_imgui.py
+          added: 214
+          removed: 0
+        - path: tests/files/rig.py
+          added: 8
+          removed: 0
+        - path: tests/files/test_headings.py
+          added: 58
+          removed: 0
+        - path: tests/files/test_open_target.py
+          added: 47
+          removed: 0
+        - path: tests/hub/test_handshake_connector.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_ready_handshake.py
+          added: 1
+          removed: 1
+        - path: tests/test_files_open_doors.py
+          added: 86
+          removed: 0
+        - path: tests/test_protocol.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_markdown_features.py
+          added: 16
+          removed: 0
+      evidence:
+        - name: 'before the change (.tmp/evidence/before.xml): 29 failures and 4 collection errors, e.g. test_the_line_is_asked_for_once ''assert 1 == 0'', test_ready_message "assert ''0.19'' == ''0.20''", ModuleNotFoundError punt_lux_files.headings'
+          status: pass
+        - name: 'touched tests (.tmp/evidence/after.xml): 7655 run, 2 failed, both in tests/display/test_markdown_options.py; that file passes alone and the same two fail on base af67e96c6 in the same order'
+          status: fail
+        - name: 'tests/files, test_files_open_doors, test_source_line_real_imgui, test_line_arrival on the final commit: 283 passed'
+          status: pass
+        - name: 'make type: mypy success, pyright 0 errors 0 warnings'
+          status: pass
+        - name: 'make check-oo check-coupling check-docstrings check-comments lint: all passed; check-suppressions unchanged'
+          status: pass
+        - name: 'demo stack: line 161 in view and marked, Dark and Light; no jump after scroll and Back; markdown line 200 opened at the heading on line 189'
+          status: pass
+      open_questions:
+        - Two tooltip tests in test_markdown_options.py fail when run after the other markdown display tests, on base too; the file is outside this write set
+        - After a Hub restart the listing comes back at its top, unmarked; it does not jump to the line. Confirm that is what 'after a reconnect' should mean
+    - mission: m-2026-12-30-017
+      round: 2
+      created_at: "2026-12-30T22:39:05Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-files/src/punt_lux_files/open_target.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/display/line_arrival.py
+          added: 78
+          removed: 12
+        - path: src/punt_lux/display/markdown_body.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/replica/widget_state.py
+          added: 4
+          removed: 0
+        - path: tests/display/test_source_line_real_imgui.py
+          added: 85
+          removed: 2
+        - path: tests/files/test_open_target.py
+          added: 15
+          removed: 1
+      evidence:
+        - name: 'before the fix (.tmp/evidence/round2-before.xml): marked number contrast 1.38 in Dark (needs 5.0), 5.4 in Light (other numbers 8.1); a.py:12: and a.py:12:5: refused as not existing'
+          status: pass
+        - name: 'after (.tmp/evidence/round2-after.xml): line tests, tests/files, files open doors, display/replica, markdown fill, per-frame tracing, no failures'
+          status: pass
+        - name: 'make check-oo check-coupling check-suppressions check-docstrings check-comments check-layers lint type: exit 0'
+          status: pass
+        - name: 'demo stack: markdown_body.py:161: opened at line 161, Dark then Light by the menu, one mark with a readable number'
+          status: pass
+    - mission: m-2026-12-30-017
+      round: 3
+      created_at: "2026-12-30T23:19:30Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-files/src/punt_lux_files/headings.py
+          added: 24
+          removed: 4
+        - path: packages/punt-lux-files/src/punt_lux_files/open_target.py
+          added: 4
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/display/heading_arrival.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/line_arrival.py
+          added: 52
+          removed: 60
+        - path: src/punt_lux/display/markdown_body.py
+          added: 23
+          removed: 11
+        - path: src/punt_lux/display/markdown_source_view.py
+          added: 19
+          removed: 11
+        - path: src/punt_lux/display/replica/widget_state.py
+          added: 11
+          removed: 5
+        - path: tests/display/test_line_arrival.py
+          added: 78
+          removed: 21
+        - path: tests/display/test_source_line_real_imgui.py
+          added: 179
+          removed: 44
+        - path: tests/files/test_headings.py
+          added: 41
+          removed: 0
+        - path: tests/files/test_open_target.py
+          added: 9
+          removed: 0
+        - path: tests/test_files_open_doors.py
+          added: 13
+          removed: 0
+      evidence:
+        - name: 'before (.tmp/evidence/round3-before.xml): new tests failed for the marked number''s colour, amber outside the listing, the outliving mark, front matter, three slugs, take#2.txt:3 and the slug-miss log; test_line_arrival.py did not import'
+          status: pass
+        - name: 'after (.tmp/evidence/round3-after.xml): tests/display, tests/files, tests/wire/model, test_protocol.py and test_files_open_doors.py, exit 0, one macOS skip'
+          status: pass
+        - name: lint, type, check-docstrings, check-comments, check-suppressions, check-layers, check-oo and check-coupling clean; baselines updated once, all audit lines pass
+          status: pass
+        - name: 'time per frame, dense screenful of 62900 vertices: 6.00 ms marked, 5.95 ms unmarked; short lines 1.145 and 1.151 ms'
+          status: pass
+        - name: 'demo stack Dark and Light: unscrolled, marked line half off the top, scrolled sideways; open without a line cleared the mark'
+          status: pass
+        - name: 'headings against the drawn page on 261 tracked markdown files: one differs, on headings inside front matter comments'
+          status: pass

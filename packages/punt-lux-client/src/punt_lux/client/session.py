@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Self, final
 if TYPE_CHECKING:
     from punt_lux.wire.operations import ClientList, OpError, Scope
     from punt_lux.wire.operations.identity import Identified
+    from punt_lux.wire.operations.room_status import RoomStatus
     from punt_lux.wire.ops import SessionOps
 
 
@@ -29,6 +30,10 @@ class SessionAccessor:
     async def ls(self) -> ClientList | OpError:
         """List every Hub session and its scope."""
         return await asyncio.to_thread(self._ops.list_clients)
+
+    async def room(self) -> RoomStatus | OpError:
+        """Return the calling session's Room and its participants."""
+        return await asyncio.to_thread(self._ops.room_status, scope=self._scope)
 
     async def identify(self, declaration: dict[str, object]) -> Identified | OpError:
         """Confirm this client's declared identity against ``declaration``."""

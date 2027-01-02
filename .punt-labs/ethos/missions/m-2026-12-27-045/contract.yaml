@@ -1,0 +1,133 @@
+mission_id: m-2026-12-27-045
+status: closed
+type: implement
+created_at: "2026-12-27T22:49:47Z"
+updated_at: "2026-12-27T23:34:11Z"
+closed_at: "2026-12-27T23:34:11Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T22:49:47Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2378
+write_set:
+    - src/punt_lux/display/
+    - tests/display/
+    - tests/render/
+success_criteria:
+    - No conflict marker is left and one CellRows class remains
+    - A test with two frames whose logs share an id fails before the LogRoom fix and passes after
+    - tests/render, tests/display and tests/files pass, and lint and types are clean
+    - The applet with a long folder, a followed deep file, a filter and a dragged divider looks as before on the demo stack
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 0d75dddfb06e45783aa3929e8e80fcc3
+          round: 1
+          created_at: "2026-12-27T23:12:39Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2378: join the file browser with main and the display fixes of PR #861.
+
+    The leader has started the merge in .claude/worktrees/repo-files: `git merge --no-commit
+    fix/picture-in-tab` is open there. The logs, changelog and score files are done. Three source
+    files still hold conflict markers:
+
+    1. frame_presentation.py. The fixes split is_content_fit into is_sized_by_content,
+       opens_at_picture, is_auto_resize and sized_by. This branch added holds_split: a split frame
+       with no declared size opens at 900x600 and its content does not size it. Keep both.
+    2. log_room.py. The fixes replaced the walk with Flow (flow_room.py). This branch made the
+       room also hold filtered trees. Keep Flow and record both kinds.
+    3. tree.py. The fixes brought cell_rows.CellRows for trees in a columns group; this branch has
+       its own copy in tree_rows.py whose spans takes `unseen`, so a selection can be scrolled to.
+       Keep one class, in cell_rows.py, with an `unseen` argument that is empty by default, and
+       delete the copy.
+
+    Then look for what git merged without a conflict and is still wrong: the settings store and
+    markdown code both took changes from the font work.
+
+    One defect to fix while here, with a failing test first: LogRoom remembers a log by its element
+    id alone, so when two frames each hold a log called "log", the second changes the first one's
+    height by a scrollbar's worth. Key it by scene and element.
+
+    DO NOT COMMIT and do not run make update-oo or make update-coupling: this is an open merge and
+    the leader commits it. Do not run git merge --abort, git add or any other git command that
+    writes. Leave the resolved files in the tree.
+
+    Worktree: .claude/worktrees/repo-files, branch feat/repo-files. PROTOCOL_VERSION is the leader's.
+
+    SAFETY. The operator's real Lux runs on this machine with its Hub on port 8430. Never connect to
+    it. Use only your own demo stack, with --state .tmp/merge.json. Never print the environment. Do
+    not run uv lock or any model check. Use uv run --frozen.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

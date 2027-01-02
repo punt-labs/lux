@@ -219,3 +219,10 @@ def test_issue_leaf_returns_a_matching_keypair_and_leaf() -> None:
     key_pair, leaf = ca.issue_leaf(_HOSTNAME)
     assert leaf.hostname == _HOSTNAME
     assert leaf.public_key_pem() == key_pair.public_key_pem()
+
+
+def test_issue_leaf_certifies_a_hostname_longer_than_a_common_name() -> None:
+    # 67 characters: longer than an X.509 common name may be.
+    hostname = "sjc20-cw712-0c859126-4e77-4c99-a1a6-b31f6011e502-b28312661ee9.local"
+    _, leaf = CertificateAuthority.create().issue_leaf(hostname)
+    assert leaf.hostname == hostname

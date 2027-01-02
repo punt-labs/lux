@@ -45,6 +45,7 @@ from punt_lux.hub.respawn_backoff import RespawnBackoff
 
 if TYPE_CHECKING:
     from punt_lux.hub.batch_sender import BatchSendError
+    from punt_lux.hub.death_queue import StallBook
     from punt_lux.hub.dirty_signal import DirtySignal, DrainedBatch
     from punt_lux.hub.replicator_ports import ClientProvider, DisplayLifecycle
 
@@ -84,6 +85,15 @@ class SendRecovery:
         """Build the recovery that paces respawns with a fresh ``RespawnBackoff``."""
         return cls(clients, lifecycle, signal, RespawnBackoff())
 
+    def watch(self, stalls: StallBook) -> None:
+        """Judge every dial stalls lists, whoever gave it up."""
+        self._grace.watch(stalls)
+
+    def judge_stalls(self) -> None:
+        """Judge the stalls no failed send reported, then look for progress."""
+        self._grace.judge_stalls(self._respawn)
+        self._grace.observe_progress()
+
     def recover(self, batch: DrainedBatch, failure: BatchSendError) -> None:
         """Heal the display after ``failure``, then re-mark the failed batch.
 
@@ -97,8 +107,8 @@ class SendRecovery:
         display, so nothing is reaped or dropped: the dial is redialed and the batch
         repainted. Any other failure is a death: a ``BlockingIOError`` (a send
         timeout) is recorded by the dial as an unresponsive display, waited out when
-        it proves late and otherwise killed so its service unit respawns it, when it
-        is this host's own; any other ``OSError`` is
+        it proves late and otherwise killed so its service unit respawns it when it
+        is this host's own, and only dropped when it is not; any other ``OSError`` is
         a dead peer, only dropped. Who is to blame for it is not decided here: the
         dial left its own record, which the next push charges before it sends
         anything (see :class:`~punt_lux.hub.batch_sender.BatchSender`), so a
@@ -132,9 +142,9 @@ class SendRecovery:
         What the failure was is read from the dial's own record of who ended it, not
         from the exception that carried it: a write cut short before its first byte
         (``BlockingIOError``), one cut short half way (``TornStreamError``) and a
-        display that never acked all left the dial ``unresponsive``. A dial to a
-        Display on another host is only dropped: the reap kills the local socket's
-        owner, and that is not the Display that stalled. A Display that still serves
+        display that never acked all left the dial ``unresponsive``. A Display on
+        another host is never killed: the reap signals the local socket's owner, and
+        that is not the Display that stalled. A Display that still serves
         a handshake on a new dial is late, not wedged (its main thread is stalled,
         as by a burst of macOS application-name notifications): it is left running.
         """
@@ -155,13 +165,11 @@ class SendRecovery:
         self._respawn.reset_if_stable()
 
     def note_clean_cycle(self) -> None:
-        """Forget the late verdicts after a clean push; check respawn stability.
+        """Check respawn stability after a clean push.
 
-        Only a push that went through proves that; an idle tick does not, so the
-        worker calls this from its clean-cycle branch alone. The respawn backoff
-        gets its stability check too.
+        A clean push proves only that the kernel took the bytes, so it ends no run
+        of late verdicts: the Display accepting a frame does.
         """
-        self._grace.clear_late_verdicts()
         self._respawn.reset_if_stable()
 
     def restore(self, batch: DrainedBatch) -> None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus.hidden_id import MenuHiddenId
+from punt_lux.display.terminal.remote_sessions import RemoteSessions
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -46,7 +47,7 @@ class FrameBody:
         if not frame.scenes:
             return
         if len(frame.scenes) == 1:
-            self._paint_scene(frame, frame.scene_order[0])
+            self._paint(frame, frame.scene_order[0], imgui)
         elif frame.hints.layout == "stack":
             self.render_stack(frame, imgui)
         else:
@@ -63,7 +64,7 @@ class FrameBody:
             selected, tab_open = imgui.begin_tab_item(label, closable)
             if selected:
                 frame.active_tab = scene_id
-                self._paint_scene(frame, scene_id)
+                self._paint(frame, scene_id, imgui)
                 imgui.end_tab_item()
             if tab_open is not None and not tab_open:
                 closed_tabs.append(scene_id)
@@ -78,12 +79,31 @@ class FrameBody:
         managed programmatically, not dismissed by the user.
         """
         for scene_id in list(frame.scene_order):
-            label = self._scene_label(frame, scene_id)
-            flags = imgui.TreeNodeFlags_.default_open.value
-            if imgui.collapsing_header(label, flags=flags):
+            expanded = self.stack_header(frame, scene_id, imgui)
+            # A clipped header can also return False. Only a gesture changes state.
+            if imgui.is_item_toggled_open():
+                frame.sections.set_open(scene_id, expanded=expanded)
+            if expanded:
                 imgui.push_id(scene_id)
-                self._paint_scene(frame, scene_id)
-                imgui.pop_id()
+                try:
+                    self._paint(frame, scene_id, imgui)
+                finally:
+                    imgui.pop_id()
+
+    @classmethod
+    def stack_header(cls, frame: Frame, scene_id: str, imgui: Any) -> bool:
+        """Paint the same fold in the live and disposable screenshot contexts."""
+        imgui.set_next_item_open(frame.sections.is_open(scene_id))
+        return bool(imgui.collapsing_header(cls._scene_label(frame, scene_id)))
+
+    def _paint(self, frame: Frame, scene_id: str, imgui: Any) -> None:
+        """Paint the scene, or say that its Hub is gone and it reads nothing."""
+        if not self._scenes.departure.lost.holds(frame.hub, scene_id):
+            self._paint_scene(frame, scene_id)
+            return
+        RemoteSessions.lost_keys().unavailable()
+        imgui.text_wrapped(f"{frame.hub.hostname} went quiet.")
+        imgui.text_wrapped("Saving your spot, not your keystrokes.")
 
     @staticmethod
     def _scene_label(frame: Frame, scene_id: str) -> str:

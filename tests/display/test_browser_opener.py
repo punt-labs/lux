@@ -124,3 +124,14 @@ def test_the_desktop_opener_runs_the_browser_call_on_a_daemon_thread() -> None:
     assert done.wait(timeout=5.0)
     assert seen[0].daemon
     assert seen[0] is not threading.current_thread()
+
+
+def test_a_detached_opener_opens_and_records_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+
+    BrowserOpener.detached().open("https://example.com/a", _CONTEXT)
+
+    assert opened == []

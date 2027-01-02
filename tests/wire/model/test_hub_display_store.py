@@ -28,10 +28,10 @@ from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import (
     HubDisplay,
-    HubOwnershipError,
     UnknownElementError,
 )
 from punt_lux.hub.hub_store_factory import HubStoreFactory
+from punt_lux.hub.ownership_error import HubOwnershipError
 from punt_lux.hub.scene_snapshot import SceneSnapshot
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId

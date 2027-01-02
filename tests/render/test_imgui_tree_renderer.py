@@ -8,9 +8,11 @@ the Hub's selection reaches the ``selected`` flag, a click on a label fires
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from contextlib import nullcontext
+from typing import cast
 from unittest.mock import MagicMock
 
+import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
@@ -22,15 +24,23 @@ from punt_lux.wire.model.elements.tree_node import TreeNode
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 
-if TYPE_CHECKING:
-    import pytest
-
 _IMGUI = "punt_lux.display.renderers.imgui.tree.imgui"
 _SELECTED = imgui.TreeNodeFlags_.selected.value
 _LEAF = imgui.TreeNodeFlags_.leaf.value
 _ARROW = imgui.TreeNodeFlags_.open_on_arrow.value
 _DOUBLE = imgui.TreeNodeFlags_.open_on_double_click.value
 _LINES = imgui.TreeNodeFlags_.draw_lines_to_nodes.value
+
+
+@pytest.fixture(autouse=True)
+def _no_following(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep row geometry, following and cut names off ImGui: there is no context."""
+    package = "punt_lux.display.renderers.imgui"
+    for module in ("tree_follow", "tree_rows"):
+        monkeypatch.setattr(f"{package}.{module}.imgui", MagicMock())
+    monkeypatch.setattr(f"{package}.tree_rows.ImVec4", MagicMock())
+    monkeypatch.setattr(f"{package}.tree_rows.CutText", MagicMock())
+    monkeypatch.setattr(f"{package}.tree_rows.RowLook.touching", nullcontext)
 
 
 def _fake_imgui(*, clicked: bool = False, toggled: bool = False) -> MagicMock:
@@ -54,6 +64,8 @@ def _paint(
     factory: MagicMock | None = None,
 ) -> list[NodeSelected]:
     monkeypatch.setattr(_IMGUI, fake)
+    # A row's colour and highlight are pushed by the module that draws its look.
+    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree_rows.imgui", fake)
     factory = factory or _factory()
     fired: list[NodeSelected] = []
     tree.add_handler(NodeSelected, fired.append)

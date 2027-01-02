@@ -97,14 +97,20 @@ def test_a_pass_tiles_every_frame_on_screen() -> None:
     assert [placement.placements[_key(n)].mode for n in "ab"] == [Mode.TILED] * 2
 
 
-def test_the_newest_frame_is_the_selected_one() -> None:
+def _select_b(tiles: TiledFrames, scenes: SceneReplica) -> None:
+    """Place the frames, then select the second one, as a menu pick does."""
+    _pass(tiles, scenes)
+    tiles.raised(_key("b"))
+
+
+def test_the_first_frame_stays_selected_as_another_arrives() -> None:
     tiles, scenes = _tiles("a", "b")
-    assert _pass(tiles, scenes).selected == _key("b")
+    assert _pass(tiles, scenes).selected == _key("a")
 
 
 def test_tile_all_tiles_a_floating_frame() -> None:
     tiles, scenes = _tiles("a", "b")
-    _pass(tiles, scenes)
+    _select_b(tiles, scenes)
     tiles.apply(TileAction.TOGGLE_FLOAT)
     assert _pass(tiles, scenes).placements[_key("b")].mode is not Mode.TILED
     assert tiles.can_tile_all is True
@@ -139,7 +145,7 @@ def test_tile_all_tiles_a_frame_that_floats_by_default() -> None:
 
 def test_tile_all_changes_nothing_for_one_pass_only() -> None:
     tiles, scenes = _tiles("a", "b")
-    _pass(tiles, scenes)
+    _select_b(tiles, scenes)
     tiles.tile_all()
     _pass(tiles, scenes)
     tiles.apply(TileAction.TOGGLE_FLOAT)
@@ -186,6 +192,14 @@ def test_the_close_chord_sends_the_end_request_the_close_button_sends() -> None:
     emitted: list[RemoteEventHandlerInvocation] = []
     tiles, scenes = _closable("a", emitted)
     _pass(tiles, scenes)
+    (report,) = emitted
+    assert (report.action, report.element_id, report.scene_id, report.hub_token) == (
+        "room_placement",
+        "a",
+        "s-a",
+        _HUB.wire_token,
+    )
+    emitted.clear()
     tiles.apply(TileAction.CLOSE)
     frame = scenes.frame("a", _HUB)
     assert frame is not None
@@ -210,7 +224,7 @@ class _Painted(_Imgui):
 
 def test_a_tile_floated_by_the_toggle_opens_afresh_at_its_content_size() -> None:
     tiles, scenes = _tiles("a", "b")
-    _pass(tiles, scenes)
+    _select_b(tiles, scenes)
     tiles.apply(TileAction.TOGGLE_FLOAT)
     assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.FREE_AGAIN
     assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.FREE
@@ -218,7 +232,7 @@ def test_a_tile_floated_by_the_toggle_opens_afresh_at_its_content_size() -> None
 
 def test_a_float_the_user_sized_returns_to_that_rect_after_a_tile() -> None:
     tiles, scenes = _tiles("a", "b")
-    _pass(tiles, scenes)
+    _select_b(tiles, scenes)
     tiles.apply(TileAction.TOGGLE_FLOAT)
     _pass(tiles, scenes)
     floated = next(f for f in scenes.on_screen_frames() if f.frame_id == "b")
@@ -273,7 +287,7 @@ def _restarted(path: Path, *names: str) -> tuple[TiledFrames, SceneReplica]:
 def test_a_float_returns_after_a_restart(tmp_path: Path) -> None:
     path = tmp_path / "rooms.json"
     tiles, scenes = _restarted(path, "a", "b")
-    _pass(tiles, scenes)
+    _select_b(tiles, scenes)
     tiles.apply(TileAction.TOGGLE_FLOAT)
     _pass(tiles, scenes)
     frame = next(f for f in scenes.on_screen_frames() if f.frame_id == "b")

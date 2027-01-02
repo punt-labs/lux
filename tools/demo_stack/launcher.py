@@ -10,17 +10,25 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from types import FrameType
 from typing import Literal, Self, final
 
+from punt_lux.client.cli_identity import CliIdentity
 from tools.demo_stack.driver import StackDriver
 from tools.demo_stack.errors import StackError, StackInterruptedError
 from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import GRACE_SECONDS, StackProcess
-from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, ProcessName, StackState
+from tools.demo_stack.state import (
+    CLIENT_NAME,
+    CLIENT_WINDOW,
+    ROOT_PARENT,
+    ROOT_PREFIX,
+    ProcessName,
+    StackState,
+)
 
 SCREEN = "1280x800x24"
 _INTERRUPTS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
@@ -168,7 +176,7 @@ class StackLauncher:
             return self.state
 
     @contextmanager
-    def _interruptible(self) -> Iterator[None]:
+    def _interruptible(self) -> Generator[None]:
         """Turn SIGINT, SIGTERM and SIGHUP into StackError so ``start`` cleans up."""
 
         def handler(number: int, _frame: FrameType | None) -> None:
@@ -323,7 +331,10 @@ class StackLauncher:
     def _start_hub(self) -> None:
         # Port 0 asks the OS for a free port; the Hub records the real one.
         hub = str(self._bin_dir / "luxd-hub")
-        self._spawn("hub", [hub, "--port", "0"], self.state.env())
+        identity = CliIdentity.resolve(CLIENT_NAME).model_dump_json()
+        fixture = str(Path(__file__).with_name("_room.py"))
+        argv = [sys.executable, fixture, identity, CLIENT_WINDOW, hub, "--port", "0"]
+        self._spawn("hub", argv, self.state.env())
         port_file = self._port_file
         deadline = time.monotonic() + START_TIMEOUT
         while time.monotonic() < deadline:
@@ -370,6 +381,7 @@ class StackLauncher:
             self._require_alive("display")
             try:
                 driver.ping()
+                driver.inspect(CLIENT_WINDOW, geometry=False)
             except StackInterruptedError:
                 raise  # a signal is not a failed ping; stop waiting
             except StackError as exc:

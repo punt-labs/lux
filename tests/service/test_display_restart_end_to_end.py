@@ -78,7 +78,7 @@ def test_restart_reads_real_http_facts_and_kernel_socket_ownership(
     now = 0.0
     requests: list[str] = []
 
-    def start_display() -> None:
+    def start_display() -> str:
         child = subprocess.Popen(
             [sys.executable, "-c", _DISPLAY, str(paths.socket_path), process_name],
             stdout=subprocess.PIPE,
@@ -90,6 +90,7 @@ def test_restart_reads_real_http_facts_and_kernel_socket_ownership(
         assert child.stdout is not None
         assert select.select([child.stdout], [], [], 5)[0]
         assert child.stdout.readline().strip() == "ready"
+        return "restarted."
 
     class Hub(BaseHTTPRequestHandler):
         def do_GET(self) -> None:

@@ -192,6 +192,7 @@ def test_multi_node_tree_applies_its_tooltip_after_the_group_closes(
 ) -> None:
     """A real multi-node tree runs its tooltip against the closed group, not a node."""
     monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.imgui", MagicMock())
+    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.RowLook", MagicMock())
     factory = _FactorySpy()
     tree = TreeElement(
         id="tr",

@@ -10,7 +10,11 @@ import pytest
 
 from punt_lux.service import DisplayServiceManager
 from punt_lux.service.display_restart import DisplayRestart, DisplayRestartError
-from punt_service import ServiceActionFailedError, ServiceNotInstalledError
+from punt_service import (
+    ServiceActionFailedError,
+    ServiceMigrationError,
+    ServiceNotInstalledError,
+)
 from tests.service._pid_records import SERVICE_PID
 from tests.service._probe_double import ProbeDouble
 
@@ -87,6 +91,20 @@ class TestDisplayRestartSuccess:
         assert "pid 501" in result
 
         manager.restart.assert_called_once_with()
+
+    def test_repeats_what_the_manager_adds_to_its_first_line(self) -> None:
+        manager = MagicMock()
+        manager.restart.return_value = "restarted.\nLux.app could not be put in place"
+        with (
+            patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
+            patch(SERVICE_PID, side_effect=_fake_pgrep(_pid_series(500, 501))),
+        ):
+            result = DisplayRestart(
+                manager=manager, paths=_paths_stub(peer_pid=501)
+            ).run()
+        first, second = result.splitlines()
+        assert "pid 501" in first
+        assert second == "Lux.app could not be put in place"
 
     def test_succeeds_on_fresh_install_none_to_pid(self) -> None:
         """On a first-ever install the display is not up when the supervisor
@@ -192,6 +210,12 @@ class TestDisplayRestartFailure:
         with pytest.raises(DisplayRestartError, match="restart failed"):
             DisplayRestart(manager=manager, paths=_paths_stub()).run()
 
+    def test_raises_when_the_changed_plist_cannot_be_loaded(self) -> None:
+        manager = MagicMock()
+        manager.restart.side_effect = ServiceMigrationError("failed to bootstrap")
+        with pytest.raises(DisplayRestartError, match="failed to bootstrap"):
+            DisplayRestart(manager=manager, paths=_paths_stub()).run()
+
     def test_raises_when_service_not_installed(self) -> None:
         manager = MagicMock()
         manager.restart.side_effect = ServiceNotInstalledError(
@@ -255,11 +279,12 @@ class TestRestartIsRecorded:
     ) -> None:
         config = tmp_path / "com.punt-labs.luxd-display.plist"
         config.touch()
-        with patch("punt_service.detect_platform", return_value="macos"):
+        with patch("punt_service.detect_platform", return_value="linux"):
             manager = DisplayServiceManager()
         paths = _paths_stub(peer_pid=501)
 
         with (
+            patch("punt_service.detect_platform", return_value="linux"),
             caplog.at_level("INFO", logger="punt_lux.service"),
             patch.object(manager._backend, "config_path", return_value=config),
             patch.object(manager._backend, "restart", return_value=True),

@@ -7,9 +7,7 @@ from typing import TYPE_CHECKING, final
 
 from punt_lux.display.connection.delivery_report import DeliveryReport
 from punt_lux.display.connection.link_arrivals import (
-    TerminalDown,
-    TerminalFrames,
-    TerminalUp,
+    HubTerminalArrival,
 )
 
 if TYPE_CHECKING:
@@ -94,10 +92,11 @@ class ManifestArrived:
 @final
 @dataclass(frozen=True, slots=True)
 class ClientIdentified:
-    """A peer passed the identity gates as ``hub``."""
+    """A peer passed the identity gates as ``hub``, declaring its instance ID."""
 
     generation: ClientGeneration
     hub: HubId
+    hub_instance_id: str = ""
 
 
 @final
@@ -107,6 +106,7 @@ class ClientDeparted:
 
     generation: ClientGeneration
     hub: HubId | None  # None: the client left before it identified
+    live_hubs: frozenset[HubId] = frozenset()  # the Hubs still connected
 
 
 @final
@@ -137,7 +137,5 @@ type Arrival = (
     | QueryAsked
     | DeliveryReport
     | ConnectionsFailed
-    | TerminalUp
-    | TerminalFrames
-    | TerminalDown
+    | HubTerminalArrival
 )

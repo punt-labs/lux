@@ -1,0 +1,52 @@
+results:
+    - mission: m-2027-01-01-027
+      round: 1
+      created_at: "2027-01-01T02:56:21Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.93
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/room_frames.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/operations/peer_reads/__init__.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/budget.py
+          added: 37
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/client.py
+          added: 169
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/exchange.py
+          added: 73
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/owner.py
+          added: 62
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/pages.py
+          added: 169
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/peers.py
+          added: 43
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/projection.py
+          added: 102
+          removed: 0
+        - path: src/punt_lux/operations/peer_reads/rpc.py
+          added: 160
+          removed: 0
+        - path: src/punt_lux/operations/room_reads.py
+          added: 22
+          removed: 77
+        - path: tests/operations/test_peer_reads.py
+          added: 361
+          removed: 0
+      evidence:
+        - name: 26 focused tests, Ruff, mypy and Pyright passed
+          status: pass
+        - name: Tested private mutual TLS, direct RoomSession and a 5.4 MB public text inspection
+          status: pass
+        - name: 'ProB: 39 requests, 300 inspection and 31 budget states. Damaged guards exposed counterexamples.'
+          status: pass
+      prose: Local commits 8243cdda and 3f453612; generated ratchet metadata excluded from file counts. Third channel and Hub placement wiring are separate integration work. Focused gates only.

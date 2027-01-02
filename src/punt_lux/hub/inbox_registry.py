@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.inbox_notice import InboxNotice
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.messages.inbox_frame import InboxFrame
+    from punt_lux.wire.model.messages.observer import ObserverMessage
 
 __all__ = ["InboxRegistry", "registry"]
 
@@ -47,6 +48,31 @@ class InboxRegistry:
             self._boxes[key].watch(self._watches.get(key))
         return self._boxes[key]
 
+    def holds(self, key: ConnectionId) -> bool:
+        """Return whether ``key`` has an inbox now."""
+        with self._lock:
+            return self.lookup(key) is not None
+
+    def open(self, key: ConnectionId) -> bool:
+        """Give ``key`` an inbox; say whether it had none until now."""
+        with self._lock:
+            if key in self._boxes:
+                return False
+            self.ensure(key)
+            return True
+
+    def offer(self, key: ConnectionId, message: ObserverMessage) -> bool:
+        """Put ``message`` on ``key``'s inbox, never resurrecting a dropped one.
+
+        The lookup and the put share one hold, so a concurrent :meth:`drop`
+        leaves the message either delivered or refused, never in an orphan.
+        """
+        with self._lock:
+            if (inbox := self.lookup(key)) is None:
+                return False
+            inbox.put(message)
+            return True
+
     def watch(self, key: ConnectionId, notice: InboxNotice) -> None:
         """Observe this owner without giving an unsubscribed owner a new inbox."""
         with self._lock:
@@ -76,8 +102,19 @@ class InboxRegistry:
     def sample(self, key: ConnectionId, notice: InboxNotice) -> InboxFrame | None:
         """Check currency again at send time, including after a takeover."""
         with self._lock:
+            if inbox := self.lookup(key):
+                return inbox.sample(notice)
+            # Take the token anyway, or the next inbox could never queue one.
+            notice.sample()
+            return None
+
+    def has_unread(self, key: ConnectionId, notice: InboxNotice) -> bool:
+        """Return whether ``notice`` still watches an owner with unread input."""
+        with self._lock:
+            if self._watches.get(key) is not notice:
+                return False
             inbox = self.lookup(key)
-            return inbox.sample(notice) if inbox is not None else None
+            return inbox is not None and inbox.depth() > 0
 
     def replace(self, key: ConnectionId) -> BoundedInbox | None:
         """Swap queues for a test drain, keeping the listener on the new queue."""
@@ -89,9 +126,12 @@ class InboxRegistry:
             return old
 
     def drop(self, key: ConnectionId) -> None:
-        """Retire the listener and end pending waits on departure."""
+        """Close the inbox on departure; the watch waits for the next one.
+
+        A socket can outlive the session it watches, so only its own
+        :meth:`unwatch` removes it.
+        """
         with self._lock:
-            self._watches.pop(key, None)
             inbox = self._boxes.pop(key, None)
         if inbox is not None:
             inbox.close()

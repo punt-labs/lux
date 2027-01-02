@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any, ClassVar, Self
 
 from punt_lux.display.replica.table_states import TableStates
@@ -28,11 +29,14 @@ class WidgetState:
     # The axis limits the producer last configured on a plot (``PlotViewport``),
     # kept across a re-push so a changed limit is seen as a change.
     PLOT_CONFIGURED_SUFFIX: ClassVar[str] = ":plot_configured"
+    # Set while the scene as it now stands was pushed asking to be looked at.
+    LOOK_ASKED_SUFFIX: ClassVar[str] = ":look_asked"
     _SESSION_SUFFIXES: ClassVar[tuple[str, ...]] = (
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
         NODE_OPEN_SENT_SUFFIX,
+        LOOK_ASKED_SUFFIX,
     )
 
     # A continuous-edit widget's commit-echo slots, kept across a re-push.
@@ -79,6 +83,13 @@ class WidgetState:
     # A picture viewer's zoom and pan (``PictureView``). A Display-local object,
     # kept across a re-push and never observable.
     PICTURE_VIEW_SUFFIX: ClassVar[str] = ":picture_view"
+    # A tree's pending scroll to its selection (``TreeFollow``) and its filter box
+    # (``TreeFilter``). Display-local objects, kept across a re-push.
+    TREE_FOLLOW_SUFFIX: ClassVar[str] = ":tree_follow"
+    TREE_FILTER_SUFFIX: ClassVar[str] = ":tree_filter"
+    # Where a document was last asked to start (``HeadingArrival``), kept across
+    # a re-push so the same request never takes the reader back.
+    ARRIVAL_SUFFIX: ClassVar[str] = ":heading_arrival"
     # Whether this scene is stacked with others in its frame; never observable.
     STACKED_SUFFIX: ClassVar[str] = ":stacked"
 
@@ -96,7 +107,11 @@ class WidgetState:
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
         LOG_VIEW_CACHE_SUFFIX,  # derived Python objects, not a wire scalar
         PICTURE_VIEW_SUFFIX,  # view state, never on the wire (DES-046)
+        TREE_FOLLOW_SUFFIX,  # view state, never on the wire
+        TREE_FILTER_SUFFIX,  # view state, never on the wire
         STACKED_SUFFIX,  # frame composition, not the user's doing
+        ARRIVAL_SUFFIX,  # view state, never on the wire
+        LOOK_ASKED_SUFFIX,  # the push's doing, not the user's
     )
     # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
     # count, replaced count, drop-announced flag): durable across a re-push but
@@ -178,6 +193,17 @@ class WidgetState:
         for suffix in ("", *self._ALL_SUFFIXES):
             self._state.pop(f"{element_id}{suffix}", None)
 
+    @property
+    def is_asked_for_a_look(self) -> bool:
+        """Report whether the last push asked for the scene to be looked at."""
+        return f"scene{self.LOOK_ASKED_SUFFIX}" in self._state
+
+    def forget_arrivals(self) -> None:
+        """Note the ask for a look: each document goes to its heading again."""
+        self._state[f"scene{self.LOOK_ASKED_SUFFIX}"] = True
+        for key in [k for k in self._state if k.endswith(self.ARRIVAL_SUFFIX)]:
+            del self._state[key]
+
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot.
 
@@ -188,6 +214,17 @@ class WidgetState:
             for key, value in self._state.items()
             if not key.endswith(self._SESSION_SUFFIXES)
         }
+
+    def for_capture(self) -> Self:
+        """Copy display values and picture views without sharing mutable caches."""
+        captured = type(self)(TableStates())
+        captured._state = {
+            key: deepcopy(value)
+            for key, value in self._state.items()
+            if self._is_observable(key)
+            or key.endswith((self.PICTURE_VIEW_SUFFIX, self.STACKED_SUFFIX))
+        }
+        return captured
 
     def observable_snapshot(self) -> dict[str, WireScalar]:
         """Return steady-state wire values; gesture and commit-queue slots are excluded.

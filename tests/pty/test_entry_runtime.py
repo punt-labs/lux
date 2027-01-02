@@ -33,7 +33,7 @@ def test_daemon_options_read_the_socket_and_environment(
     assert DaemonOptions.parse(ArgumentParser()) == DaemonOptions(socket, False)
 
 
-def test_terminal_daemon_and_display_share_the_default_socket(
+def test_terminal_daemon_uses_the_default_socket(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr("sys.argv", ["luxd-pty"])
@@ -42,16 +42,6 @@ def test_terminal_daemon_and_display_share_the_default_socket(
 
     socket = DaemonOptions.parse(ArgumentParser()).socket
     assert socket == tmp_path / "pty/luxd-pty.sock"
-    assert LuxHome.display_pty_socket() == socket
-
-
-def test_display_keeps_its_socket_override(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    override = tmp_path / "override.sock"
-    monkeypatch.setenv("LUX_PTY_SOCKET", str(override))
-
-    assert LuxHome.display_pty_socket() == override
 
 
 def test_missing_terminal_extra_logs_a_safe_durable_cause(

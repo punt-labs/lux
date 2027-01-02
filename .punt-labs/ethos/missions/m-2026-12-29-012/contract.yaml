@@ -1,0 +1,43 @@
+mission_id: m-2026-12-29-012
+status: closed
+type: implement
+created_at: "2026-12-29T21:33:00Z"
+updated_at: "2026-12-29T23:33:16Z"
+closed_at: "2026-12-29T23:33:16Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T21:33:00Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-2784
+write_set:
+    - packages/punt-service/
+    - src/punt_lux/service/
+    - tests/service/
+    - docs/user-guide.md
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - lux hub install, lux display install and the terminal service find their programs when Lux is installed outside ~/.local/bin and its programs are on the PATH, as Homebrew installs them.
+    - An install in ~/.local/bin behaves exactly as now, also when another copy is on the PATH.
+    - No path written to a launchd plist or systemd unit names a versioned Homebrew Cellar folder, including the Python that starts Lux.app. A test simulates brew upgrade replacing the Cellar folder, and the recorded paths still exist.
+    - When the program is in neither place, the error names the program, says where Lux looked and what to do.
+    - Every fix has a test that failed first; both outputs are recorded in the result.
+    - Tests never touch the real home folder, launchd or systemd.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    ServiceSpec (packages/punt-service/src/punt_service/service_spec.py) looks for service
+    programs only in ~/.local/bin, where uv tool install puts them. Homebrew links them in
+    $(brew --prefix)/bin, which points into Cellar/lux/<version>/libexec/bin. _python_beside
+    resolves the link, so with a launcher (Lux.app) it would record the Python under the
+    versioned Cellar folder, which brew upgrade deletes. Homebrew also keeps a stable link at
+    $(brew --prefix)/opt/lux. Do not add a setting and do not call brew. Reproduction: PL-2784.

@@ -9,8 +9,10 @@ from punt_lux.pty.program_exit import ProgramExit
 from punt_lux.pty.session_lifecycle import SessionLifecycle
 from punt_lux.pty.session_screen import SessionScreen
 from punt_lux.pty.session_state import SessionState
+from punt_lux.pty.working_folder import WorkingFolder
 from punt_lux.terminal.output import OutputChunk
 from punt_lux.terminal.snapshot_encoding import SnapshotEncoding
+from punt_lux.wire.stream.folder_reply import FolderReply
 
 if TYPE_CHECKING:
     from punt_lux.pty.process_port import ProcessPort
@@ -178,6 +180,12 @@ class TerminalSession:
             self._screen.resize(cols, rows)
         return True
 
+    def working_folder(self) -> FolderReply:
+        """Return the folder the program in front is in, or why there is none."""
+        if not self.running:
+            return FolderReply(problem="ended")
+        return WorkingFolder.of(self._process.foreground(), self._process.pid)
+
     @property
     def pid(self) -> int:
         """The process id of the program this session runs."""
@@ -186,6 +194,10 @@ class TerminalSession:
     def identity(self) -> dict[str, object]:
         """Return the fields that name this session in a listing."""
         return {**self._spec.identity(), "label": self._watch.naming.label}
+
+    def lifetime(self) -> dict[str, object]:
+        """Return how long the session has run, for a viewer attaching to it."""
+        return self._spec.lifetime()
 
     def describe(self) -> dict[str, object]:
         return {

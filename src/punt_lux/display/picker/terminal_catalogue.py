@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.keys.key_action import HubItem, KeyAction
 from punt_lux.display.menus.wire import WireAction, WireMenu
+from punt_lux.wire.model.session_callback import MenuLeaf
 from punt_lux.wire.stream.launcher_callback import LauncherCallback
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
+
+    from punt_lux.wire.model.identity import HubId
 
 __all__ = ["Launcher", "TerminalCatalogue", "TerminalHost"]
 
@@ -55,11 +59,19 @@ class TerminalCatalogue:
     @classmethod
     def read(cls, menus: Iterable[WireMenu]) -> Self:
         """Return the hosts ``menus`` offer, in the order the menus list them."""
-        found: dict[str, list[Launcher]] = {}
+        found: dict[str, list[tuple[WireAction, str]]] = {}
         for menu in menus:
             for host, service in cls._services(menu, menu.host):
-                found.setdefault(host, []).extend(cls._launchers(service))
-        return cls(TerminalHost(name, tuple(items)) for name, items in found.items())
+                for action in service.entries:
+                    if isinstance(action, WireAction) and LauncherCallback.owns(
+                        HubItem.named_by(action.item_id).item_id
+                    ):
+                        found.setdefault(host, []).append((action, service.label))
+        return cls(
+            TerminalHost(name, items)
+            for name, actions in found.items()
+            if (items := tuple(cls._launchers(actions)))
+        )
 
     @property
     def hosts(self) -> tuple[TerminalHost, ...]:
@@ -77,26 +89,41 @@ class TerminalCatalogue:
     def _services(cls, menu: WireMenu, host: str) -> Iterator[tuple[str, WireMenu]]:
         """Yield each terminal service at or under ``menu`` with its host's name."""
         here = menu.base if menu.is_host else menu.host or host
-        if any(cls._is_shell(entry) for entry in menu.entries):
-            yield here, menu
+        yield here, menu
         for entry in menu.entries:
             if isinstance(entry, WireMenu):
                 yield from cls._services(entry, here)
 
     @classmethod
-    def _launchers(cls, service: WireMenu) -> Iterator[Launcher]:
-        """Yield Shell first, then each launcher as the menu names it."""
-        actions = [e for e in service.entries if isinstance(e, WireAction)]
-        shells = [a for a in actions if cls._is_shell(a)]
-        others = [
-            a
-            for a in actions
-            if not cls._is_shell(a)
-            and LauncherCallback.owns(HubItem.named_by(a.item_id).item_id)
+    def _launchers(cls, actions: list[tuple[WireAction, str]]) -> Iterator[Launcher]:
+        """Yield shells first, then programs from their connections across folders."""
+        owners = {cls._owner(a) for a, _ in actions if cls._is_shell(a)}
+        visible = [
+            (a, menu) for a, menu in actions if a.enabled and cls._owner(a) in owners
         ]
-        for action in (*shells, *others):
-            if action.enabled:
-                yield cls._launcher(action, service.label)
+        yield from cls._distinguished(visible)
+
+    @classmethod
+    def _distinguished(
+        cls, actions: list[tuple[WireAction, str]]
+    ) -> Iterator[Launcher]:
+        labels = Counter(action.label for action, _ in actions)
+        for action, menu in sorted(
+            actions, key=lambda pair: not cls._is_shell(pair[0])
+        ):
+            item = cls._launcher(action, menu)
+            if labels[action.label] > 1:
+                item = Launcher(f"{item.label} · {menu}", item.item_key)
+            yield item
+
+    @staticmethod
+    def _owner(action: WireAction) -> tuple[HubId | None, str]:
+        """Distinguish identical connection ids on different Hubs."""
+        hub, wire_id = action.held_key
+        try:
+            return hub, MenuLeaf.parse(wire_id).connection_id
+        except ValueError:
+            return hub, ""
 
     @classmethod
     def _launcher(cls, action: WireAction, menu_label: str) -> Launcher:

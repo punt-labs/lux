@@ -1,23 +1,23 @@
 """ReplySink -- what one dial is owed by the display, and who is waiting for it.
 
-A reply carries no request id. It is matched to its request by what the wire does
-carry: a pong by the ``ts`` of the ping in flight, an accept by the ``seq`` of the
-frame at the head of the accept ledger, a query response by being the one query in
-flight. Every frame written to the dial is numbered and enters the ledger; the display
-answers it with ``accepted`` once it has read and decoded it, or ``rejected`` with a
-reason. An accept settles the ledger, and two callers wait on it: a drain waits for
-the ledger to empty (:meth:`~ReplySink.expect_drained`), and a writer waits for room
-while the ledger is full (:meth:`~ReplySink.wait_for_room`). No scene write waits for
-its own accept. The sink holds what a caller is waiting for and the frames still
-unanswered, so it is bounded by :data:`~punt_lux.hub.accept_ledger.MAX_UNACCEPTED`, not
-by the replies received.
+Each reply is matched to its request by what it echoes: a pong by the ``ts`` of the
+ping in flight, an accept by the ``seq`` of the frame at the head of the accept
+ledger, a query response by the number of the query in flight. Every frame written to
+the dial is numbered and enters the ledger; the display answers it with ``accepted``
+once it has read and decoded it, or ``rejected`` with a reason. An accept settles the
+ledger, and two callers wait on it: a drain waits for the ledger to empty
+(:meth:`~ReplySink.expect_drained`), and a writer waits for room while the ledger is
+full (:meth:`~ReplySink.wait_for_room`). No scene write waits for its own accept. The
+sink holds what a caller is waiting for and the frames still unanswered, so it is
+bounded by :data:`~punt_lux.hub.accept_ledger.MAX_UNACCEPTED`, not by the replies
+received.
 
 What the display owes is known exactly: the ledger is entered under the socket lock
-before the reader can see the matching bytes, and a query that gives up retires its
-dial. So an accept that is not the head of the ledger, or a query response with none in
-flight, is not a late arrival but a stream that has skewed, and ends the dial like any
-other out-of-order reply. A late pong is the one legitimate stray: a ping that timed
-out keeps its dial, and the pong is dropped by its ``ts``.
+before the reader can see the matching bytes. So an accept that is not the head of the
+ledger, or a query response numbered for a query this dial never sent, is a stream that
+has skewed, and ends the dial like any other out-of-order reply. A late pong and a late
+query response are legitimate strays: a ping or query that timed out keeps its dial,
+and the reply is dropped by its ``ts`` or number.
 
 One sink belongs to one generation (:class:`~punt_lux.hub.dial_generation.
 DialGeneration`) and goes with it. A dial's end has three steps, and they are separate:
@@ -66,6 +66,8 @@ __all__ = ["REPLY_TYPES", "ReplySink"]
 
 REPLY_TYPES = (AcceptedMessage, RejectedMessage, PongMessage, QueryResponse)
 
+# The frames that carry content: the opening frames and queries prove no progress.
+_CONTENT_KINDS = frozenset({"scene", "menu", "callback_menu"})
 # How often a writer waiting for room re-checks that the dial has not gone silent.
 _ROOM_POLL_SECONDS = 0.05
 
@@ -80,17 +82,20 @@ class ReplySink:
     _end: DialEnd  # the first cause recorded, and the Hub's request
     _captured: bool  # the ledger has been taken
     _accepted: bool  # a scene's accept was applied on this dial
+    _on_content: Callable[[], None]  # told of each content frame accepted
     __slots__ = (
         "_accepted",
         "_captured",
         "_cond",
         "_end",
         "_ledger",
+        "_on_content",
         "_waiters",
     )
 
-    def __new__(cls) -> Self:
+    def __new__(cls, on_content: Callable[[], None] = lambda: None) -> Self:
         self = super().__new__(cls)
+        self._on_content = on_content
         # A lock that cannot be re-entered: ReplyWaiters never takes it twice, and a
         # re-entry would be a deadlock a test catches, not a hidden dependence.
         self._cond = OwnedCondition()
@@ -129,6 +134,15 @@ class ReplySink:
         """How many frames the display has not yet answered: the bound on the sink."""
         with self._cond:
             return len(self._ledger)
+
+    @property
+    def owed_since(self) -> float:
+        """When the oldest unanswered frame was written; ``-inf`` while none is.
+
+        Read without the lock: it is judged from inside :meth:`is_stuck`, which
+        holds it.
+        """
+        return self._ledger.owed_since
 
     def enter(self, entry: Unaccepted) -> None:
         """Record a frame written to the display, in wire order.
@@ -169,9 +183,9 @@ class ReplySink:
         """Record the ping in flight; only a pong echoing ``ts`` answers it."""
         return self._waiters.expect_pong(ts)
 
-    def expect_query(self) -> Pending[None, QueryResponse]:
-        """Record the query in flight; the next query response answers it."""
-        return self._waiters.expect_query()
+    def expect_query(self, number: int) -> Pending[int, QueryResponse]:
+        """Record query ``number`` in flight; only its echo answers it."""
+        return self._waiters.expect_query(number)
 
     # PY-TS-14 OK: None is a ledger already empty: there is nothing to wait for.
     def expect_drained(self) -> Pending[None, AcceptedMessage] | None:
@@ -310,6 +324,8 @@ class ReplySink:
         # Connect's own accept says nothing about what an earlier dial left.
         if entry.scene_id is not None:
             self._accepted = True
+        if entry.kind in _CONTENT_KINDS:
+            self._on_content()
         if not self._ledger:
             self._waiters.ledger_emptied_locked(accepted)
 

@@ -21,6 +21,7 @@ from typing import Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.keys.option_key import OptionKey
 from punt_lux.display.terminal.keymap import ALT, CTRL, KEYMAP, SHIFT, SUPER
 from punt_lux.display.terminal.unshifted_codepoint import UnshiftedCodepoint
 from punt_lux.terminal.ffi import lib
@@ -57,6 +58,14 @@ class _Stroke:
         """Return whether this stroke's key puts a character on the line."""
         return TypedKeys.types(self.key)
 
+    @property
+    def is_chord(self) -> bool:
+        """Return whether this stroke means something without a character.
+
+        Alt does. Option does not where it types: its key started an accent.
+        """
+        return bool(self.mods & ALT) and not OptionKey.shared().spent_typing(self.mods)
+
     def is_key_of(self, char: str) -> bool:
         """Return whether ``char``, accents aside, is what this key is labelled."""
         base = unicodedata.normalize("NFD", char)[0].lower()
@@ -87,6 +96,11 @@ class TypedKeys:
     def forget_due(self) -> None:
         """Drop what is waiting: its characters can no longer be matched to it."""
         self._queue.clear()
+
+    @property
+    def has_unsent(self) -> bool:
+        """Return whether some stroke has yet to leave."""
+        return bool(self._queue)
 
     def flush(self, emit: Callable[[int, int, str | None, int], bool]) -> bool:
         """Send what awaits no character now and drop the rest.
@@ -196,7 +210,7 @@ class TypedKeys:
             if stroke.due_by is not None:
                 if now < stroke.due_by:
                     break
-                if not stroke.mods & ALT:  # it typed nothing: nothing to send
+                if not stroke.is_chord:  # it typed nothing: nothing to send
                     del self._queue[0]
                     continue
             del self._queue[0]

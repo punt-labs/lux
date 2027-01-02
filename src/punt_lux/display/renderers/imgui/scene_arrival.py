@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
-from weakref import WeakSet
+from weakref import WeakKeyDictionary, WeakSet
 
+from punt_lux.display.images.trailing_room import TrailingRoom
+from punt_lux.display.renderers.imgui.flow_room import Flow
 from punt_lux.display.renderers.imgui.log_room import LogRoom
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit
-from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.wire.model.elements.image import ImageElement
 
 if TYPE_CHECKING:
     from punt_lux.display.images.picture_viewer import PictureRoom
-    from punt_lux.wire.model import Element, SceneMessage
+    from punt_lux.wire.model import SceneMessage
 
 __all__ = ["SceneArrival"]
 
@@ -23,15 +24,16 @@ class SceneArrival:
 
     Plot defects are logged here, once per arrival, because nothing on the
     per-frame path may log. Each log's place in its flow is recorded here because
-    a renderer cannot see its siblings; so is the room a scene's one picture takes.
+    a renderer cannot see its siblings; so is the room each picture may take.
     """
 
-    __slots__ = ("_filling", "_log_room", "_plots", "_sharing")
+    __slots__ = ("_filling", "_log_room", "_plots", "_sharing", "_trailing")
 
     _plots: PlotAudit
     _log_room: LogRoom
     _filling: WeakSet[ImageElement]
     _sharing: WeakSet[ImageElement]
+    _trailing: WeakKeyDictionary[ImageElement, TrailingRoom]
 
     def __new__(cls, plots: PlotAudit) -> Self:
         self = super().__new__(cls)
@@ -39,6 +41,7 @@ class SceneArrival:
         self._log_room = LogRoom()
         self._filling = WeakSet()
         self._sharing = WeakSet()
+        self._trailing = WeakKeyDictionary()
         return self
 
     @property
@@ -57,19 +60,27 @@ class SceneArrival:
             return "window"
         return "left" if picture in self._sharing else "own"
 
+    def trailing(self, picture: ImageElement) -> TrailingRoom:
+        """Return what a picture filling its column must leave below it."""
+        return self._trailing.get(picture, TrailingRoom((), 0))
+
     def scene(self, msg: SceneMessage) -> None:
         """Audit the plots in ``msg`` and record where logs and pictures sit."""
         self._plots.scene(msg)
         self._log_room.assign(msg.elements)
-        match msg.elements:
-            case [ImageElement() as picture]:
+        for placed in Flow.of_scene().walk(msg.elements):
+            picture = placed.element
+            # Pictures stacked with one another each keep their own size.
+            if not isinstance(picture, ImageElement) or placed.stacks_with(
+                ImageElement
+            ):
+                continue
+            # A window's content height counts the tallest column, so in one the
+            # picture fills and leaves room only for what is stacked after it.
+            if placed.stands_alone or placed.is_in_columns:
                 self._filling.add(picture)
-            case elements:
-                self._share(elements)
-
-    def _share(self, elements: list[Element]) -> None:
-        """Give the only picture of a scene what its neighbours leave."""
-        pictures = [e for e in elements if isinstance(e, ImageElement)]
-        others = [e for e in elements if not isinstance(e, ImageElement)]
-        if len(pictures) == 1 and not SceneTreeWalk().contains(others, ImageElement):
-            self._sharing.add(pictures[0])
+                self._trailing[picture] = TrailingRoom(
+                    placed.ids_after(), placed.unnamed_rules_after()
+                )
+            else:
+                self._sharing.add(picture)

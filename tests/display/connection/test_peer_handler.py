@@ -92,7 +92,7 @@ class _Setup:
         self,
         generation: ClientGeneration,
         hub: HubId = _HUB,
-        kind: Literal["hub", "test"] = "hub",
+        kind: Literal["hub", "test", "terminal"] = "hub",
     ) -> FrameDecision:
         message = ConnectMessage(
             name="luxd",
@@ -126,6 +126,18 @@ class TestConnect:
         assert decision.arrivals == (ClientIdentified(_A, _HUB),)
         assert peers.handler.is_hub(_A)
         assert peers.handler.generation_for_hub(_HUB.wire_token) == _A
+
+    def test_the_instance_id_a_hub_declares_arrives_with_its_identity(
+        self, peers: _Setup
+    ) -> None:
+        peers.admit(_A)
+        message = ConnectMessage(
+            name="luxd", kind="hub", hub_id=_HUB.wire_token, hub_instance_id="an-id"
+        )
+
+        decision = peers.handler.handle(_A, message)
+
+        assert decision.arrivals == (ClientIdentified(_A, _HUB, "an-id"),)
 
     def test_a_test_probe_is_identified_but_is_not_a_hub(self, peers: _Setup) -> None:
         peers.admit(_A)
@@ -165,6 +177,28 @@ class TestConnect:
         assert decision.keep_open is False
         assert not peers.handler.is_hub(_A)
         assert "hostname verification failed" in peers.errors[0][1]
+
+    def test_a_terminal_dial_is_handed_over_and_is_not_a_hub(
+        self, peers: _Setup
+    ) -> None:
+        peers.admit(_A)
+        decision = peers.connect(_A, kind="terminal")
+        assert (decision.terminal_of, decision.ends) == ((_HUB,), ())
+        assert not peers.handler.is_hub(_A)
+
+    @pytest.mark.parametrize("kind", ["hub", "test"])
+    def test_no_other_kind_of_client_gets_a_terminal_stream(
+        self, peers: _Setup, kind: Literal["hub", "test"]
+    ) -> None:
+        peers.admit(_A)
+        assert peers.connect(_A, kind=kind).terminal_of == ()
+
+    def test_a_tls_peer_that_fails_verification_gets_no_terminal_stream(
+        self, peers: _Setup
+    ) -> None:
+        peers.admit_tls(_A)
+        decision = peers.connect(_A, kind="terminal")
+        assert (decision.terminal_of, decision.keep_open) == ((), False)
 
     def test_a_second_hub_with_the_same_identity_preempts_the_first(
         self, peers: _Setup
@@ -280,17 +314,18 @@ class TestQueries:
     def test_list_clients_is_answered_on_the_spot(self, peers: _Setup) -> None:
         peers.admit(_A)
         peers.connect(_A)
-        decision = peers.handler.handle(_A, QueryRequest(method="list_clients"))
+        decision = peers.handler.handle(_A, QueryRequest(id=8, method="list_clients"))
         assert decision.arrivals == ()
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
+        assert reply.id == 8
         assert reply.result["clients"] == [
             {"connection_id": 1, "name": "luxd", "connected_seconds": 10.0}
         ]
 
     def test_list_errors_reports_what_was_recorded(self, peers: _Setup) -> None:
         peers.log.record_error("error", "boom", "ctx")
-        decision = peers.handler.handle(_A, QueryRequest(method="list_errors"))
+        decision = peers.handler.handle(_A, QueryRequest(id=1, method="list_errors"))
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
         assert reply.result["errors"][0]["message"] == "boom"
@@ -298,7 +333,7 @@ class TestQueries:
     def test_list_recent_events_reports_what_was_recorded(self, peers: _Setup) -> None:
         peers.log.record_event({"element_id": "b"})
         decision = peers.handler.handle(
-            _A, QueryRequest(method="list_recent_events", params={"count": 1})
+            _A, QueryRequest(id=1, method="list_recent_events", params={"count": 1})
         )
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
@@ -308,10 +343,11 @@ class TestQueries:
         self, peers: _Setup
     ) -> None:
         decision = peers.handler.handle(
-            _A, QueryRequest(method="list_errors", params={"count": -1})
+            _A, QueryRequest(id=9, method="list_errors", params={"count": -1})
         )
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
+        assert reply.id == 9
         assert reply.error is not None
 
     @pytest.mark.parametrize(
@@ -319,7 +355,6 @@ class TestQueries:
         [
             IntrospectRequest(scene_id="s1"),
             ListScenesRequest(),
-            QueryRequest(method="screenshot"),
         ],
     )
     def test_every_other_query_waits_for_the_render_thread(
@@ -330,6 +365,19 @@ class TestQueries:
         decision = peers.handler.handle(_A, request_message)
         assert decision.replies == ()
         assert decision.arrivals == (QueryAsked(_A, request_message),)
+
+    def test_only_an_identified_hub_can_supply_a_room(self, peers: _Setup) -> None:
+        request = QueryRequest(id=7, method="screenshot", params={"room_id": "blue"})
+        peers.admit(_A)
+        refused = peers.handler.handle(_A, request)
+        assert not refused.arrivals
+        (reply,) = refused.replies
+        assert isinstance(reply, QueryResponse) and reply.error and not reply.result
+        peers.connect(_A)
+        assert peers.handler.handle(_A, request).arrivals == (QueryAsked(_A, request),)
+        peers.admit(_B)
+        peers.connect(_B, kind="test")
+        assert not peers.handler.handle(_B, request).arrivals
 
     def test_a_message_that_means_nothing_to_a_display_is_ignored(
         self, peers: _Setup

@@ -50,18 +50,21 @@ class ColumnWeights:
         rows: tuple[tuple[object, ...], ...],
     ) -> tuple[str, ...]:
         """Return each column's longest rendered text, header and row sample."""
-        sample = rows[:_SAMPLE_ROWS]
+        cells = self.cell_texts(len(columns), rows)
         return tuple(
-            self._widest(index, header, sample) for index, header in enumerate(columns)
+            max((header, *texts), key=len)
+            for header, texts in zip(columns, cells, strict=True)
         )
 
-    @staticmethod
-    def _widest(
-        column: int, header: str, sample: tuple[tuple[object, ...], ...]
-    ) -> str:
-        """Return the longest rendered text in ``column`` (header + sample)."""
-        cells = (str(row[column]) for row in sample if column < len(row))
-        return max((header, *cells), key=len)
+    def cell_texts(
+        self, count: int, rows: tuple[tuple[object, ...], ...]
+    ) -> tuple[tuple[str, ...], ...]:
+        """Return each column's rendered cells from the first 200 rows."""
+        sample = rows[:_SAMPLE_ROWS]
+        return tuple(
+            tuple(str(row[column]) for row in sample if column < len(row))
+            for column in range(count)
+        )
 
     @staticmethod
     def _clamp(width: int) -> float:

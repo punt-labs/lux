@@ -18,6 +18,7 @@ from punt_lux.wire.model.terminal_origin import TerminalOrigin
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.element_union import Element
     from punt_lux.wire.model.frame_ending import EndAction
+    from punt_lux.wire.model.frame_provenance import FrameProvenance
 
 __all__ = [
     "SceneMessage",
@@ -59,6 +60,12 @@ class SceneMessage:
     # The terminal the request that made the frame was sent from; the Display
     # opens a new frame in that terminal's Room.
     frame_origin: TerminalOrigin = field(default_factory=TerminalOrigin.none)
+    # The show asks the person to look at its frame.
+    worth_a_look: bool = False
+    # Absent for an independent launch. Empty means the origin had no Room.
+    frame_room: str | None = None
+    launch_seat: bool = False
+    frame_provenance: FrameProvenance | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the wire dict (delegates to :class:`SceneCodec`)."""

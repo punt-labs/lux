@@ -104,7 +104,7 @@ class DisplayAccessor:
         return await asyncio.to_thread(self._ops.read_display_mode, repo)
 
     async def screenshot(self) -> Screenshot | OpError:
-        """Capture the display framebuffer and return the image path."""
+        """Capture the display framebuffer and return the picture."""
         return await asyncio.to_thread(self._ops.screenshot)
 
     async def get_state(self) -> DisplayStateSnapshot | OpError:

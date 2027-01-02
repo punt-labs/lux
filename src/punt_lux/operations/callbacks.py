@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.room_delivery import RoomBinding
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.wire.model.session_callback import CallbackInvocation
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.menu_results import Ok
@@ -32,6 +34,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.registry_outcomes import CallbackRegistration
     from punt_lux.operations.ports import DirtyMarker
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.callbacks import (
         RegisterCallbackRequest,
@@ -60,18 +63,21 @@ class CallbackOperations:
     _lifecycle: ClientLifecycle
     _router: CallbackRouter
     _replicator: DirtyMarker
-    __slots__ = ("_lifecycle", "_replicator", "_router")
+    _rooms: RoomAccess | None
+    __slots__ = ("_lifecycle", "_replicator", "_rooms", "_router")
 
     def __new__(
         cls,
         lifecycle: ClientLifecycle,
         router: CallbackRouter,
         replicator: DirtyMarker,
+        rooms: RoomAccess | None = None,
     ) -> Self:
         self = super().__new__(cls)
         self._lifecycle = lifecycle
         self._router = router
         self._replicator = replicator
+        self._rooms = rooms
         return self
 
     def register_callback(
@@ -93,11 +99,41 @@ class CallbackOperations:
         """
         if isinstance(request, OpError):
             return request
-        return self._registered(
-            self._lifecycle.register_callback(
-                scope.connection_id, request.callback, scope.client_host
+        callback = request.callback
+        with self._lifecycle.exclusive():
+            if not self._allows_entry(
+                scope, callback.id, frame_matches=callback.frame_id == callback.id
+            ):
+                return OpError(code="rejected", reason="Files entry unavailable")
+            outcome = self._lifecycle.register_callback(
+                scope.connection_id, callback, scope.client_host
             )
+            if outcome == "registered":
+                self._bind(scope, callback.id)
+            return self._registered(outcome)
+
+    def _allows_entry(
+        self, scope: Scope, callback_id: str, *, frame_matches: bool = True
+    ) -> bool:
+        """Check both Files operations under the lock that commits the change."""
+        if not self._rooms:
+            return True
+        files = self._rooms.store.files
+        if not (scope.files_session or files.serves(scope.connection_id)):
+            return True
+        return files.authentic(scope) and files.valid(callback_id) and frame_matches
+
+    def _bind(self, scope: Scope, callback_id: str) -> None:
+        """Record the placement for precisely the leaf that was registered."""
+        if not self._rooms:
+            return
+        leaf = CallbackInvocation(scope.connection_id, callback_id)
+        binding = (
+            RoomBinding(self._rooms, scope, None, terminal_launcher=True)
+            if TerminalMaintenance.permits(scope.connection_id)
+            else RoomBinding.register(self._rooms, scope)
         )
+        self._router.bind(leaf, binding)
 
     def unregister_callback(
         self, request: UnregisterCallbackRequest | OpError, *, scope: Scope
@@ -109,9 +145,15 @@ class CallbackOperations:
         """
         if isinstance(request, OpError):
             return request
-        self._lifecycle.unregister_callback(
-            scope.connection_id, request.callback_id, scope.client_host
-        )
+        with self._lifecycle.exclusive():
+            if not self._allows_entry(scope, request.callback_id):
+                return OpError(code="rejected", reason="Files entry unavailable")
+            self._lifecycle.unregister_callback(
+                scope.connection_id, request.callback_id, scope.client_host
+            )
+            self._router.unbind(
+                CallbackInvocation(scope.connection_id, request.callback_id)
+            )
         return Ok()
 
     @staticmethod
@@ -119,6 +161,11 @@ class CallbackOperations:
         """Turn a registration outcome into its result; the lifecycle marked it."""
         if outcome == "superseded":
             return _PUSH_REQUIRED
+        if outcome == "invalid_project":
+            return OpError(
+                code="invalid_request",
+                reason="only the terminal service can place a launcher in Projects",
+            )
         if outcome == "declined":
             return OpError.identification_required(
                 "declare an identity to own the menu callbacks this session registers"

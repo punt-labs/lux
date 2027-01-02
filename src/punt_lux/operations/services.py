@@ -20,10 +20,12 @@ from punt_lux.hub.call_outcomes import (
     Refused,
     Replied,
 )
+from punt_lux.hub.files_maintenance import FilesListener
 from punt_lux.hub.service_registry import ServiceKey
 from punt_lux.kernel.local_host import LocalHost
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.wire.operations.common import OpError
+from punt_lux.wire.operations.files_requests import OpenFilesRequest
 from punt_lux.wire.operations.menu_results import Ok
 from punt_lux.wire.operations.service_results import (
     RelayReply,
@@ -36,6 +38,8 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_calls import PendingCall
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.hub_clients import HubClientRegistry
+    from punt_lux.hub.service_directory import ServiceRegistration
+    from punt_lux.operations.room_requests import RoomAccess, RoomRequest
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.service_requests import (
         RegisterServiceRequest,
@@ -57,7 +61,12 @@ class RelayLeg(Protocol):
     """A listen leg that can send a typed request to its client."""
 
     def relay(
-        self, service: str, operation: str, payload: dict[str, object]
+        self,
+        service: str,
+        operation: str,
+        payload: dict[str, object],
+        *,
+        origin: str,
     ) -> PendingCall:
         """Send the request and return the call to await."""
         ...
@@ -69,12 +78,19 @@ class ServiceOperations:
 
     _lifecycle: ClientLifecycle
     _clients: HubClientRegistry
-    __slots__ = ("_clients", "_lifecycle")
+    _rooms: RoomAccess | None
+    __slots__ = ("_clients", "_lifecycle", "_rooms")
 
-    def __new__(cls, lifecycle: ClientLifecycle, clients: HubClientRegistry) -> Self:
+    def __new__(
+        cls,
+        lifecycle: ClientLifecycle,
+        clients: HubClientRegistry,
+        rooms: RoomAccess | None = None,
+    ) -> Self:
         self = super().__new__(cls)
         self._lifecycle = lifecycle
         self._clients = clients
+        self._rooms = rooms
         return self
 
     def register_service(
@@ -83,15 +99,50 @@ class ServiceOperations:
         """Register the service the caller serves, or return why not."""
         if isinstance(request, OpError):
             return request
-        outcome = self._lifecycle.register_service(
-            scope.connection_id, request.service, scope.client_host
+        with self._lifecycle.exclusive():
+            refusal = self._registration_refusal(request.service, scope)
+            if refusal is not None:
+                return refusal
+            outcome = self._lifecycle.register_service(
+                scope.connection_id, request.service, scope.client_host
+            )
+        return self._registered(request.service, outcome)
+
+    def _registration_refusal(self, service: str, scope: Scope) -> OpError | None:
+        """Reserve the maintenance key and limit its holder to serving Files."""
+        registered = self._lifecycle.services()
+        private = ServiceKey("files.maintenance", LocalHost.name())
+        provider = (
+            bool(scope.files_session) or (private, scope.connection_id) in registered
         )
+        if service == private.service or (provider and service != "files"):
+            return OpError(code="rejected", reason="Private listener registration")
+        if service == "files":
+            return self._files_refusal(private, scope, provider=provider)
+        return None
+
+    def _files_refusal(
+        self, private: ServiceKey, scope: Scope, *, provider: bool
+    ) -> OpError | None:
+        """Authenticate against the same socket while its slot is locked."""
+        if scope.provenance == "in_process" and not provider:
+            return None
+        leg = self._lifecycle.service_leg(private)
+        if isinstance(leg, FilesListener) and leg.authenticates_files(
+            scope.connection_id, scope.files_session
+        ):
+            return None
+        return OpError(code="rejected", reason="Files provider unavailable")
+
+    @staticmethod
+    def _registered(service: str, outcome: ServiceRegistration) -> Ok | OpError:
+        """Translate the registry's decision into the service operation result."""
         if outcome == "registered":
             return Ok()
         if outcome == "held":
             return OpError(
                 code="rejected",
-                reason=f"another client already serves {request.service!r} here; "
+                reason=f"another client already serves {service!r} here; "
                 "it is released when that client disconnects or its lease lapses",
                 retryable=True,
             )
@@ -108,15 +159,23 @@ class ServiceOperations:
     def list_services(self, *, scope: Scope) -> ServiceList:
         """Return every registration, ordered by service then host."""
         self._lifecycle.contact(scope)
+        registrations = self._lifecycle.services()
+        private = ServiceKey("files.maintenance", LocalHost.name())
+        provider = (private, scope.connection_id) in registrations
         return ServiceList(
             services=[
                 ServiceEntry(service=key.service, host=key.host)
-                for key, _ in self._lifecycle.services()
+                for key, owner in registrations
+                if key.service != private.service
+                and (not provider or owner == scope.connection_id)
             ]
         )
 
     def relay(
-        self, request: RelayRequest | OpError, *, scope: Scope
+        self,
+        request: RelayRequest | OpError,
+        *,
+        scope: Scope,
     ) -> RelayReply | OpError:
         """Relay ``request`` to the provider of its service and return its reply.
 
@@ -127,24 +186,71 @@ class ServiceOperations:
             return request
         self._lifecycle.contact(scope)
         if self._clients.identity_of(scope.connection_id) is None:
+            if self._rooms and request.service == OpenFilesRequest.SERVICE:
+                return OpError.identification_required(
+                    "call session_identify first to open a path in Files"
+                )
             return OpError.identification_required(
                 "call session_identify first: a request to a service needs a "
                 "declared identity"
             )
+        if request.service != OpenFilesRequest.SERVICE:
+            return self._relay(request, scope, None)
+        # A plain open would look like the provider refreshing its own window.
+        if self._rooms is None or request.operation != OpenFilesRequest.OPERATION:
+            return OpError(code="rejected", reason="Files authorization required")
+        ticket = self._rooms.begin(scope)
+        if isinstance(ticket, OpError):
+            return ticket
+        try:
+            reply = self._relay(request, scope, ticket)
+            return ticket.commit(ticket.request_id, lambda: reply)
+        finally:
+            self._rooms.retire(ticket)
+
+    def _relay(
+        self, request: RelayRequest, scope: Scope, files: RoomRequest | None
+    ) -> RelayReply | OpError:
         host = request.host if request.host is not None else LocalHost.name()
         key = ServiceKey(request.service, host)
-        leg = self._leg_serving(key)
-        if leg is None:
-            return self._unavailable(key)
         try:
-            call = leg.relay(request.service, request.operation, request.payload)
+            call = self._send(key, request, scope, files)
         except ProviderBusyError:
             return OpError(
                 code="rejected",
                 reason=f"provider busy: {self._described(key)}",
                 retryable=True,
             )
-        return self._result_of(call.wait(), key)
+        return call if isinstance(call, OpError) else self._result_of(call.wait(), key)
+
+    def _send(
+        self,
+        key: ServiceKey,
+        request: RelayRequest,
+        scope: Scope,
+        files: RoomRequest | None,
+    ) -> PendingCall | OpError:
+        with self._lifecycle.exclusive():
+            leg = self._leg_serving(key)
+            if leg is None:
+                return self._unavailable(key)
+            if files is None:
+                return leg.relay(
+                    request.service,
+                    request.operation,
+                    request.payload,
+                    origin=scope.origin.session,
+                )
+            provider = dict(self._lifecycle.services()).get(key)
+            if provider is None:
+                return self._unavailable(key)
+            payload = {**request.payload, "files_permit": files.request_id.hex}
+            return files.dispatch(
+                provider,
+                lambda: leg.relay(
+                    request.service, "open_scoped", payload, origin=scope.origin.session
+                ),
+            )
 
     def _leg_serving(self, key: ServiceKey) -> RelayLeg | None:
         leg = self._lifecycle.service_leg(key)

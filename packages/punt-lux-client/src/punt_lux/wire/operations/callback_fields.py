@@ -25,3 +25,5 @@ class CallbackFields:
     frame_id: str | None = None  # absent for non-applet callbacks; applet-only, DES-063
     shortcut: str = ""
     leading: bool = False
+    folder: str = ""
+    project: str = ""

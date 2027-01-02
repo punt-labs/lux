@@ -109,7 +109,9 @@ Each kind has a sibling codec, and the set of registered kinds is held in
 `AbcKindNames`.
 
 `checkbox` is an interactive example: a toggle fires `value_changed`, which
-routes to the Hub for authoritative dispatch. `button` carries the
+routes to the Hub for authoritative dispatch. `draw` works the same way when it
+has a `pick_mark`: a click sets the region it `picked`, on the Hub, before any
+publish. `button` carries the
 `button_clicked` interaction. `text` and `dialog` are passive-display and
 composite examples respectively.
 

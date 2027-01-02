@@ -338,7 +338,7 @@ class TestMessages:
 
     def test_ready_message(self):
         msg = ReadyMessage()
-        assert msg.version == "0.12"
+        assert msg.version == "0.21"
         assert msg.capabilities == []
 
     def test_rejected_message(self):
@@ -731,7 +731,7 @@ class TestSerialization:
                 id="ConnectMessage",
             ),
             pytest.param(
-                QueryRequest(method="get_theme", params={"key": "bg"}),
+                QueryRequest(id=3, method="get_theme", params={"key": "bg"}),
                 id="QueryRequest",
             ),
             pytest.param(
@@ -751,6 +751,7 @@ class TestSerialization:
             pytest.param(PongMessage(ts=1.0, display_ts=2.0), id="PongMessage"),
             pytest.param(
                 QueryResponse(
+                    id=3,
                     method="get_theme",
                     result={"theme": "dark"},
                     error=None,
@@ -1617,6 +1618,8 @@ class TestMessageRegistry:
             "theme",
             "connect",
             "hub_manifest",
+            "mesh_roster",
+            "mesh_refused",
             "query_request",
             "query_response",
             "ready",

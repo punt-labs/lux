@@ -4,8 +4,137 @@
 
 ### Added
 
-- The Hub exposes a private Unix socket for relaying terminal traffic to the
-  separate terminal daemon without sharing the scene transport.
+- Document the target for direct Room sharing between Hubs (DES-182).
+- Check your Room and local participants with `lux session room`, MCP
+  `room_status`, REST `GET /room`, or `await client.session.room()`.
+  The Display saves a permanent layout ID alongside Room assignments.
+  Docking a writer withdraws its membership. A minimized output panel
+  keeps its Room. A terminal closed offline ends on reconnect only if the
+  original shell returns. The Hub checks the writer's process lifetime
+  and rejects unconfirmed or conflicting placement records.
+- Hub/Display protocol **0.21** requires matching Hub and Display builds
+  across hosts. Unreleased; no deployment or release is included.
+- Publish a passive dock report from cron with `lux scene show NAME --from FILE`
+  outside a Lux terminal. A private receipt per name and `LUX_REPORT_PROFILE`
+  lets each update renew the report for 72 hours. After closure or expiry, use
+  `lux scene resubmit NAME --from FILE` to publish again. Reports accept text,
+  tables and groups and grant no reads or interactive actions.
+- Control Room sharing on an enrolled Hub with `lux hub mesh on`, `off`
+  and `status`. The Display introduces consenting Hubs over mutual TLS.
+  Each Hub keeps its layout's roster when the Display closes.
+- Share immutable Room notes through `lux board`, MCP, REST and Python.
+  Read bounded pages with the Display closed. Direct peers repair missing
+  entries after an outage, preserving authors and reporting incomplete coverage.
+- `lux frame ls` and `lux frame inspect ID` read the current Room's frames and
+  their public contents as JSON, including minimized output. The same reads
+  are available through MCP, REST and Python. Passive reports keep their
+  original publisher attribution across refreshes and Hub restarts.
+- Hover over the information mark beside a frame title or focus it with Tab
+  to see its host, client, project when known, and passive publication status.
+- A screenshot shows the caller's assigned Room even while a different Room
+  is visible. Without a Room, clients cannot read or interact with Room
+  contents. Global session, menu, event and error lists are unavailable to
+  Room clients. Use `lux session room` and `lux frame ls` for scoped results.
+- Add `--install` to `lux-trust accept --ssh` to install Lux on a clean
+  SSH-ready host before pairing. Existing Lux installs are not upgraded.
+- Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
+  invitation copy or window switch, one approval, and no SSH tunnel.
+- The optional `lux-test` applet shows live test results beside the Lux terminal.
+  Its first runner is pytest. Rerun one failure, all failures, or the original
+  run from the results frame.
+- Executable Z specifications for Room membership, frame ownership,
+  disconnected placement and shared blackboards. Run the design checks
+  with `bash scripts/models/verify_rooms_model.sh`.
+- Open web links from a terminal. Hold Ctrl (Cmd on macOS) and point at an
+  address to underline it; click to open it in your browser. It works inside
+  programs that take the mouse, such as Claude Code, and for links a program
+  marks itself. Every other click does what it did before.
+- Open a file named in a terminal. Hold Ctrl (Cmd on macOS) and point at a path
+  such as `src/app.py:12` to underline it; click to open it in Files, at that
+  line, in the terminal's Room. The file is opened on the machine the terminal
+  runs on, and a short path starts from the running program's folder. When it
+  cannot be opened, the terminal says why. Update every Hub, Display and
+  terminal service together.
+- Open a file at a line: `lux-files open src/app.py:12`, or an agent's
+  `files_open` with the same path. The line is brought into view and marked. A
+  markdown document opens at the heading on or above the line. Update the Hub
+  and Display together for protocol 0.21.
+- When the Lux window stops painting for more than two seconds,
+  `~/.punt-labs/lux/logs/lux.log` now says so as soon as it resumes: how long it
+  stopped, how much of that time went on Lux's own work, on waiting for a
+  processor or on anything else, and how often memory had to be read back from
+  disk.
+- The Lux installer installs a checksum-verified `lux-trust` binary on macOS
+  and Linux and runs `lux-trust local` to set up loopback-only mutual TLS for
+  the local Hub and Display, with no certificate prompts on first install.
+- A design system for applets: the look, both themes, frames, keys, elements,
+  patterns, and a complete applet to copy.
+- `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub
+  owns it, why its input paused, was dropped or resumed, how long attaching
+  took, and once a minute while busy its input, output and reply times. It
+  never records what you type or what the terminal shows. The same timings and
+  counts, without names, go to the local `telemetry.db`;
+  `LUX_TELEMETRY=off` turns that off.
+- On a Mac, Lux is now an app called Lux, with its own name and icon in the Dock
+  and Cmd-Tab instead of "python". Lux keeps it in the `Applications` folder of
+  your home folder and updates it for you. Upgrading closes the window and opens
+  it again once. If you kept the old "python" icon in the Dock, remove it by hand.
+  `lux display uninstall` removes the app.
+- A Hub on another machine can connect straight to your Lux window, with no SSH
+  tunnel to keep open. Both ends prove who they are with certificates you sign, the
+  link comes back by itself, and a machine that vanishes is noticed in about 30
+  seconds. It is off until you set it up:
+  [the remote display guide](docs/guide-remote-display.md) has the steps. The
+  tunnel still works.
+- Open any file or folder in Files by its path. Ask an agent to show you a
+  document, or run `lux-files open <path>`; add `#heading` to start at that
+  heading. Files outside a repository work too. Agents use the new `files_open`
+  tool and `/lux:files-open`, so you get the page itself, not a path to it. Your
+  home folder itself, and files directly in it, are not opened.
+- A dot marks a window that wants a look: on its Room's number, on its name in the
+  dock, or on its title. Opening something that is already open changes its page
+  and adds the dot; the window does not move. An agent sets it with
+  `worth_a_look` on `scene_show`.
+- A markdown document can start at a heading: set `start_at` to the heading's
+  slug. Update the Hub and Display together for protocol 0.18.
+- Play three in a row against your agent. Say "let's play tic-tac-toe" and a
+  board opens in Lux; click a square and your X appears at once, then the agent
+  answers with its own move. No program plays for it. With wake on, you never
+  type between moves. Closing the board ends the game, and the agent knows.
+- A drawing can show what the user clicked without waiting for the agent: give it
+  `marks` and a `pick_mark`. Update the Hub and Display together for protocol
+  0.18.
+- An agent can learn that you closed its window. A window shown with
+  `frame_lifetime: owned` and `frame_end_action: owner` closes at once and sends
+  the agent a `lux.frame` event. Other windows still close without telling it.
+- A click in a Lux window can wake an idle Claude Code session. Start Claude
+  Code with the Lux channel (see **Claude Code** in the README) and click
+  anything the session listens to; Claude wakes, reads it and acts. Only the
+  session that showed the window wakes. It is off unless you start Claude Code
+  that way. It needs `mcp-proxy`, which installing Lux for Claude Code now adds
+  if you do not have it; `lux doctor` says what is wrong. Lux's tools keep their
+  direct connection and are no slower.
+- A drawing can be centred in the space it has: set `"align": "center"` on the
+  `draw` element. It stays centred when the frame is resized or the text size
+  changes, and its clickable regions move with it.
+- Named terminal programs can appear in **Projects**. Set `project` in
+  `terminals.toml` to choose the checkout and starting directory. Reuse a
+  name across checkouts or service folders. The picker distinguishes them.
+- Set `folder` on a `[[launcher]]` in `terminals.toml` to group programs
+  directly under their host in **Services**. Programs without a folder stay
+  under **Terminals**. The keyboard picker includes both.
+- Standard buttons can have a fixed width, height or both. Drawings can
+  publish the name of a clicked region, so a diagram or game board can be
+  interactive without a separate row of buttons. A drawing with regions needs
+  a click handler and is refused without one. Update the Hub and Display
+  together for protocol 0.13. The terminal protocol has not changed.
+- One window shows live terminals from the local Hub and from remote Hubs at
+  the same time. Each Hub carries its own terminals' bytes on a second
+  connection to the Display, separate from the scenes, so a terminal is only ever
+  asked of the Hub that owns it, and each reconnects to the same shell. Update
+  the Display and every Hub together for protocol 0.16; `luxd-pty` needs no
+  restart. A terminal's name can still be
+  changed only for the Display's own machine.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
   file lists such as `eza --icons` use. The icons come with Lux, so no font needs
   installing. Pomicons and Weather Icons are left out: they draw as boxes, or on
@@ -30,6 +159,13 @@
   in the Room on screen. Agents already running pick this up when they restart.
 - OpenCode now sends the originating Lux terminal and tmux pane to the Hub
   for Room placement. Conversations on a shared server keep separate hints.
+- Pi conversations can now connect to Lux with `/lux:connect`, manage their
+  own scenes and subscriptions, and show connection and wake status in Punt
+  Panel or the footer. Wake starts off. `/lux:wake` toggles it, `/lux:wake-on`
+  lets new input (including the agent's own messages) start billed turns, and
+  `/lux:wake-off` stops future automatic turns. The screenshot tool
+  returns a PNG to the model without extra prompts. It currently captures the
+  entire visible Lux Display.
 - OpenCode takes a Lux screenshot without asking, even if your rule for it says
   `ask`. A rule that denies `display_screenshot` still blocks it.
 - A terminal's name follows the program running in it. Run `top` and the frame
@@ -49,11 +185,74 @@
   shape. Turn the wheel to zoom at the pointer, drag to move the picture, or use
   the four buttons: zoom out, zoom in, 100% and Fit. It fits the frame as you
   resize it, until you zoom, and it keeps your zoom when the same picture is sent
-  again. A picture with a caption takes the room the text leaves. In a page that
-  scrolls, the wheel scrolls the page.
+  again. A picture in a tab, a column or a pane fills it, and one with a caption
+  takes the room the text leaves. In a page that scrolls, the wheel scrolls the
+  page.
+- Files, a file browser for the repositories where Lux is enabled. Choose
+  Services ▸ your machine ▸ Files ▸ the repository: the tree is on the left and
+  the document on the right. Links between documents open, Back and Forward
+  return to where you were, and typing in the box above the tree finds a file.
+  It lists what git would show and never reads outside the repository. Lux
+  installs it as a login service; `lux-files uninstall` turns it off for good.
+  The menu also picks up, within half a minute, an enabled repository where an
+  OpenCode session is connected to Lux or a tool's panel is running, and
+  `lux-files status` says how many it knows. If one is missing, run `lux enable` in it once. Update
+  the Hub and Display together for protocol 0.14.
+- Side-by-side panes with a divider you can drag: a `columns` group with a
+  `split_ratio`. Lux remembers where you leave a divider, in tables with a detail
+  panel too, also after a Display restart.
+- A tree can have a box that finds its items as you type (`filter`).
+- A long path can be shortened from its start to fit its pane (`elide`). Resting
+  the pointer on it shows the whole text.
+- Markdown that is one code listing can take the room its pane has left
+  (`fill`), so a long source file scrolls by itself.
+- Markdown can keep hidden files out of its images and embeds (`sources.hidden`)
+  and find them beside the document (`sources.base`).
 
 ### Changed
 
+- Lux and its Python client require Pydantic 2.12 or later in the 2.x series
+  to omit empty optional fields from Room messages.
+- Find model verification scripts under `scripts/models/` and font preparation
+  scripts under `scripts/fonts/`. The bundled fonts are unchanged.
+- Move the standalone Go module for `lux-trust` to `packages/lux-trust`
+  without changing installed binary or release asset names.
+- `frame_ls` and `GET /display/frames` restrict listings to the caller's current
+  Room. Use the listing's read-only IDs for inspection. To end your frame,
+  use the name you gave it.
+- Lux no longer adds rules that make Claude Code ask before turning Lux on or
+  off, for you or for an agent. `lux enable` and `lux disable` remove the old
+  ones from the settings file of their scope and say so, so run one of them once
+  at each scope you enabled. Installing and uninstalling still ask.
+- For contributors: the code-quality gates run `punt-oo-ratchet` 0.19.0. The OO
+  baseline is rewritten once, with no source change: `max_params`, the longest
+  signature, replaces the average, and `complexity_excess` is counted for each
+  100 code lines.
+- A paused terminal now shows one quiet line, "Typing paused" and
+  "Ctrl+Shift+Space to resume", instead of a two-line orange message. It covers
+  the last row you can see, or the first when the cursor is on the last, and gets
+  brighter if you type while paused. Pausing and resuming no longer resize the program.
+- A screenshot now reaches the agent as a picture, wherever the Display runs. An
+  agent on another machine used to get a path it could not open. A screen too large
+  to send is shrunk, and the reply says so. `lux display screenshot` saves the PNG
+  on the machine where you run it and prints that path. Update the Hub and Display
+  together for protocol 0.15.
+- The Display routes terminal input, resize events, output, and snapshots through
+  the local Hub's terminal relay. The separate terminal daemon still owns the
+  shell processes. Terminals now need the Hub running on the window's machine,
+  and restarting it disconnects them until the window reconnects; their shells
+  keep running.
+- The Display can no longer be pointed at the terminal daemon's socket. The
+  Hub relay is the only path for terminal input and output in a Lux window.
+
+- Floating frames no longer dock to each other. With Tile Frames off, a frame
+  dropped on another frame or on the desktop stays where you let go, at its own
+  size. Frames that were docked open as separate floating frames. A frame
+  dragged to the bottom bar stops above it, with its title bar in sight.
+- A click anywhere on a tree row selects it, and a tree scrolls to a newly
+  selected row that is out of view, unless you clicked it. The selected row is
+  easier to see.
+- `make restart` and `make reload` also restart a running Files.
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
   End a command that only prints with a pager, such as `df -h | less -+F`.
@@ -63,8 +262,8 @@
   the World menu. The typeface is Inter or the system's own sans; the size goes in
   steps of one point. The menu stays open while you try sizes, and floating frames
   sized to their content or their picture are fitted again. It replaces Increase
-  Font and Decrease Font. Your choices are kept across restarts. A `font_scale`
-  saved by an earlier version is ignored, with a warning in `lux error ls`.
+  Font and Decrease Font. Your choices are kept across restarts. Interface text
+  you enlarged in an earlier version stays enlarged.
 - Choose the terminal's font and size under Lux ▸ Fonts too: JetBrains Mono,
   Inconsolata or the system monospace (Menlo on macOS), in steps of one point and
   apart from the interface's size. A change shows at once in every open terminal.
@@ -90,6 +289,138 @@
 
 ### Fixed
 
+- Reopening a window while its previous close is pending keeps the new window
+  safe from delayed cleanup. The Python SDK preserves menu click order for
+  that window and logs clicks cancelled on disconnect.
+- Pairing another machine with `lux-trust accept` no longer stops the Display
+  machine's own Hub from starting. That Hub keeps its local connection to the
+  Display. A machine that joined another Display still reports a missing key.
+  At startup, `~/.punt-labs/lux/logs/lux.log` says which connection the Hub uses.
+- Starting or stopping a second terminal service or a second Hub under your
+  account no longer closes your terminal windows. A second Hub on another port
+  leaves the running Hub's port file alone, while your installed Hub, on port
+  8430, always writes it. A second terminal service on its own socket is listed
+  apart, as **Terminals (2)**, but its terminals open only under a Hub of its own.
+- Floating windows keep their front-to-back order when the Display restarts.
+- The Lux window no longer closes and restarts when a floating window comes back
+  after more than a minute out of sight, for example in another Room.
+- Double-clicking or dragging past the edge of a terminal that a program had made
+  narrower no longer ends the Lux window.
+- On Macs that resolve their own hostname to a loopback address, `lux-trust
+  request` uses the machine's name instead of enrolling the Hub as `localhost`.
+- A quickly pressed Ctrl+Shift shortcut is no longer sometimes taken for its
+  last key alone, which could send Enter or an arrow to the focused shell, or
+  leave a paused terminal paused. Pressing Space before both Ctrl and Shift are
+  down no longer resumes a paused terminal (PL-2761).
+- Terminals and windows from another machine stay up through a pause in the
+  network. Over a direct (TLS) connection, a Wi-Fi pause of two or three seconds
+  used to close them all. Lux now waits about 30 seconds, as the operating system
+  does, and what you typed or clicked meanwhile arrives when the network does.
+  Update the Hub and the Display.
+- A slow screenshot fails on its own. One that took longer than its limit, as on a
+  busy machine with the Lux window covered, used to break the connection to the
+  window, so every terminal and window dropped out and came back. Update the Hub
+  and the Display together for protocol 0.19.
+- `lux hub install`, `lux display install` and `lux terminal install` work when
+  Lux came from Homebrew. They looked for Lux's programs only in `~/.local/bin`;
+  now they look there first and then on your PATH. You need not install the
+  services again after `brew upgrade`. Run `lux hub restart`, `lux display restart`
+  and `lux terminal restart` to use the new version. If a program is in neither
+  place, the error says where Lux looked and what to do.
+- On a Mac, Option works as Alt in terminals when your keyboard layout is U.S. or
+  U.S. International, so Option+B moves back a word instead of typing `∫`, and
+  Option+E no longer puts an accent on the next letter. On other layouts Option
+  types characters as before. This is what Ghostty does by default.
+- On a Mac keyboard layout where Option types characters, such as German, Option+L
+  now types `@` in terminal programs that use the kitty keyboard protocol. They
+  used to receive it as Alt+@. An accent key, such as Option+E then E for `é`, now
+  sends them only the accented letter, not an Alt+E before it.
+- Floating windows open at the size of what is in them. A tall window no longer
+  shows two title bars, a table beside a drawing keeps all its columns, and rows
+  of buttons or checkboxes are no longer cut off. A new window opens a clear gap
+  below the menu bar when there is room.
+- A message in a narrow pane wraps at the edge you can see. It could run off the
+  side, as "Cannot list files" did in Files.
+- Terminals from another machine keep working after one of its connections breaks.
+  One broken direct (TLS) connection used to cut off every other one, and new
+  terminals there said "no terminal connection" until its Hub was restarted.
+- The log says which side of a link between two machines failed and why, and says
+  so again every ten minutes while it lasts.
+- Closing a direct (TLS) connection can no longer let a last message leave
+  unencrypted.
+- Lux no longer closes its window, or blocks what is in it, because the window
+  was busy for a few seconds. The Hub used to stop it after three slow updates in
+  a row, which could take ten seconds. It now also waits a full minute, and starts
+  again whenever the window takes an update. A window on another machine is never
+  stopped and nothing in it is blocked for being slow.
+- Double-clicking a terminal's name renames it again on a Mac whose network
+  gives it no name of its own. Lux took the backwards address macOS reports
+  (`1.0.0.127.in-addr.arpa`) for the Mac's name, and treated its terminals as
+  another machine's. On such a Mac, windows forget their saved places once, at
+  the first start after this update.
+- Typing across a terminal reconnect no longer sends the rest of a command,
+  or Enter, to a shell. If a key is discarded because a terminal is unavailable,
+  or typed or pasted at one whose program has exited, every terminal pauses and says so. Keys used by a Display shortcut, in the
+  terminal picker, or to close the Keys or performance panel with Escape do not
+  count. Press Ctrl+Shift+Space in a terminal to
+  resume that one. On Linux and Windows a shortcut can no longer be `Mod+Space`,
+  which is that chord. Nothing is replayed. A reconnect you did not type across
+  needs no action. Keys typed while a resize makes the service send the screen
+  again are now delivered instead of dropped. A Hub restart keeps each
+  terminal as it was: a resumed one stays resumed and a paused one stays paused.
+  When the Display starts, every
+  terminal already running is paused the same way, on any machine or profile,
+  because keys pressed before then are lost; terminals opened afterwards are not.
+  Restart the terminal service (`lux terminal restart`) with this release: an
+  older one cannot say how old a terminal is, so all of its terminals start
+  paused.
+- A terminal opened under a remote Hub no longer fails with "unknown session".
+  Terminal errors now name the Hub, including when it has no terminal
+  connection to the Display.
+- The Lux window no longer closes and restarts when a program shows a table again
+  with sorting switched off and different columns or widths after you sorted it.
+  Your sort comes back when the table can be sorted again.
+- Drawings side by side in a window that sizes itself sit next to each other,
+  whatever the text size, instead of far apart. A drawing beside a table takes
+  its own width and leaves the rest to the table.
+- Buttons, text, tables, drawings and markdown code draw Nerd Font icons and
+  almost all emoji instead of `?`, in every interface font and size. Most emoji
+  are in colour; signs such as `⚠️` and `⚙️` have the colour of the text.
+- Losing a Hub no longer moves typing to a terminal on another machine. The lost
+  Hub's terminal stays where it is, marked unavailable, and discards input until
+  it returns, you click another window, or you close it.
+- The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
+  in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
+  and updates it, or says that it was not restarted.
+- Terminals draw most emoji in colour, on macOS and Linux, where many drew blank.
+  Lux now ships the Twemoji font for them. On Linux, `❤️` and `⚠️` no longer have a
+  `�` after them.
+- Terminals on Linux draw the symbols Claude Code uses (`⧉`, `⎿`, `⏵`, `⏺`), and
+  most other arrows, shapes and maths symbols, instead of `�`. Lux now ships the
+  Noto Sans Symbols and Noto Sans Math fonts for them.
+- An open terminal reports a disconnected stream during a Hub restart instead
+  of asking you to enable the still-running terminal daemon.
+- A wrapped cell in a markdown table no longer has an empty line between its
+  lines.
+- Markdown files that embed each other many times no longer freeze the window.
+  A page that would expand more than 256 embeds, or 2,000,000 characters of
+  them, is shown with its embeds as written, and `lux error ls` says why.
+- `lux status`, `lux doctor` and the MCP `status` tool say when a repository's
+  Lux folder cannot be read, instead of failing with a traceback.
+- Opening a web link from a markdown page no longer writes the page's name to
+  the log.
+- Drawings now grow with the interface text size and the desktop scale, as the
+  text around them does.
+- Showing or updating a drawing now rejects an invalid `bg_color` instead of
+  painting it white. Use `#RRGGBB` or `#RRGGBBAA`, as for drawing commands.
+- A click between two rows of a tree selects a row. Only the height of the text
+  took clicks before, so about three clicks in ten did nothing.
+- OpenCode stops sending cancellation notices for finished Lux operations
+  when the conversation closes. Interrupting a pending receive still cancels it.
+- A tree beside other content no longer closes the Lux window when a folder with
+  64 or more files is open in it.
+- Text you scroll in a tiled frame no longer draws over the frame's name.
+- A log in a short tile fits it: one scrollbar, and the last line is whole.
 - Typing in OpenCode inside a Lux terminal no longer enters every character
   twice. It happened in programs that use the kitty keyboard protocol, when the
   desktop's input method delivers a character shortly after its key.
@@ -107,6 +438,10 @@
 - A program that builds a new Lux client for each update no longer loses the
   update it made while Lux was restarting, and a client that stays open
   follows Lux to a new port.
+- Terminal mouse clicks now reach the row and column you see, including
+  controls at the bottom of Textual applications and cells drawn at fractional
+  font sizes. Programs that request pixel tracking also receive motion inside
+  a cell.
 - Typing keeps going to your terminal after you click a document, table, picture
   or button. Before, the click swallowed it until you clicked the terminal again.
   Ctrl+C reaches the terminal too, unless the frame you clicked shows selected
@@ -125,6 +460,8 @@
   copies is missing or broken. It says so and carries on.
 - `make check` runs on a Mac. The OpenCode plugin's build finds npm in a Homebrew
   directory, and the unit tests no longer assume Linux.
+- Disconnecting Pi or OpenCode no longer sends cancellation requests for
+  completed Lux operations, which could cause Hub errors during teardown.
 - `install.sh` no longer fails when OpenCode has only just started. The check
   waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
   `lux doctor` now waits up to a minute for each step, and `install.sh` checks
@@ -150,6 +487,10 @@
   slow. Before, one lost DNS reply left the window empty for about 5 seconds.
 - A table heading sits over its column: right over right-aligned numbers, centred
   over centred text. Before, every heading was on the left.
+
+### Security
+
+- Update vulnerable transitive npm dependencies in the Pi and OpenCode plugins.
 
 ## [0.41.0] - 2026-12-26
 
@@ -1192,7 +1533,7 @@ first ship in 0.35.0.
 
 - Named-terminal lifecycle design and protocol types `NewRequest`,
   `WatchRequest`, `SessionEvent` and `SessionLabel`, with the tracked
-  `scripts/verify_terminal_model.sh` formal verification gate. Wire version
+  `scripts/models/verify_terminal_model.sh` formal verification gate. Wire version
   remains 3; the daemon refuses `new`/`watch` until the daemon unit lands.
 
 - Durable, privacy-safe SessionStart applet launch outcomes and display-mode

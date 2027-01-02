@@ -6,9 +6,18 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
 if TYPE_CHECKING:
+    from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.stream.frames import Frame
 
-__all__ = ["TerminalDown", "TerminalFrames", "TerminalUp"]
+__all__ = [
+    "HubTerminalArrival",
+    "TerminalArrival",
+    "TerminalDeparted",
+    "TerminalDown",
+    "TerminalFrames",
+    "TerminalOffered",
+    "TerminalUp",
+]
 
 
 @final
@@ -35,3 +44,29 @@ class TerminalDown:
 
     link_id: int
     message: str
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class TerminalOffered:
+    """The Hub opened a terminal connection; its daemon can hear the theme."""
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class TerminalDeparted:
+    """The Hub has gone: it holds no connection here, for content or terminals."""
+
+
+type TerminalArrival = (
+    TerminalUp | TerminalFrames | TerminalDown | TerminalOffered | TerminalDeparted
+)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class HubTerminalArrival:
+    """What one Hub's terminal link reports."""
+
+    hub: HubId
+    arrival: TerminalArrival

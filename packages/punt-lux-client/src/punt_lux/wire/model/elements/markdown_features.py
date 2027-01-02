@@ -37,6 +37,8 @@ class MarkdownFeatures:
     sources: MarkdownSources = field(default_factory=MarkdownSources)
     fenced: tuple[FencedKind, ...] = ()
     selectable: bool = True
+    fill: bool = False  # a lone code listing takes the height its pane has left
+    start_line: int = 0  # the line a filling listing opens at; 0: none
     sizes: MarkdownSizes = field(default_factory=MarkdownSizes)
 
     def __post_init__(self) -> None:
@@ -62,6 +64,10 @@ class MarkdownFeatures:
             out["fold"] = self.fold.to_dict()
         if not self.selectable:
             out["selectable"] = False
+        if self.fill:
+            out["fill"] = True
+        if self.start_line:
+            out["start_line"] = self.start_line
         return out
 
     @classmethod
@@ -71,15 +77,33 @@ class MarkdownFeatures:
             msg = f"markdown 'features' must be an object, got {type(value).__name__}"
             raise ElementWireContext.refusal(msg)
         raw = cast("Mapping[str, object]", value)
-        return cls(
+        if "start_at" in raw:
+            msg = "markdown 'start_at' needs a document: put it in 'document'"
+            raise ElementWireContext.refusal(msg)
+        features = cls(
             dialect=MarkdownDialect.from_wire(raw.get("dialect", {})),
             document=cls._document(raw.get("document")),
             fold=cls._fold(raw.get("fold")),
             sources=MarkdownSources.from_wire(raw.get("sources", {})),
             fenced=cls._fenced(raw.get("fenced", [])),
-            selectable=cls._selectable(raw.get("selectable", True)),
+            selectable=cls._flag("selectable", raw.get("selectable", True)),
+            fill=cls._flag("fill", raw.get("fill", False)),
+            start_line=cls._line(raw.get("start_line", 0)),
             sizes=MarkdownSizes.from_wire(raw.get("sizes", {})),
         )
+        for msg in features.errors():
+            raise ElementWireContext.refusal(msg)
+        return features
+
+    def errors(self) -> tuple[str, ...]:
+        """Return why these features cannot be shown together; empty when they can.
+
+        Not checked on construction: a patch sets one field at a time.
+        """
+        if self.start_line and not self.fill:
+            msg = "markdown 'start_line' needs a listing that fills: add 'fill': true"
+            return (msg,)
+        return ()
 
     def with_dialect(self, value: object) -> Self:
         """Return these features with the dialect replaced from a wire object."""
@@ -103,7 +127,15 @@ class MarkdownFeatures:
 
     def with_selectable(self, value: object) -> Self:
         """Return these features with text selection switched."""
-        return replace(self, selectable=self._selectable(value))
+        return replace(self, selectable=self._flag("selectable", value))
+
+    def with_fill(self, value: object) -> Self:
+        """Return these features with filling switched."""
+        return replace(self, fill=self._flag("fill", value))
+
+    def with_start_line(self, value: object) -> Self:
+        """Return these features opening at another line; 0 names none."""
+        return replace(self, start_line=self._line(value))
 
     def with_sizes(self, value: object) -> Self:
         """Return these features with the type sizes replaced from a wire object."""
@@ -123,6 +155,8 @@ class MarkdownFeatures:
             "sources": asdict(self.sources),
             "fenced": list(self.fenced),
             "selectable": self.selectable,
+            "fill": self.fill,
+            "start_line": self.start_line,
             "sizes": asdict(self.sizes),
         }
 
@@ -150,11 +184,17 @@ class MarkdownFeatures:
         raise ElementWireContext.refusal(msg)
 
     @staticmethod
-    def _selectable(raw: object) -> bool:
+    def _line(raw: object) -> int:
+        if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+            msg = f"markdown element 'start_line' must be 0 or a line, got {raw!r}"
+            raise ElementWireContext.refusal(msg)
+        return raw
+
+    @staticmethod
+    def _flag(name: str, raw: object) -> bool:
         if not isinstance(raw, bool):
             msg = (
-                "markdown element 'selectable' must be a boolean, "
-                f"got {type(raw).__name__}"
+                f"markdown element {name!r} must be a boolean, got {type(raw).__name__}"
             )
             raise ElementWireContext.refusal(msg)
         return raw

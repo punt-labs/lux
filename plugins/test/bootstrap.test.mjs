@@ -7,18 +7,33 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 const script = fileURLToPath(new URL('../../install.sh', import.meta.url))
-await test('README gives each harness a setup path and keeps developer builds separate', () => {
-  const guide = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
-  for (const name of ['Claude Code', 'OpenCode', 'Pi', 'Devin']) {
-    assert.ok(guide.includes(`| ${name} |`), `Missing ${name} guidance`)
+await test('README links to supported harness setup and keeps developer builds separate', () => {
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+  const setup = readFileSync(new URL('../../docs/setup-one-host.md', import.meta.url), 'utf8')
+  for (const [name, section] of [
+    ['Claude Code', 'claude-code'],
+    ['OpenCode', 'opencode'],
+    ['Pi', 'pi'],
+  ]) {
+    assert.ok(
+      readme.includes(`[${name}](docs/setup-one-host.md#${section})`),
+      `Missing ${name} setup link`,
+    )
+    assert.ok(setup.split('\n').includes(`### ${name}`), `Missing ${name} guidance`)
   }
-  assert.doesNotMatch(guide, /uv build|uv tool install|make install|brew install/)
-  for (const block of guide.matchAll(/```(?:bash|sh)\n([\s\S]*?)\n```/g)) {
-    assert.equal(block[1]?.split('\n').length, 1)
+  assert.doesNotMatch(readme, /uv build|uv tool install|make install|brew install/)
+  for (const guide of [readme, setup]) {
+    for (const block of guide.matchAll(/```(?:bash|sh)\n([\s\S]*?)\n```/g)) {
+      assert.equal(block[1]?.split('\n').length, 1)
+    }
   }
 })
 await test('user guides and diagnostics use the same OpenCode installer command', () => {
-  for (const path of ['README.md', 'plugins/opencode/README.md', 'docs/opencode-doctor.md']) {
+  for (const path of [
+    'docs/setup-one-host.md',
+    'plugins/opencode/README.md',
+    'docs/opencode-doctor.md',
+  ]) {
     const guide = readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
     assert.match(guide, /sh install\.sh --plugins opencode\b/, path)
     assert.doesNotMatch(guide, /\b(?:make install-opencode|lux install --plugins)\b/, path)
@@ -158,4 +173,34 @@ await test('bootstrap forwards selection to the wheel and leaves CLI-only hosts 
     assert.match(calls, new RegExp(`doctor --host ${host}`))
     assert.equal(calls.includes('display install'), host !== 'none')
   }
+})
+
+await test('an upgrade restarts the window once on a Mac and always refreshes the service', (t) => {
+  /** @param {string} system @param {string} lux */
+  const displayCalls = (system, lux = '') => {
+    const { dir, stub, invoke } = bootstrap(t)
+    stub('lux', `echo "$@" >> "$HOME/calls"\necho --plugins\n${lux}`)
+    stub('uname', `echo ${system}`)
+    for (const cmd of ['pgrep', 'curl', 'opencode']) {
+      stub(cmd, 'exit 0')
+    }
+    const result = invoke('--plugins', 'opencode')
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.doesNotMatch(result.stdout + result.stderr, /Display was not restarted/)
+    const calls = readFileSync(join(dir, 'calls'), 'utf8').split('\n')
+    return calls.filter((call) => call.startsWith('display '))
+  }
+  // On macOS restart refreshes the service itself; elsewhere only install does.
+  assert.deepEqual(displayCalls('Darwin'), ['display restart'])
+  assert.deepEqual(displayCalls('Linux'), ['display install', 'display restart'])
+  // A Display that was never registered cannot be restarted until it is.
+  const unregistered = `case "$*" in
+    'display install') : > "$HOME/registered" ;;
+    'display restart') [ -f "$HOME/registered" ] || exit 1 ;;
+  esac`
+  assert.deepEqual(displayCalls('Darwin', unregistered), [
+    'display restart',
+    'display install',
+    'display restart',
+  ])
 })

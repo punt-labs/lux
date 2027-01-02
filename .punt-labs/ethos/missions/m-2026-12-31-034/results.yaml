@@ -1,0 +1,100 @@
+results:
+    - mission: m-2026-12-31-034
+      round: 1
+      created_at: "2027-01-01T00:36:47Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.95
+      files_changed:
+        - path: .tmp/rooms-passive/.punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 24
+          removed: 0
+        - path: .tmp/rooms-passive/.punt-labs/oo-ratchet/oo-baseline.json
+          added: 86
+          removed: 16
+        - path: .tmp/rooms-passive/packages/punt-lux-client/src/punt_lux/client/report_job.py
+          added: 113
+          removed: 0
+        - path: .tmp/rooms-passive/packages/punt-lux-client/src/punt_lux/wire/model/publication_id.py
+          added: 10
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/cli/report.py
+          added: 31
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/cli/scene.py
+          added: 16
+          removed: 1
+        - path: .tmp/rooms-passive/src/punt_lux/display/replica/frame_book.py
+          added: 4
+          removed: 1
+        - path: .tmp/rooms-passive/src/punt_lux/hub/frame_expiry.py
+          added: 4
+          removed: 1
+        - path: .tmp/rooms-passive/src/punt_lux/hub/frame_lifecycle.py
+          added: 41
+          removed: 10
+        - path: .tmp/rooms-passive/src/punt_lux/hub/hub_display.py
+          added: 7
+          removed: 5
+        - path: .tmp/rooms-passive/src/punt_lux/hub/passive_body.py
+          added: 91
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/hub/publications.py
+          added: 180
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/operations/composition_boundary.py
+          added: 12
+          removed: 1
+        - path: .tmp/rooms-passive/src/punt_lux/operations/facade.py
+          added: 10
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/operations/reports.py
+          added: 84
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/operations/scene_listing.py
+          added: 5
+          removed: 2
+        - path: .tmp/rooms-passive/src/punt_lux/operations/scenes.py
+          added: 9
+          removed: 5
+        - path: .tmp/rooms-passive/src/punt_lux/rest/app.py
+          added: 5
+          removed: 2
+        - path: .tmp/rooms-passive/src/punt_lux/rest/reports.py
+          added: 34
+          removed: 0
+        - path: .tmp/rooms-passive/tests/client/test_report_job.py
+          added: 70
+          removed: 0
+        - path: .tmp/rooms-passive/tests/hub/test_passive_body.py
+          added: 36
+          removed: 0
+        - path: .tmp/rooms-passive/tests/hub/test_publications.py
+          added: 51
+          removed: 0
+        - path: .tmp/rooms-passive/tests/hub/test_report_dock.py
+          added: 19
+          removed: 0
+        - path: .tmp/rooms-passive/tests/operations/test_reports.py
+          added: 97
+          removed: 0
+        - path: .tmp/rooms-passive/tests/rest/test_app.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-passive/tests/wire/model/test_expiry_sweep.py
+          added: 2
+          removed: 2
+        - path: .tmp/rooms-passive/tests/wire/model/test_frame_lifecycle.py
+          added: 2
+          removed: 2
+      evidence:
+        - name: First commit 17c6ea9d at 15:51 PST; branch pushed and remote verified at 34169d2608b96e217fe7fcc503eb6cb69c5cd74f
+          status: pass
+        - name: 82 focused tests, Ruff, mypy and Pyright on changed Python files
+          status: pass
+        - name: Room verifier including 964 publication states and fidelity failure
+          status: pass
+        - name: Private CLI Hub restart retained deadline and frame ID. Xvfb user move, minimize, refresh, close and refusal. Concurrent CLI produced one frame.
+          status: pass
+      open_questions:
+        - Leader owns full gates; integration with placement branch and independent review remain. Biff unavailable; Qodo MCP requires local collector not available in this session. No delegation authorized.

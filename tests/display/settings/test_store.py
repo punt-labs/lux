@@ -21,6 +21,7 @@ from punt_lux.display.settings import (
     SettingsFile,
     SettingsStore,
 )
+from punt_lux.display.settings.split_positions import SplitPositions
 from punt_lux.display.theme.lux_theme import LuxTheme
 
 if TYPE_CHECKING:
@@ -113,14 +114,14 @@ class TestAKeyNoSettingHas:
         self, path: Path, warnings: list[str]
     ) -> None:
         path.parent.mkdir()
-        path.write_text("font_scale = 1.5\ninterface_size = 15.5\n")
+        path.write_text("font_weight = 1.5\ninterface_size = 15.5\n")
         store = _opened(path, warnings)
         size = store.choice(INTERFACE_SIZE)
 
         store.report_unknown()
 
         [warning] = warnings
-        assert "font_scale" in warning
+        assert "font_weight" in warning
         assert size.value == 15.5
 
     def test_a_file_of_known_settings_gives_no_warning(
@@ -134,6 +135,19 @@ class TestAKeyNoSettingHas:
         store.report_unknown()
 
         assert warnings == []
+
+    def test_a_saved_divider_not_yet_painted_is_not_an_unknown_key(
+        self, path: Path, warnings: list[str]
+    ) -> None:
+        path.parent.mkdir()
+        path.write_text('"split:files/browser" = 0.3\n')
+        store = _opened(path, warnings)
+        positions = SplitPositions(store)
+
+        store.report_unknown()
+
+        assert warnings == []
+        assert positions.ratio("files", "browser", 0.5) == 0.3
 
 
 class TestABadFile:

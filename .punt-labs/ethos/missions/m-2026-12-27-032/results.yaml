@@ -1,0 +1,55 @@
+results:
+    - mission: m-2026-12-27-032
+      round: 1
+      created_at: "2026-12-27T17:35:47Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/kernel/read_refusal.py
+          added: 91
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/kernel/rooted_files.py
+          added: 233
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_option_groups.py
+          added: 23
+          removed: 1
+        - path: src/punt_lux/display/markdown_files.py
+          added: 65
+          removed: 65
+        - path: src/punt_lux/display/markdown_images.py
+          added: 12
+          removed: 24
+        - path: src/punt_lux/display/markdown_texts.py
+          added: 9
+          removed: 9
+        - path: tests/display/test_markdown_hidden_base.py
+          added: 112
+          removed: 0
+        - path: tests/display/test_markdown_sources.py
+          added: 5
+          removed: 2
+        - path: tests/kernel/test_rooted_files.py
+          added: 197
+          removed: 0
+        - path: tests/wire/model/test_markdown_features.py
+          added: 2
+          removed: 0
+      evidence:
+        - name: 'failing first: test_rooted_files.py, ModuleNotFoundError punt_lux.kernel.read_refusal'
+          status: pass
+        - name: 'failing first: test_markdown_hidden_base.py, 14 of 14 failed (no hidden or base option)'
+          status: pass
+        - name: 'passing: targeted markdown, kernel, module-move, isolation tests'
+          status: pass
+        - name: mypy (2901 files), pyright on the last fixed file, ruff check and format
+          status: pass
+        - name: coupling, suppressions, layers, comments, docstrings
+          status: pass
+        - name: 'check-oo: every metric PASS but baseline out of date, so the commit is refused'
+          status: fail
+        - name: 'private demo stack: base picture and embed shown, hidden embed refused'
+          status: pass
+      open_questions:
+        - 'Nothing is committed: changes are staged. The commit hook runs check-oo, which needs make update-oo, and the baseline files are the leader''s.'

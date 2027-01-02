@@ -7,6 +7,7 @@ import ssl
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.stream_ended_error import StreamEndedError
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.wire.model import HEADER_SIZE, MAX_MESSAGE_SIZE
 
 if TYPE_CHECKING:
@@ -53,7 +54,8 @@ class RecordReader:
         """
         self._is_wanting_write = False
         try:
-            self._read_available()
+            with TLS_CALL:
+                self._read_available()
         except OSError as exc:
             msg = f"read failed: {exc}"
             raise StreamEndedError(msg) from exc

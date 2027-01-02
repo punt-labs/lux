@@ -21,6 +21,8 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.callback_ports import CompanionLeg
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -61,6 +63,18 @@ class ListenerSlot:
         is held either way.
         """
         return self._listener
+
+    @property
+    def takes_end_requests(self) -> bool:
+        """Whether the occupant is a leg to ask to end a frame.
+
+        A leg that only accompanies an inbox is not: nothing behind it answers,
+        and a close must not wait on an agent.
+        """
+        leg = self._listener
+        return leg is not None and not (
+            isinstance(leg, CompanionLeg) and leg.accompanies_inbox
+        )
 
     @property
     def is_held(self) -> bool:

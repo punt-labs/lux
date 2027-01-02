@@ -28,6 +28,7 @@ class NewClients:
         cls, listener: socket.socket, cross_host: CrossHostLeg | NoCrossHostLeg
     ) -> Self:
         self = super().__new__(cls)
+        listener.settimeout(0.0)
         self._listener = listener
         self._cross_host = cross_host
         return self

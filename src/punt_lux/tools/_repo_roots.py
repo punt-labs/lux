@@ -11,7 +11,7 @@ import anyio
 import mcp_types as mt
 from mcp.shared.exceptions import MCPError
 
-from punt_lux.service.repo_activation import Checkout
+from punt_lux.kernel.checkout import Checkout
 
 if TYPE_CHECKING:
     from fastmcp import Context

@@ -11,25 +11,36 @@ mandatory) verifies over loopback.
 
 from __future__ import annotations
 
+import asyncio
+import json
+import shutil
 import socket
 import ssl
 import struct
+import sys
 import tempfile
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display.cross_host_listener import CrossHostListener
+from punt_lux.hub import cross_host_connector
 from punt_lux.hub.cross_host_connector import CrossHostConnector
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
 from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.handshake_outcome import DisplayNotConnectedError
+from punt_lux.hub.terminal_tunnel import TerminalTunnel
 from punt_lux.trust import CertificateAuthority
 from punt_lux.wire.model import ConnectMessage, ReadyMessage, recv_message, send_message
+from punt_lux.wire.model.frame_header import HEADER_FORMAT
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from tests.display._mtls_harness import LoopbackListener
 from tests.link_access import generation_of
+from tests.wire.model.display_double import until
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -352,6 +363,83 @@ class TestCrossHostFailure:
         finally:
             server.close()
 
+    def test_a_refusal_read_after_connect_is_a_refused_connection(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # TLS 1.3 reports a refused client certificate on the first read, after
+        # connect() has already succeeded.
+        ca = CertificateAuthority.create()
+        listener = LoopbackListener(CrossHostListener(_display_context(ca, tmp_path)))
+        hub = _hub_context(CertificateAuthority.create(), tmp_path)
+        hub.load_verify_locations(cadata=ca.trust_anchor().bundle_pem().decode())
+        connector = CrossHostConnector(
+            host="localhost", port=listener.port, ssl_context=hub, name="lux-mcp"
+        )
+        display = threading.Thread(
+            target=lambda: [listener.pump_until_settled() for _ in range(2)]
+        )
+        display.start()
+        try:
+            for _ in range(2):
+                with pytest.raises(DisplayNotConnectedError) as refusal:
+                    connector.dial(connect_timeout=5.0)
+                assert f"localhost:{listener.port}" in str(refusal.value)
+                assert "refused" in str(refusal.value)
+                assert "alert" in str(refusal.value)
+        finally:
+            display.join(10)
+            listener.shutdown()
+        warnings = [
+            r for r in caplog.records if r.name.endswith("cross_host_connector")
+        ]
+        assert [r.levelname for r in warnings if r.levelno >= 30] == ["WARNING"]
+        assert all(r.exc_info is None for r in warnings)
+
+    def test_a_brief_success_does_not_renew_the_refusal_warning(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        display = _RemoteDisplay(ca, tmp_path)
+        hub = display.hub_context
+        good = (str(tmp_path / "h.crt"), str(tmp_path / "h.key"))
+        key_pair, leaf = CertificateAuthority.create().issue_leaf("hub1.example.com")
+        (tmp_path / "bad.crt").write_bytes(leaf.to_pem())
+        (tmp_path / "bad.key").write_bytes(key_pair.to_pem())
+        connector = CrossHostConnector(
+            host="localhost",
+            port=display.port,
+            ssl_context=hub,
+            name="lux-hub-terminal",
+            kind="terminal",
+        )
+
+        def refused() -> None:
+            hub.load_cert_chain(str(tmp_path / "bad.crt"), str(tmp_path / "bad.key"))
+            serving = threading.Thread(
+                target=lambda: display._listener.pump_until_settled(rounds=2_000)
+            )
+            serving.start()
+            with pytest.raises(DisplayNotConnectedError):
+                connector.dial(connect_timeout=5.0)
+            serving.join(10)
+
+        try:
+            refused()
+            hub.load_cert_chain(*good)
+            serving = threading.Thread(target=display.next_hub)
+            serving.start()
+            connector.dial(connect_timeout=5.0).sock.close()
+            serving.join(10)
+            refused()
+        finally:
+            display.close()
+        warnings = [
+            r
+            for r in caplog.records
+            if r.name.endswith("cross_host_connector") and r.levelno >= 30
+        ]
+        assert len(warnings) == 1
+
     def test_an_unreachable_endpoint_fails_loud(self, tmp_path: Path) -> None:
         ca = CertificateAuthority.create()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -396,3 +484,288 @@ class TestCrossHostFailure:
             connector.dial(connect_timeout=2.0)
         assert opened, "the dialer opened at least one socket"
         assert all(s.fileno() == -1 for s in opened)  # every one was closed
+
+
+def _liveness_of(sock: socket.socket) -> list[int]:
+    """Read back idle, interval, probes and (Linux) the unacknowledged limit."""
+    names = (0x10, 0x101, 0x102) if sys.platform == "darwin" else (4, 5, 6, 18)
+    return [sock.getsockopt(socket.IPPROTO_TCP, name) for name in names]
+
+
+_EXPECTED_LIVENESS = [10, 5, 4] if sys.platform == "darwin" else [10, 5, 4, 30_000]
+
+
+class TestPeerLiveness:
+    @pytest.mark.parametrize("leg", ["scene", "terminal"])
+    def test_both_hub_sockets_notice_a_silent_peer(
+        self, tmp_path: Path, leg: str
+    ) -> None:
+        ca = CertificateAuthority.create()
+        server = _DisplayServer(_display_context(ca, tmp_path))
+        server.start()
+        endpoint = CrossHostEndpoint(
+            "localhost", server.port, _hub_context(ca, tmp_path)
+        )
+        dialer = (
+            endpoint.scene_dialer("lux-mcp")
+            if leg == "scene"
+            else endpoint.terminal_dialer()
+        )
+        try:
+            with dialer.dial(5.0).sock as sock:
+                assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE) != 0
+                assert _liveness_of(sock) == _EXPECTED_LIVENESS
+        finally:
+            server.close()
+
+    def test_the_local_socket_is_left_alone(self) -> None:
+        path = Path(tempfile.mkdtemp(prefix="lux-")) / "d.sock"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+            listener.bind(str(path))
+            listener.listen(1)
+            listener.settimeout(5.0)
+
+            def serve() -> None:
+                peer, _ = listener.accept()
+                with peer:
+                    send_message(peer, ReadyMessage())
+                    recv_message(peer, CLIENT_VOCABULARY, timeout=5.0)
+
+            display = threading.Thread(target=serve, daemon=True)
+            display.start()
+            connector = HandshakeConnector(
+                name="lux-mcp", kind="hub", socket_path=path, auto_spawn=False
+            )
+            with connector.dial(5.0).sock as sock:
+                assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE) == 0
+            display.join(timeout=5.0)
+
+
+def _reset(sock: socket.socket) -> None:
+    """Abort the link, so the Hub's kernel reports an error rather than an EOF."""
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    sock.close()
+
+
+class _RemoteDisplay:
+    """The real cross-host listener, answering a Hub's dials one at a time."""
+
+    def __init__(self, ca: CertificateAuthority, tmp_path: Path) -> None:
+        context = _display_context(ca, tmp_path)
+        self._listener = LoopbackListener(CrossHostListener(context))
+        self._accepted: list[ssl.SSLSocket] = []
+        self.port = self._listener.port
+        self.hub_context = _hub_context(ca, tmp_path)
+        self.endpoint = CrossHostEndpoint("localhost", self.port, self.hub_context)
+
+    def next_hub(self) -> ssl.SSLSocket:
+        """Accept one dial and run the Ready/Connect exchange on it."""
+        ready = self._listener.pump_until_settled(rounds=2_000).ready
+        assert ready, "the Hub never dialled"
+        sock = ready[0]
+        self._accepted.append(sock)
+        sock.settimeout(5.0)
+        send_message(sock, ReadyMessage())
+        assert recv_message(sock, CLIENT_VOCABULARY, timeout=5.0) is not None
+        return sock
+
+    def next_terminal(self) -> ssl.SSLSocket:
+        sock = self.next_hub()
+        reply = json.dumps({"type": "accepted"}).encode()
+        sock.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply)
+        return sock
+
+    def close(self) -> None:
+        for sock in self._accepted:
+            sock.close()
+        self._listener.shutdown()
+
+
+class TestALostLink:
+    """What follows once the kernel reports a link lost, however it learned that."""
+
+    def test_the_terminal_tunnel_redials_by_itself(self, tmp_path: Path) -> None:
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        root = Path(tempfile.mkdtemp(prefix="lux-"))
+        loop = asyncio.new_event_loop()
+        stop = asyncio.Event()
+
+        async def serve() -> None:
+            tunnel = TerminalTunnel(
+                display.endpoint.terminal_dialer(), root / "pty.sock"
+            )
+            async with tunnel.running():
+                await stop.wait()
+
+        hub = threading.Thread(target=loop.run_until_complete, args=(serve(),))
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as daemon:
+                daemon.bind(str(root / "pty.sock"))
+                daemon.listen(2)
+                daemon.settimeout(5.0)
+                hub.start()
+                first = display.next_terminal()
+                first.sendall(b"before")
+                shell, _ = daemon.accept()
+                with shell:
+                    assert shell.recv(16) == b"before"
+                    _reset(first)
+                    second = display.next_terminal()
+                second.sendall(b"after")
+                shell, _ = daemon.accept()
+                with shell:
+                    assert shell.recv(16) == b"after"
+        finally:
+            loop.call_soon_threadsafe(stop.set)
+            hub.join(10)
+            loop.close()
+            display.close()
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_the_scene_link_is_replaced_at_the_next_connect(
+        self, tmp_path: Path
+    ) -> None:
+        # The test resets the link itself, so this covers only what follows a
+        # reported loss. That a silent peer gets reported is TestPeerLiveness's.
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        link = display.endpoint.dial(name="lux-mcp")
+        accepted: list[ssl.SSLSocket] = []
+
+        def connect() -> None:
+            server = threading.Thread(
+                target=lambda: accepted.append(display.next_hub())
+            )
+            server.start()
+            link.connect(listen=True)
+            server.join(10)
+
+        try:
+            connect()
+            _reset(accepted[0])
+            assert until(lambda: not link.is_connected, 5.0)
+            connect()
+            assert len(accepted) == 2
+            assert link.is_connected
+        finally:
+            link.close()
+            display.close()
+
+
+class TestADisplayThatKeepsClosing:
+    """A Display that refuses a Hub's name accepts the Connect, then closes."""
+
+    @staticmethod
+    def _dial_and_be_closed(
+        display: _RemoteDisplay, connector: CrossHostConnector
+    ) -> None:
+        closed: list[ssl.SSLSocket] = []
+
+        def serve() -> None:
+            sock = display.next_hub()
+            sock.close()
+            closed.append(sock)
+
+        server = threading.Thread(target=serve)
+        server.start()
+        try:
+            connector.dial(connect_timeout=5.0).sock.close()
+        finally:
+            server.join(10)
+        assert closed
+
+    @staticmethod
+    def _connector(display: _RemoteDisplay, now: list[float]) -> CrossHostConnector:
+        return CrossHostConnector(
+            host="localhost",
+            port=display.port,
+            ssl_context=display.hub_context,
+            name="lux-mcp",
+            clock=lambda: now[0],
+        )
+
+    def test_immediate_closes_are_explained_once_and_backed_off(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        now = [100.0]
+        connector = self._connector(display, now)
+        held: list[str] = []
+        try:
+            for _ in range(3):
+                self._dial_and_be_closed(display, connector)
+                now[0] += 0.2
+            for _ in range(4):
+                with pytest.raises(DisplayNotConnectedError) as refusal:
+                    connector.dial(connect_timeout=5.0)
+                held.append(str(refusal.value))
+                now[0] += 0.2
+                if "refused this Hub" not in held[-1]:
+                    break
+            for _ in range(3):
+                now[0] += 60.0
+                self._dial_and_be_closed(display, connector)
+                now[0] += 0.2
+                with pytest.raises(DisplayNotConnectedError):
+                    connector.dial(connect_timeout=5.0)
+        finally:
+            display.close()
+        assert HubId.current().hostname in held[0]
+        assert "certificate" in held[0]
+        hints = [
+            r.getMessage()
+            for r in caplog.records
+            if r.levelno >= 30 and "refused this Hub" in r.getMessage()
+        ]
+        assert len(hints) == 1
+
+    def test_a_connection_that_lasted_is_redialled_at_once(
+        self, tmp_path: Path
+    ) -> None:
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        now = [100.0]
+        connector = self._connector(display, now)
+        try:
+            for _ in range(5):
+                self._dial_and_be_closed(display, connector)
+                now[0] += 30.0
+        finally:
+            display.close()
+
+    def test_a_terminal_link_is_never_paced(self, tmp_path: Path) -> None:
+        # Each terminal session ends its link, so quick redials are its normal use.
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        connector = CrossHostConnector(
+            host="localhost",
+            port=display.port,
+            ssl_context=display.hub_context,
+            name="lux-hub-terminal",
+            kind="terminal",
+        )
+        try:
+            for _ in range(5):
+                self._dial_and_be_closed(display, connector)
+        finally:
+            display.close()
+
+
+def test_the_dialled_handshake_runs_under_the_residue_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guard = MagicMock()
+    guard.__exit__.return_value = None
+    monkeypatch.setattr(cross_host_connector, "TLS_CALL", guard, raising=False)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        dead_port = int(probe.getsockname()[1])
+    ca = CertificateAuthority.create()
+    connector = CrossHostConnector(
+        host="127.0.0.1",
+        port=dead_port,
+        ssl_context=_hub_context(ca, tmp_path),
+        name="lux-mcp",
+    )
+
+    with pytest.raises(DisplayNotConnectedError):
+        connector.dial(connect_timeout=2.0)
+
+    assert guard.__exit__.call_args.args[0] is ConnectionRefusedError

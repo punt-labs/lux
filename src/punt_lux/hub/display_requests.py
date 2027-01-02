@@ -6,10 +6,10 @@ the second with the error of the dial it was made for, instead of quietly going 
 on the new one. So a failure always names the dial it happened on (:attr:`dial`),
 and whoever must drop a dead dial drops that one and never its successor.
 
-A ping and a query each send one request and wait for the one reply it elicits. The
-reply carries no request id, so what keeps replies and requests together is order
-and exclusion (see :class:`~punt_lux.hub.request_exchange.RequestExchange`).
-A liveness ping never queues behind a query.
+A ping and a query each send one request and wait for the one reply it elicits,
+matched by what it echoes (see
+:class:`~punt_lux.hub.request_exchange.RequestExchange`). A liveness ping never
+queues behind a query.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ class DisplayRequests:
         vitals = self._generation.vitals()
         if vitals != "silent":
             return vitals == "moving"  # a stuck dial is not alive however it pings
-        return self.ping(timeout) is not None
+        return self.ping(timeout) is not None or self._generation.may_yet_answer()
 
     def await_acks(self, timeout: float) -> bool:
         """Whether the display accepted every frame written to this dial in ``timeout``.
@@ -96,7 +96,11 @@ class DisplayRequests:
         a pong says only that it is reading. ``False`` is a display that stalled or
         died holding the scene. Raises :class:`DisplayBusyError` if another wait for
         accepts held the dial for the whole lock-wait budget.
+
+        On a direct link ``timeout`` is stretched to the link's patience, so no caller
+        of the Hub may wait behind this.
         """
+        timeout = self._generation.accept_wait(timeout)
         with self._exchange.exclusive("ack", timeout):
             pending = self._generation.expect_drained()
             if pending is None:
@@ -127,16 +131,12 @@ class DisplayRequests:
         (``set_frame_state``): that is Display-owned state, not Hub scene content, so
         the Hub's single-writer rule does not cover it.
 
-        Nothing on the wire says which query a response answers, so a query that
-        times out retires its dial: the response, if it ever comes, can no longer
-        be taken for the next query's. Raises :class:`DisplayBusyError` if another
-        query held the dial for the whole lock-wait budget; nothing was sent and
-        the dial is untouched.
+        A query that times out keeps its dial: a late response is dropped, never
+        matched to the next query, whose number differs. Raises
+        :class:`DisplayBusyError` if another query held the dial for the whole
+        lock-wait budget; nothing was sent.
         """
-        request = QueryRequest(method=method, params=params or {})
-        with self._exchange.exclusive("query", timeout):
+        with self._exchange.numbered_query(timeout) as number:
+            request = QueryRequest(id=number, method=method, params=params or {})
             pending = self._generation.send_query(request)
-            response = self._exchange.answer(self._generation, pending, timeout)
-            if response is None:
-                self._exchange.give_up(self._generation)
-            return response
+            return self._exchange.answer(self._generation, pending, timeout)

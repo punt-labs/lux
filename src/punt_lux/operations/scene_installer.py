@@ -15,8 +15,9 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
 from punt_lux.hub.frame_gone_error import FrameGoneError
+from punt_lux.hub.hub_display import ShowSequence
 from punt_lux.hub.push_required_error import PushRequiredError
-from punt_lux.hub.show_answered_error import ShowAnsweredError
+from punt_lux.hub.show_answered_error import ExpiredLaunchError, ShowAnsweredError
 from punt_lux.hub.write_refusals import NestingExceededError
 from punt_lux.operations.composition_boundary import CompositionBoundary
 from punt_lux.wire.model.submission_gate import SubmissionGate
@@ -39,10 +40,10 @@ _FRAME_GONE = OpError(
 )
 _PUSH_REQUIRED = OpError(
     code="push_required",
-    reason="frame_lifetime 'owned' needs a connection holding luxd's /ws listen leg, "
-    "since the content is cleaned up when that leg detaches; show it from a "
-    "session's applet or a client built with LuxClient.listener, or use "
-    "frame_lifetime 'detached'",
+    reason="frame_lifetime 'owned' needs an owner that can be told the frame ended: "
+    "a session with an inbox (call topic_subscribe or menu_set first), or a "
+    "connection holding luxd's /ws listen leg, such as an applet or a client built "
+    "with LuxClient.listener; otherwise use frame_lifetime 'detached'",
 )
 
 
@@ -100,10 +101,10 @@ class SceneInstaller:
                 scoped.elements,
                 scoped.presentation,
                 ttl_seconds=scoped.ttl_seconds,
-                request=scoped.request,
-                push=scoped.push,
+                sequence=ShowSequence(scoped.request, scoped.push),
             )
         except (
+            ExpiredLaunchError,
             NestingExceededError,
             FrameEndingConflictError,
             ShowAnsweredError,

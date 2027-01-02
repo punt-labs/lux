@@ -50,7 +50,7 @@ class FakePort:
     def terminal_of(self, frame: HubScopedKey) -> None:
         """No fake frame is a terminal."""
 
-    def rename(self, session: str, label: str, answer: object) -> None:
+    def rename(self, terminal: HubScopedKey, label: str, answer: object) -> None:
         """Nothing is renamed here."""
 
     def retitle(self, frame: HubScopedKey, title: str) -> None:
@@ -64,6 +64,10 @@ class FakePort:
 
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()
+
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """These tests' frames are terminals: each takes the keys as it arrives."""
+        return True
 
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
@@ -113,6 +117,20 @@ def test_a_lost_frame_keeps_its_place() -> None:
     layout.sync([A, C], REGION)
     layout.sync([A, C, B], REGION)
     assert layout.rects == rects
+
+
+def test_a_minimized_panel_keeps_its_room_through_restart() -> None:
+    layout = layout_of(A)
+    blue = layout.rooms.current.id
+    layout.sync([], REGION, docked=[A])
+    layout.apply(SwitchRoom(2))
+    assert layout.snapshot().places[0].room == blue
+    after = restarted(layout)
+    after.sync([A], REGION)
+    assert after.snapshot().places[0].room == blue
+    assert after.snapshot().places[0].kind == "docked"
+    after.sync([A], REGION)
+    assert after.rooms.holding(A).id != blue
 
 
 def test_a_closed_frame_is_forgotten() -> None:

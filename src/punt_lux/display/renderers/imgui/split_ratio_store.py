@@ -1,59 +1,83 @@
-"""The Display-local grid/detail split ratio for one split pane, per scene.
+"""The first pane's share of one split: what a drag says, else what was kept.
 
-The draggable divider between a composed table's grid and detail is Display-local
-view state, like a column width. This store owns that ratio — the top pane's
-height fraction — in the per-scene ``WidgetState`` keyed by the pane's element id,
-so it survives the poller replacing the scene and stays isolated from other panes.
+While a divider is held its position lives in the scene's ``WidgetState``, so a
+drag costs no file writes; on release it goes to ``SplitPositions``, which keeps
+it across new content and a Display restart; with nowhere to keep it, it
+stays in the scene's state. Either beats the ratio the program
+sent.
 
-The store imposes no layout policy: the usable-height floor (grid rows, detail
-lines) is the renderer's per-frame pixel decision and the single clamp authority
-— on a tall pane those floors sit at fractions outside any coarse band, so a band
-here would snap a legitimate drag back on release. The store keeps only a
-degenerate guard against ``0``/``1``/``NaN``, confining the fraction to ``(0,1)``.
+The store imposes no layout policy: the pixel floors are each axis's own, and a
+band here would snap a legitimate drag back on release. It keeps only a
+degenerate guard against ``0``/``1``/``NaN``.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.widget_state import WidgetState
 
+if TYPE_CHECKING:
+    from punt_lux.display.settings.split_positions import SplitPositions
+
 __all__ = ["SplitRatioStore"]
 
-# Degenerate guard only — reject 0/1/NaN, not layout policy. The renderer's
-# per-frame pixel floors are the real (and single) clamp authority.
+# Degenerate guard only — reject 0/1/NaN, not layout policy.
 _MIN_RATIO = 0.01
 _MAX_RATIO = 0.99
 
 
 @final
 class SplitRatioStore:
-    """Read and write one split pane's top-height fraction in its scene slot."""
+    """Read and write one split's first-pane share."""
 
-    _state: WidgetState
+    _element_id: str
     _key: str
-    __slots__ = ("_key", "_state")
+    _positions: SplitPositions | None  # PY-TS-14: None keeps no divider
+    _scene_id: str
+    _state: WidgetState
+    __slots__ = ("_element_id", "_key", "_positions", "_scene_id", "_state")
 
-    def __new__(cls, state: WidgetState, element_id: str) -> Self:
+    def __new__(
+        cls,
+        state: WidgetState,
+        element_id: str,
+        positions: SplitPositions | None,  # PY-TS-14: None keeps no divider
+        scene_id: str,
+    ) -> Self:
         self = super().__new__(cls)
         self._state = state
+        self._element_id = element_id
         self._key = f"{element_id}{WidgetState.SPLIT_RATIO_SUFFIX}"
+        self._positions = positions
+        self._scene_id = scene_id
         return self
 
     def ratio(self, default: float) -> float:
-        """Return the stored top-height fraction, or ``default`` when unset.
+        """Return the share in force, or ``default`` for a divider never moved.
 
-        A non-finite corrupted slot falls back to ``default``; the result is
-        confined to ``(0, 1)``. The usable-height floor is the renderer's.
+        A non-finite corrupted slot counts as unset; the result is confined to
+        ``(0, 1)``.
         """
-        stored = self._state.get_float(self._key, default)
-        return self._clamp(stored if math.isfinite(stored) else default)
+        kept = default
+        if self._positions is not None:
+            kept = self._positions.ratio(self._scene_id, self._element_id, default)
+        stored = self._state.get_float(self._key, kept)
+        return self._clamp(stored if math.isfinite(stored) else kept)
 
     def set_ratio(self, value: float) -> None:
-        """Store ``value`` as the top-height fraction; ignore non-finite garbage."""
+        """Take the share a drag asks for; ignore non-finite garbage."""
         if math.isfinite(value):
             self._state.set(self._key, self._clamp(value))
+
+    def keep(self) -> None:
+        """Remember a dragged share, once the divider has been let go."""
+        dragged = self._state.get_float(self._key, math.nan)
+        if self._positions is None or not math.isfinite(dragged):
+            return
+        self._positions.keep(self._scene_id, self._element_id, dragged)
+        self._state.discard(self._key)
 
     @staticmethod
     def _clamp(value: float) -> float:

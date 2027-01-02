@@ -22,7 +22,7 @@ from punt_lux.display.render_loop import RenderLoop
 from punt_lux.service.display_paths import DisplayPaths
 
 if TYPE_CHECKING:
-    from punt_lux.display.cross_host_pump import CrossHostPump
+    from punt_lux.display.connection.cross_host_leg import CrossHostLeg
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ class DisplayProcess:
 
     _paths: DisplayPaths
     _test_auto_click: bool
-    _cross_host: CrossHostPump | None
+    _cross_host: CrossHostLeg | None
     __slots__ = ("_cross_host", "_paths", "_test_auto_click")
 
     def __new__(
@@ -50,7 +50,7 @@ class DisplayProcess:
         socket_path: str | None = None,
         *,
         test_auto_click: bool = False,
-        cross_host: CrossHostPump | None = None,  # PY-TS-14 OK: the leg is opt-in
+        cross_host: CrossHostLeg | None = None,  # PY-TS-14 OK: the leg is opt-in
     ) -> Self:
         self = super().__new__(cls)
         self._paths = DisplayPaths(Path(socket_path) if socket_path else None)

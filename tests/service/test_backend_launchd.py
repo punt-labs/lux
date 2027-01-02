@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import dataclasses
+import plistlib
+import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from punt_lux.service import DISPLAY_SPEC, HUB_SPEC
+from punt_service import ServiceSpec
 from punt_service._backend_launchd import LaunchdBackend
 
 
@@ -178,3 +185,127 @@ class TestLaunchdStartRegistration:
             assert not backend.start()
         assert run.call_count == 1
         assert run.call_args.args[0][:2] == ["launchctl", "kickstart"]
+
+
+_HUB_PLIST = """\
+<?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>Label</key>
+            <string>com.punt-labs.luxd-hub</string>
+            <key>ProgramArguments</key>
+            <array>
+                <string>HOME/.local/bin/luxd-hub</string>
+    <string>--port</string>
+    <string>8430</string>
+            </array>
+            <key>RunAtLoad</key>
+            <true/>
+            <key>KeepAlive</key>
+<true/>
+        </dict>
+        </plist>
+"""
+
+_DISPLAY_PLIST = """\
+<?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>Label</key>
+            <string>com.punt-labs.luxd-display</string>
+            <key>ProgramArguments</key>
+            <array>
+                <string>HOME/.local/bin/luxd-display</string>
+            </array>
+            <key>RunAtLoad</key>
+            <true/>
+            <key>KeepAlive</key>
+<dict>
+    <key>SuccessfulExit</key>
+    <false/>
+</dict>
+        </dict>
+        </plist>
+"""
+
+
+@pytest.fixture
+def tool_home(tmp_path: Path) -> Iterator[Path]:
+    """Lay out a home as ``uv tool install`` does: links into one environment."""
+    environment = tmp_path / ".local/share/uv/tools/punt-lux/bin"
+    links = tmp_path / ".local/bin"
+    environment.mkdir(parents=True)
+    links.mkdir(parents=True)
+    (environment / "python").touch()
+    for name in ("luxd-hub", "luxd-display"):
+        (environment / name).touch()
+        (links / name).symlink_to(environment / name)
+    with patch("pathlib.Path.home", return_value=tmp_path):
+        yield tmp_path
+
+
+class TestLauncher:
+    """A spec may name a program that starts the service's Python for launchd."""
+
+    @pytest.mark.parametrize(
+        ("spec", "golden"), [(HUB_SPEC, _HUB_PLIST), (DISPLAY_SPEC, _DISPLAY_PLIST)]
+    )
+    def test_without_a_launcher_the_plist_is_byte_for_byte_the_same(
+        self, tool_home: Path, spec: ServiceSpec, golden: str
+    ) -> None:
+        content = LaunchdBackend(spec)._plist_content()
+        assert content == golden.replace("HOME", str(tool_home))
+
+    def test_the_plist_names_the_launcher_and_both_arguments(
+        self, tool_home: Path
+    ) -> None:
+        launcher = tool_home / "Applications/R&D/Lux.app/Contents/MacOS/Lux"
+        spec = dataclasses.replace(DISPLAY_SPEC, launcher=launcher)
+        content = LaunchdBackend(spec)._plist_content()
+        assert plistlib.loads(content.encode()) == {
+            "Label": "com.punt-labs.luxd-display",
+            "Program": str(launcher),
+            "ProgramArguments": [
+                str(tool_home / ".local/share/uv/tools/punt-lux/bin/python"),
+                str(tool_home / ".local/bin/luxd-display"),
+            ],
+            "RunAtLoad": True,
+            "KeepAlive": {"SuccessfulExit": False},
+        }
+
+
+@pytest.mark.usefixtures("tool_home")
+class TestUninstallOrder:
+    @staticmethod
+    def _uninstall(*, installed: bool, loaded: bool) -> list[tuple[str, bool]]:
+        """Uninstall, returning each launchctl verb and if the plist was there."""
+        backend = LaunchdBackend(DISPLAY_SPEC)
+        path = backend.config_path()
+        if installed:
+            path.parent.mkdir(parents=True)
+            path.write_text("<plist/>")
+        seen: list[tuple[str, bool]] = []
+
+        def launchctl(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            seen.append((args[1], path.exists()))
+            return subprocess.CompletedProcess(args, 0 if loaded else 113, "", "")
+
+        with patch("subprocess.run", side_effect=launchctl):
+            backend.uninstall()
+        assert not path.exists()
+        return seen
+
+    def test_the_plist_is_deleted_before_the_job_is_unloaded(self) -> None:
+        assert ("bootout", False) in self._uninstall(installed=True, loaded=True)
+
+    def test_a_job_whose_plist_is_already_gone_is_still_unloaded(self) -> None:
+        seen = self._uninstall(installed=False, loaded=True)
+        assert ("bootout", False) in seen
+
+    def test_with_neither_plist_nor_job_nothing_is_unloaded(self) -> None:
+        seen = self._uninstall(installed=False, loaded=False)
+        assert "bootout" not in [verb for verb, _ in seen]

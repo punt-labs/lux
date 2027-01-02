@@ -51,6 +51,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from fastmcp.exceptions import ToolError
+from fastmcp.tools import ToolResult
+from mcp.types import TextContent
 
 import punt_lux.tools as tools_pkg
 from punt_lux.hub import hub
@@ -207,6 +209,7 @@ class _StubClient:
         if "return" in cfg and cfg["return"] is None:
             return None
         return QueryResponse(
+            id=1,
             method=method,
             result=cfg.get("result", {}),
             error=cfg.get("error"),
@@ -262,6 +265,11 @@ class ToolExerciser:
                 # the shipped line as its message; the corpus captures that same
                 # line, so an error is the same characterisation as a success.
                 return str(exc)
+        if isinstance(response, ToolResult):
+            # A picture's bytes are not characterised; its text line is.
+            response = "\n".join(
+                b.text for b in response.content if isinstance(b, TextContent)
+            )
         if not isinstance(response, str):
             msg = f"tool {tool!r} returned non-string: {type(response).__name__}"
             raise ToolCallError(msg)
@@ -372,6 +380,7 @@ class ToolExerciser:
             OperationsDeps(
                 display,
                 _StubReplicator(),
+                rooms="pre_cutover",
                 lifecycle=lifecycle,
                 clients=clients,
                 hub=hub,
@@ -408,9 +417,7 @@ class ToolExerciser:
 
         if setup.get("standalone_repo"):
             stubs.append(
-                mock.patch(
-                    "punt_lux.service.repo_activation.Checkout.find", return_value=None
-                )
+                mock.patch("punt_lux.kernel.checkout.Checkout.find", return_value=None)
             )
 
         session = setup.get("session_key")

@@ -24,7 +24,9 @@ from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.dial_writer import DialWriter
 from punt_lux.hub.drain_result import CutShort, Drained, DrainIncompleteError
 from punt_lux.hub.socket_line import SocketLine
+from punt_lux.kernel.connection_timing import LinkPatience
 from punt_lux.kernel.send_timeout import SEND_TIMEOUT_CEILING_SECONDS
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.wire.model import FrameReader
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 
@@ -64,7 +66,9 @@ class DialSocket:
     ) -> Self:
         self = super().__new__(cls)
         self._dial = dial
-        self._line = SocketLine()
+        self._line = SocketLine(
+            LinkPatience.over(dial.sock), owed_since=lambda: sink.owed_since
+        )
         self._sink = sink
         self._frames = FrameReader()
         self._require_open = require_open
@@ -87,7 +91,9 @@ class DialSocket:
             self._dial.sock,
             self._line,
             require_open=self._require_open,
-            room=lambda: self._sink.wait_for_room(self._line.silent_for),
+            room=lambda waiter: self._sink.wait_for_room(
+                self._line.room_verdict(waiter)
+            ),
             enter=lambda entry: self._sink.enter(entry),
             failed=failed,
             first_seq=first_seq,
@@ -99,11 +105,18 @@ class DialSocket:
         Moving is the one clock the writer's deadline, a lock wait and the keepalive
         all read, so none of them judges a dial that is moving bytes unresponsive.
         Stuck is silence for ``D`` with frames the display has not answered: it is
-        not alive however a ping would fare.
+        not alive however a ping would fare. The keepalive asks this every few
+        seconds, so it is also where a direct link gone quiet is noticed.
         """
+        self._line.watch_for_quiet(self.endpoint)
         if self._line.is_progressing():
             return "moving"
         return "stuck" if self._sink.is_stuck(self._line.silent_for) else "silent"
+
+    @property
+    def line(self) -> SocketLine:
+        """The socket's line, which knows the link's patience."""
+        return self._line
 
     @property
     def endpoint(self) -> str:
@@ -191,7 +204,8 @@ class DialSocket:
         sock = self._dial.sock
         sock.settimeout(0.0)
         try:
-            chunk = sock.recv(_READ_CHUNK) + self._decrypted_backlog()
+            with TLS_CALL:
+                chunk = sock.recv(_READ_CHUNK) + self._decrypted_backlog()
             if chunk:
                 self._line.moved()
             return Drained.holding(chunk) if chunk else Drained.end()
@@ -200,6 +214,9 @@ class DialSocket:
             # buffer a stalled peer has filled: that is the write's deadline to judge,
             # not an end of the display's.
             return Drained.quiet()
+        except OSError as exc:
+            self._line.note_failure(exc)
+            raise
         finally:
             with contextlib.suppress(OSError):  # closed by its own capture meanwhile
                 sock.settimeout(None)
@@ -221,12 +238,13 @@ class DialSocket:
         """Wake whoever is blocked on the socket, then release it; never raises.
 
         ``shutdown`` first, so a reader blocked in ``recv`` and a writer blocked in a
-        send are both woken; then ``close``. On a TLS socket ``shutdown`` is the
-        raw socket's, never ``unwrap``, which blocks on a peer that has stopped
-        reading.
+        send are both woken; then ``close``. The shutdown is the plain socket's even
+        on a TLS socket: ``SSLSocket.shutdown`` drops the TLS state before TCP goes
+        down, so a send on another thread in between would leave in the clear, and
+        ``unwrap`` blocks on a peer that has stopped reading.
         """
         with contextlib.suppress(OSError):
-            self._dial.sock.shutdown(socket.SHUT_RDWR)
+            socket.socket.shutdown(self._dial.sock, socket.SHUT_RDWR)
         with contextlib.suppress(OSError):
             self._dial.sock.close()
 

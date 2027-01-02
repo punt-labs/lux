@@ -11,11 +11,12 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.client._rest_transport import _RestTransport
+from punt_lux.client.board import BoardAccessor
 from punt_lux.client.callback import CallbackAccessor
-from punt_lux.client.cli_identity import CliIdentity
 from punt_lux.client.display import DisplayAccessor
 from punt_lux.client.error import ErrorAccessor
 from punt_lux.client.event import EventAccessor
+from punt_lux.client.files import FilesAccessor
 from punt_lux.client.frame import FrameAccessor
 from punt_lux.client.menu import MenuAccessor
 from punt_lux.client.scene import SceneAccessor
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     )
     from punt_lux.client.request_server import RequestHandler
     from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.terminal_origin import TerminalOrigin
     from punt_lux.wire.operations import OpError, Pong
 
 
@@ -68,21 +70,30 @@ class LuxClient:
         *,
         timeout: float = 2.0,
         ends: EndServer | None = None,
+        origin: TerminalOrigin | None = None,  # None: it acts for no terminal
+        provider: LuxHubClient | None = None,
     ) -> Self:
         """Build a client for a daemon or app that declares an EXPLICIT identity.
 
         ``ends`` serves the ends of the frames this client declares ``owner``.
         An owner that builds a client per call passes it here, so every client
         may show such a frame; ``listener`` takes it for a client built without.
+
+        ``origin`` is the terminal this client acts for, so that a frame it
+        shows first opens in that terminal's Room.
         """
-        transport = _RestTransport.for_identity(identity, timeout=timeout, ends=ends)
+        transport = _RestTransport.for_identity(
+            identity, timeout=timeout, ends=ends, origin=origin
+        )
+        if provider is not None and provider.files_session:
+            transport.headers["X-Lux-Files-Session"] = provider.files_session
         return cls(transport, identity)
 
     @classmethod
     def connect(cls, *, timeout: float = 2.0) -> Self:
         """Build a CLI-shaped client whose identity comes from the working context."""
-        identity = CliIdentity.resolve()
-        return cls.for_identity(identity, timeout=timeout)
+        transport = _RestTransport.connect(timeout=timeout)
+        return cls(transport, transport.identity)
 
     @property
     def identity(self) -> ClientIdentity:
@@ -118,6 +129,16 @@ class LuxClient:
     def callback(self) -> CallbackAccessor:
         """Return the accessor for menu callback registration."""
         return CallbackAccessor(self._transport, self._identity)
+
+    @cached_property
+    def board(self) -> BoardAccessor:
+        """Read or append to this process's current Room."""
+        return BoardAccessor(self._transport)
+
+    @cached_property
+    def files(self) -> FilesAccessor:
+        """The ``client.files.*`` verbs."""
+        return FilesAccessor.over(self._transport, self._scope)
 
     @cached_property
     def service(self) -> ServiceAccessor:

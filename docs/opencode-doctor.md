@@ -17,9 +17,11 @@ The probe reads the OpenCode registry for the current directory. It checks
 the plugin version against the CLI, the server, terminal and RPC features,
 packaged commands, registered skills, MCP connection and Hub tool catalog.
 It opens a temporary connection to the loopback Hub and pings the Display.
-Set `LUX_OPENCODE_URL` in both environments for a non-default endpoint.
+Set `LUX_OPENCODE_URL` in both environments to use another port. The doctor
+requires plain HTTP on loopback with the exact path `/mcp`, without
+credentials, a query string, or a fragment.
 
-- **No plugin:** Use [the release installer](../README.md#select-local-hosts)
+- **No plugin:** Use [the release installer](setup-one-host.md#opencode)
   with `sh install.sh --plugins opencode`
   and reload OpenCode. Keep one registration. Remove a manual Lux MCP entry
   only after checking who owns it.

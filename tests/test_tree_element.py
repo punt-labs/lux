@@ -35,6 +35,7 @@ from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
 from tests.display.inline_connections import feed, identify
+from tests.placed_caller import placed_caller
 
 from .geometry_doubles import EXPECTED_RECT, FakeGeomImgui, GeomFactory
 
@@ -281,6 +282,7 @@ class TestNodeBoundaryValidation:
 
 
 class TestShowRejectsMalformedTree:
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_label_less_node(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -322,6 +324,7 @@ class TestShowGatesOnSelectionValidation:
     not a decode error, so it must ALSO gate ``show()`` — mirroring
     ``TestShowRejectsMalformedTree``'s node-shape coverage above."""
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_a_selected_id_naming_no_node(
         self, mock_get: MagicMock
@@ -515,6 +518,7 @@ class TestLevel5Introspection:
             "label": "Files",
             "nodes": [],
             "flat": False,
+            "filter": False,
             "tooltip": None,
             "selection_mode": "none",
             "selected_node_ids": [],
@@ -807,12 +811,22 @@ class TestEncoderFactoryGuard:
         }
 
 
+@pytest.fixture
+def tree_imgui(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Stand in for ImGui, and for the row spacing worked out from its style."""
+    module = "punt_lux.display.renderers.imgui.tree"
+    fake = MagicMock()
+    monkeypatch.setattr(f"{module}.imgui", fake)
+    monkeypatch.setattr(f"{module}.RowLook", MagicMock())
+    return fake
+
+
 # -- painted geometry: the leaf records a rect through the measuring group ---
 
 
+@pytest.mark.usefixtures("tree_imgui")
 def test_tree_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(geometry_capture, "imgui", FakeGeomImgui())
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.imgui", MagicMock())
     factory = GeomFactory()
     factory.geometry.enter_scene("s1")
 
@@ -829,24 +843,20 @@ def test_tree_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_anonymous_tree_scopes_paint_under_object_identity(
-    monkeypatch: pytest.MonkeyPatch,
+    tree_imgui: MagicMock,
 ) -> None:
-    mock_imgui = MagicMock()
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.imgui", mock_imgui)
     tree = TreeElement(id="", nodes=(TreeNode(label="a"),))
 
     renderer = ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", MagicMock()))
     renderer._paint_widget()
 
-    assert mock_imgui.push_id.call_args_list[0].args[0] == f"anon-{id(tree)}"
-    assert mock_imgui.pop_id.call_count == mock_imgui.push_id.call_count
+    assert tree_imgui.push_id.call_args_list[0].args[0] == f"anon-{id(tree)}"
+    assert tree_imgui.pop_id.call_count == tree_imgui.push_id.call_count
 
 
 def test_two_anonymous_trees_get_distinct_scopes(
-    monkeypatch: pytest.MonkeyPatch,
+    tree_imgui: MagicMock,
 ) -> None:
-    mock_imgui = MagicMock()
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.imgui", mock_imgui)
     factory = cast("ImGuiRendererFactory", MagicMock())
     first = TreeElement(id="", nodes=(TreeNode(label="a"),))
     second = TreeElement(id="", nodes=(TreeNode(label="a"),))
@@ -854,7 +864,7 @@ def test_two_anonymous_trees_get_distinct_scopes(
     ImGuiTreeRenderer(first, factory)._paint_widget()
     ImGuiTreeRenderer(second, factory)._paint_widget()
 
-    scopes = [call.args[0] for call in mock_imgui.push_id.call_args_list]
+    scopes = [call.args[0] for call in tree_imgui.push_id.call_args_list]
     assert scopes[0] != scopes[1]
 
 
@@ -883,3 +893,19 @@ class TestNodeKeyStability:
         by_id = ImGuiTreeRenderer._node_key(TreeNode(label="a", id="3"), 0)
         by_pos = ImGuiTreeRenderer._node_key(TreeNode(label="b"), 3)
         assert by_id != by_pos
+
+
+class TestFilterOption:
+    """``filter`` crosses the wire only when on: an older Display refuses it."""
+
+    def test_it_is_absent_from_the_wire_when_off(self) -> None:
+        assert "filter" not in TreeElement(id="t").to_dict()
+
+    def test_it_survives_the_round_trip_when_on(self) -> None:
+        wire = TreeElement(id="t", filter=True).to_dict()
+        assert wire["filter"] is True
+        assert TreeElement.from_dict(wire).filter
+
+    def test_a_value_that_is_not_a_flag_is_refused(self) -> None:
+        with pytest.raises(ValueError, match="filter"):
+            TreeElement.from_dict({"kind": "tree", "id": "t", "filter": "yes"})

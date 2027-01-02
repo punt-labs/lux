@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Literal, Protocol, Self, cast, final
 
 from punt_lux.kernel.programmer_error import ProgrammerError
@@ -22,6 +23,7 @@ from punt_lux.wire.model.messages.relay_frames import (
     ReplyFrame,
     RequestFrame,
 )
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
@@ -40,6 +42,10 @@ An ``async def`` handler runs on the listener's event loop and may start tasks. 
 plain function runs in a worker thread, so blocking I/O does not stall event
 delivery or lease renewal; it has no running event loop.
 """
+
+# The terminal behind the request being served, for the handler that asks.
+_NO_ORIGIN = TerminalOrigin.none()
+_ORIGIN: ContextVar[TerminalOrigin] = ContextVar("relayed_origin", default=_NO_ORIGIN)
 
 _FAULT_REASON = "the provider failed while serving the request"
 _NO_HANDLER_REASON = "this client serves no requests"
@@ -100,6 +106,16 @@ class RequestServer:
         self._tasks = set()
         return self
 
+    @staticmethod
+    def current_origin() -> TerminalOrigin:
+        """Return the terminal the request being served was asked from.
+
+        Read it inside the handler, and pass it to
+        ``LuxClient.for_identity(origin=...)`` to show a frame in that
+        terminal's Room. Outside a handler it names none.
+        """
+        return _ORIGIN.get()
+
     def bind(self, connection: _Sender) -> None:
         """Answer on ``connection`` from now on; a session binds its own."""
         self._connection = connection
@@ -127,6 +143,8 @@ class RequestServer:
 
     async def serve(self, frame: RequestFrame) -> None:
         """Answer ``frame`` on the bound connection with a reply or a refusal."""
+        # Each request is its own task, so this is seen by its handler alone.
+        _ORIGIN.set(TerminalOrigin.parse(frame.origin))
         answer = await self._answer(frame)
         if self._connection is None:
             msg = "a request server answers only on a bound connection"

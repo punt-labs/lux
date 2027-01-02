@@ -18,6 +18,9 @@ logger = logging.getLogger(__name__)
 # The longest a DNS label can be (RFC 1035).
 _MAX_LABEL = 63
 
+# What DNS puts after an address written backwards: ``1.0.0.127.in-addr.arpa``.
+_REVERSE_ZONES = (".in-addr.arpa", ".ip6.arpa")
+
 # A name every Hub identity accepts, for a machine whose own name cannot be declared.
 _FALLBACK_NAME = "localhost"
 
@@ -153,14 +156,14 @@ class MachineName:
 
     @staticmethod
     def resolve() -> str:
-        """Return the machine's FQDN, as it always was, when a Hub can declare it.
+        """Return the machine's FQDN when a Hub can declare it.
 
         ``getfqdn`` can hand back what a Hub cannot declare: the raw name of a
         machine that does not resolve (``café``), a name with a control
-        character, or nothing, because the lookup raised on a label too long to
-        encode. Then the machine's plain name is declared, in ASCII (punycode
-        for anything else), and ``localhost`` when that cannot be declared
-        either.
+        character, an address written backwards (``1.0.0.127.in-addr.arpa``),
+        or nothing, because the lookup raised on a label too long to encode.
+        Then the machine's plain name is declared, in ASCII (punycode for
+        anything else), and ``localhost`` when that cannot be declared either.
         """
         fqdn, reason = MachineName._lookup()
         if reason is None:
@@ -205,10 +208,16 @@ class MachineName:
 
     @staticmethod
     def _declarable(name: str) -> bool:
-        """Say whether a Hub identity can carry *name* as its host."""
+        """Say whether *name* is text a Hub identity can carry and names a machine."""
         return (
             bool(name.strip())
             and name.isascii()
             and name.isprintable()
             and all(len(label) <= _MAX_LABEL for label in name.split("."))
+            and not MachineName._is_backwards_address(name)
         )
+
+    @staticmethod
+    def _is_backwards_address(name: str) -> bool:
+        """Say whether *name* is an address as DNS writes it, not a machine's name."""
+        return name.casefold().rstrip(".").endswith(_REVERSE_ZONES)

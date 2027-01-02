@@ -7,11 +7,12 @@ docked pills are; the bar decides whether a click reaches them.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, Self, final
+from typing import TYPE_CHECKING, Any, Self, final
 
 from imgui_bundle import ImVec2
 
 from punt_lux.display.room_chips import RoomChips
+from punt_lux.display.theme.look_dot import LookDot
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.worn_palette import WornPalette
 from punt_lux.display.tiling.tile_action import MoveToRoom, NameRoom, SwitchRoom
@@ -63,8 +64,6 @@ class RoomStrip:
     one is open, and clicks on that chip are the field's.
     """
 
-    _MARK: ClassVar[float] = 4.0  # the dot's width
-
     _imgui: Any  # the caller's imgui module; imgui_bundle ships no type stubs
     _chips: RoomChips
     _origin: ImVec2
@@ -97,7 +96,7 @@ class RoomStrip:
         for chip in self._chips:
             low = ImVec2(chip.left, self._origin.y)
             high = ImVec2(chip.right, low.y + side)
-            fill, ink = self._colours(chip.room)
+            fill, ink, mark = self._colours(chip.room)
             draw.add_rect_filled(low, high, self._u32(fill))
             if not chip.room.is_current and self._is_over(chip):
                 draw.add_rect(low, high, self._u32(WornPalette.current().control))
@@ -107,7 +106,7 @@ class RoomStrip:
             if chip.name:
                 draw.add_text(ImVec2(chip.name_x, top), self._u32(ink), chip.name)
             if chip.room.is_marked:
-                self._paint_mark(draw, high.x, low.y)
+                self._paint_mark(LookDot.inked(imgui, mark), draw, high)
             if self._field is not None and chip.room.is_current:
                 edge = Scale.px(1.0)
                 self._field.render(
@@ -117,12 +116,11 @@ class RoomStrip:
                     side - edge * 2.0,
                 )
 
-    def _paint_mark(self, draw: Any, right: float, top: float) -> None:
+    def _paint_mark(self, dot: LookDot, draw: Any, high: ImVec2) -> None:
         """Dot a chip's top right corner: something new waits in that Room."""
-        radius = Scale.px(RoomStrip._MARK) * 0.5
-        inset = radius + Scale.px(1.0)
-        colour = self._u32(WornPalette.current().text)
-        draw.add_circle_filled(ImVec2(right - inset, top + inset), radius, colour)
+        inset = LookDot.radius() + Scale.px(1.0)
+        top = high.y - Scale.px(RoomChips.SIDE)
+        dot.paint(draw, high.x - inset, top + inset)
 
     @property
     def is_over_a_chip(self) -> bool:
@@ -166,12 +164,14 @@ class RoomStrip:
         there = min(max(here - notches, 0), len(rooms) - 1)
         return () if there == here else (SwitchRoom(rooms[there].number),)
 
-    def _colours(self, room: RoomEntry) -> tuple[Rgba, Rgba]:
-        """Return a chip's fill and text colour by what its Room holds."""
+    def _colours(self, room: RoomEntry) -> tuple[Rgba, Rgba, Rgba]:
+        """Return a chip's fill, text and dot colours by what its Room holds."""
         palette = WornPalette.current()
         if room.is_current:
-            return palette.ink, palette.on_ink
-        return palette.chip, palette.text if room.has_frames else palette.dim
+            # The chip is filled: only the number's ink shows on it.
+            return palette.ink, palette.on_ink, palette.on_ink
+        words = palette.text if room.has_frames else palette.dim
+        return palette.chip, words, palette.text
 
     def _u32(self, colour: Rgba) -> int:
         imgui = self._imgui

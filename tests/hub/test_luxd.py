@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -13,7 +14,7 @@ from starlette.testclient import TestClient
 
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
-from punt_lux.hub.luxd import build_app, serve
+from punt_lux.hub.luxd import build_app, main, serve
 from punt_lux.hub.mcp_transport import McpHttpTransport
 from punt_lux.hub.start_settings import StartSettings
 
@@ -207,6 +208,23 @@ class TestStartupBindGuard:
         assert "127.0.0.1" in message
 
 
+def test_main_rejects_partial_display_tls_settings(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("HOST", "PORT", "CA", "CERT", "KEY"):
+        monkeypatch.delenv(f"LUX_DISPLAY_TLS_{name}", raising=False)
+    monkeypatch.setattr(sys, "argv", ["luxd-hub", "--display-tls-host", "localhost"])
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
+    assert (
+        "Display TLS requires host, port, CA, certificate and key"
+        in capsys.readouterr().err
+    )
+
+
 class TestGracefulShutdownBound:
     """Bound uvicorn shutdown while connections are still open.
 
@@ -277,15 +295,14 @@ class TestRestSurfaceMounted:
         assert resp.json()["status"] == "ok"
         assert isinstance(resp.json()["sessions"], int)
 
-    def test_a_rest_route_is_reachable(self):
-        # A real HTTP request against the assembled app reaches a REST route and
-        # gets a typed result — the surface is mounted, not merely importable.
+    def test_anonymous_scene_list_reaches_the_room_guard(self):
         client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/scenes")
-        assert resp.status_code == 200
+        assert resp.status_code == 409
         body = resp.json()
-        assert "scenes" in body
-        assert "frames" in body
+        assert body["code"] == "rejected"
+        assert "scenes" not in body
+        assert "frames" not in body
 
 
 class _SpyMarker:
@@ -307,7 +324,7 @@ class _IdleFrames:
     def seconds_until_next(self) -> float | None:
         return None
 
-    def expire_due(self) -> frozenset[SceneId]:
+    def expire_due(self, *, scheduled: bool) -> frozenset[SceneId]:
         return frozenset()
 
 
@@ -318,7 +335,7 @@ class _RaisingWaitFrames:
         msg = "wait boom"
         raise RuntimeError(msg)
 
-    def expire_due(self) -> frozenset[SceneId]:  # pragma: no cover - never reached
+    def expire_due(self, *, scheduled: bool) -> frozenset[SceneId]:  # pragma: no cover
         return frozenset()
 
 

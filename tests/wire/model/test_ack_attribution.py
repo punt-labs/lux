@@ -29,6 +29,7 @@ from punt_lux.hub.connection_closed import (
     ConnectionClosedError,
     UnresponsiveError,
 )
+from punt_lux.hub.dial_ref import UNNAMED, DisplayProcess
 from punt_lux.hub.display_replies import DisplayReplies
 from punt_lux.hub.inbound_router import InboundRouter
 from punt_lux.wire.model import (
@@ -43,9 +44,11 @@ from tests.wire.model.display_double import Call, Display, Responder, until
 from tests.wire.model.test_retire_cause import _linked, _rig, _scene
 
 if TYPE_CHECKING:
+    import socket
     from collections.abc import Iterator
 
     from punt_lux.hub.dial_generation import DialGeneration
+    from punt_lux.hub.display_link import DisplayLink
     from punt_lux.hub.pending import Pending
     from punt_lux.hub.settler import Settler
     from punt_lux.wire.model import Message
@@ -518,9 +521,10 @@ class TestAnIsolationProbeWaitsOnTheAck:
     ) -> None:
         monkeypatch.setattr(batch_sender, "_PROBE_TIMEOUT_SECONDS", 0.2)
         # The Display serves handshakes but acks nothing. A first such verdict is
-        # forgiven as late; with the limit at one it is judged gone and its death
-        # stands, which is what this proves.
+        # forgiven as late; with the limit at one and no grace it is judged gone, and
+        # its death stands, which is what this proves.
         monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_VERDICT_LIMIT", 1)
+        monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_GRACE_SECONDS", 0.0)
         responder = Responder(display, at_swap=True, auto_swap=False)
         rig = _rig(display, {"a": "x", "b": "x"})
         rig.attribution.count_death(frozenset())
@@ -536,3 +540,196 @@ class TestAnIsolationProbeWaitsOnTheAck:
             assert death.cause == "unresponsive"
         finally:
             responder.stop()
+
+
+@pytest.mark.parametrize("ending", ["retire", "_end_by_writer"])
+def test_a_dial_given_up_as_silent_is_listed_and_its_death_held(
+    display: Display, ending: str
+) -> None:
+    link = _linked(display, listening=False)
+    writer_of(link).send_scene(_scene("a"))
+    deaths = link._connection.take_deaths()
+    deaths.stalls.watch()  # test seam: a judge of our own
+    generation = generation_of(link)
+
+    if ending == "retire":
+        link._connection.retire(generation, cause="unresponsive")
+    else:
+        link._connection._end_by_writer(generation, "unresponsive")
+
+    assert [dial.connection_id for dial in deaths.stalls.pending()] == [
+        generation.ref.connection_id
+    ]
+    assert deaths.take() is None
+
+
+def test_a_dial_the_display_ended_is_never_listed(display: Display) -> None:
+    link = _linked(display, listening=False)
+    writer_of(link).send_scene(_scene("a"))
+    deaths = link._connection.take_deaths()
+    deaths.stalls.watch()  # test seam: a judge of our own
+
+    link._connection.retire(generation_of(link), cause="display")
+
+    assert deaths.stalls.pending() == ()
+    death = deaths.take()
+    assert death is not None
+    assert death.cause == "display"
+
+
+def _silent_dial(link: DisplayLink) -> None:
+    """Give the current dial up as silent."""
+    link._connection.retire(generation_of(link), cause="unresponsive")
+    assert until(lambda: not link.is_connected)
+
+
+@pytest.mark.parametrize(("killed", "blamed"), [(True, "b"), (False, "a")])
+def test_a_scene_sent_after_a_silent_dial_is_blamed_only_on_a_new_display(
+    display: Display, killed: bool, blamed: str
+) -> None:
+    """A Display that acks nothing on a dial had stopped before it was sent to."""
+    link = _linked(display, listening=False)
+    deaths = link._connection.take_deaths()
+    writer_of(link).send_scene(_scene("a"))
+    silent = generation_of(link).ref
+    _silent_dial(link)
+    assert deaths.take() is not None
+
+    if killed:
+        deaths.stalls.display_killed(silent)
+        display.pid = 4242  # the supervisor's new process
+    link._connection.open()
+    writer_of(link).send_scene(_scene("b"))
+    _silent_dial(link)
+
+    death = deaths.take()
+    assert death is not None
+    assert death.suspects == _ids(blamed)
+
+
+def test_a_dial_that_settles_after_the_kill_is_not_carried_to_the_next_display(
+    display: Display,
+) -> None:
+    link = _linked(display, listening=False)
+    deaths = link._connection.take_deaths()
+    writer_of(link).send_scene(_scene("a"))
+    deaths.stalls.display_killed(generation_of(link).ref)
+    _silent_dial(link)
+    assert deaths.take() is not None
+
+    display.pid = 4242  # the supervisor's new process
+    link._connection.open()
+    writer_of(link).send_scene(_scene("b"))
+    _silent_dial(link)
+
+    death = deaths.take()
+    assert death is not None
+    assert death.suspects == _ids("b")
+
+
+def test_a_scene_sent_after_a_dial_the_hub_ended_is_blamed_when_it_hangs(
+    display: Display,
+) -> None:
+    link = _linked(display, listening=False)
+    deaths = link._connection.take_deaths()
+    writer_of(link).send_scene(_scene("innocent"))
+    link._connection.close()  # a Hub end: the Display is healthy
+    link._connection.open()
+    writer_of(link).send_scene(_scene("guilty"))
+    _silent_dial(link)
+
+    death = deaths.take()
+    assert death is not None
+    assert death.suspects == _ids("innocent", "guilty")
+
+
+def test_a_scene_that_hangs_a_recovered_display_is_among_the_suspects(
+    display: Display,
+) -> None:
+    link = _linked(display, listening=False)
+    deaths = link._connection.take_deaths()
+    writer_of(link).send_scene(_scene("innocent"))
+    _silent_dial(link)
+    assert deaths.take() is not None
+
+    link.connect(listen=True)  # it recovers: a menu is accepted
+    writer_of(link).set_menu([])
+    generation = generation_of(link)
+    display.peer.accept_read(1)
+    assert until(lambda: generation.unaccepted == 0)
+    link.close()
+    link._connection.open()
+    writer_of(link).send_scene(_scene("guilty"))
+    _silent_dial(link)
+
+    death = deaths.take()
+    assert death is not None
+    assert SceneId("guilty") in death.suspects
+
+
+@pytest.mark.parametrize(
+    ("restarted", "blamed"),
+    [(False, None), (True, _ids("innocent"))],
+    ids=["same window", "new window"],
+)
+def test_a_scene_sent_after_a_menu_only_stall_is_blamed_only_on_a_new_display(
+    display: Display,
+    restarted: bool,
+    blamed: frozenset[SceneId] | None,  # PY-TS-14 OK: None is no death at all
+) -> None:
+    """A stall that owed no scene is still a stall of that process."""
+    link = _linked(display, listening=False)
+    deaths = link._connection.take_deaths()
+    writer_of(link).set_menu([])  # the hung window never takes this menu
+    _silent_dial(link)
+    assert deaths.take() is None
+
+    if restarted:
+        display.pid = 4242  # the user restarted the window
+    link._connection.open()
+    writer_of(link).send_scene(_scene("innocent"))
+    _silent_dial(link)
+
+    death = deaths.take()
+    assert (None if death is None else death.suspects) == blamed
+
+
+def _unnamed(_cls: type[DisplayProcess], _sock: socket.socket) -> DisplayProcess:
+    """Stand in for an operating system that names no process."""
+    return UNNAMED
+
+
+def test_an_unnamed_display_is_judged_by_what_it_has_accepted(
+    display: Display, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no process to compare, nothing accepted since the stall spares."""
+    monkeypatch.setattr(DisplayProcess, "behind", classmethod(_unnamed))
+    link = _linked(display, listening=False)
+    deaths = link._connection.take_deaths()
+    writer_of(link).set_menu([])
+    _silent_dial(link)
+    link._connection.open()
+    writer_of(link).send_scene(_scene("innocent"))
+    _silent_dial(link)
+
+    assert deaths.take() is None
+
+
+def test_a_kill_ends_the_stall_of_an_unnamed_display(
+    display: Display, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once the hung window is stopped, the next one is judged on its own."""
+    monkeypatch.setattr(DisplayProcess, "behind", classmethod(_unnamed))
+    link = _linked(display, listening=False)
+    deaths = link._connection.take_deaths()
+    writer_of(link).set_menu([])
+    hung = generation_of(link).ref
+    _silent_dial(link)
+    deaths.stalls.display_killed(hung)
+    link._connection.open()
+    writer_of(link).send_scene(_scene("guilty"))
+    _silent_dial(link)
+
+    death = deaths.take()
+    assert death is not None
+    assert death.suspects == _ids("guilty")

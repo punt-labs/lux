@@ -72,7 +72,7 @@ class ServiceManager:
             raise TypeError(msg)
         self = super().__new__(cls)
         classes = platform_classes(detect_platform())
-        self._backend = classes.backend(cls._SPEC)
+        self._supervise_as(cls._SPEC)
         self._legacy_sweep = classes.legacy_sweep(cls._SPEC)
         self._binary_sweep = (
             binary_sweep if binary_sweep is not None else EmptyBinarySweep()
@@ -132,6 +132,10 @@ class ServiceManager:
             msg = self._SPEC.failure_message("restart")
             raise ServiceActionFailedError(msg)
         return f"{self._SPEC.display_name} restarted."
+
+    def _supervise_as(self, spec: ServiceSpec) -> None:
+        """Give the supervisor ``spec``, a variant of ``_SPEC``, from here on."""
+        self._backend = platform_classes(detect_platform()).backend(spec)
 
     def _require_installed(self) -> None:
         """Raise :class:`ServiceNotInstalledError` unless the config exists."""

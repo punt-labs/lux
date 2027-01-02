@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
 from punt_lux.pty.launcher import Launcher
+from punt_lux.terminal.boot_clock import BootClock
 from punt_lux.wire.stream.new_request import NewRequest
 
 if TYPE_CHECKING:
@@ -25,6 +26,7 @@ class SessionSpec:
     name: str
     request: NewRequest
     launcher: Launcher = Launcher.SHELL
+    born: float | None = None  # BootClock seconds; None from a daemon that kept none
 
     def __post_init__(self) -> None:
         if self.request.launcher != self.launcher.name:
@@ -36,8 +38,9 @@ class SessionSpec:
             "name": self.name,
             "request": self.request.to_dict(),
             "command": self.launcher.command,
-            "cwd": self.launcher.cwd,
+            "cwd": self.launcher.project or self.launcher.cwd,
             "hosts": list(self.launcher.hosts),
+            "born": self.born,
         }
 
     @classmethod
@@ -51,7 +54,19 @@ class SessionSpec:
             fields.text("cwd"),
             tuple(map(str, cast("list[object]", hosts))),
         )
-        return cls(fields.text("name"), request, launcher)
+        born = fields.plain().get("born")
+        return cls(
+            fields.text("name"),
+            request,
+            launcher,
+            None if born is None else fields.number("born"),
+        )
+
+    def lifetime(self) -> dict[str, object]:
+        """Return how long the session has run, if the daemon knows."""
+        if self.born is None:
+            return {}
+        return {"age_s": BootClock.seconds() - self.born}
 
     @property
     def cols(self) -> int:

@@ -17,7 +17,12 @@ from collections.abc import Callable
 from punt_lux.commands._faults import render_fault
 from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.kernel.connection_id import ConnectionId
-from punt_lux.tools.server import _session_key, current_client_host, current_origin
+from punt_lux.tools.server import (
+    _session_key,
+    current_client_host,
+    current_origin,
+    request_transport,
+)
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.operations import OpError, SceneShown, Scope
 
@@ -50,7 +55,9 @@ def scope() -> Scope:
     here, and the peer it records is the host observed when the session connected.
     """
     observed = Scope.observed(_connection_id(), current_client_host())
-    return observed.from_terminal(current_origin())
+    return observed.from_terminal(current_origin()).from_socket(
+        request_transport.get() or {}
+    )
 
 
 def _identity() -> ClientIdentity:

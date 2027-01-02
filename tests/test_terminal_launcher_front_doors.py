@@ -121,8 +121,23 @@ def test_the_four_doors_list_alike(doors: Doors) -> None:
 
     assert cli("ls") == LauncherTools.ls() == LISTED
     assert listed.model_dump()["launchers"] == [
-        {"name": "htop", "added": False},
-        {"name": "my tool", "added": True},
+        {"name": "htop", "added": False, "folder": "", "project": ""},
+        {"name": "my tool", "added": True, "folder": "", "project": ""},
+    ]
+
+
+def test_launcher_list_identifies_each_repeated_name(doors: Doors) -> None:
+    doors.replies["launcher_ls"] = {
+        **REPLIES["launcher_ls"],
+        "launchers": ["Git", "Git", "Git"],
+        "projects": ["/work/a", "/work/b"],
+        "folders": ["", "", "Tools"],
+        "added_count": 0,
+    }
+    assert cli("ls").splitlines()[:3] == [
+        "Git  (project: /work/a)",
+        "Git  (project: /work/b)",
+        "Git  (folder: Tools)",
     ]
 
 

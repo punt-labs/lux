@@ -8,6 +8,8 @@ from punt_lux.display.renderers.imgui.log_room import LogRoom
 from punt_lux.wire.model.elements.element_union import Element
 from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.log import LogElement
+from punt_lux.wire.model.elements.log_line import LogLine
+from punt_lux.wire.model.elements.log_lines import LogLines
 from punt_lux.wire.model.elements.tab import Tab
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.elements.text import TextElement
@@ -98,3 +100,14 @@ def test_a_later_scene_replaces_what_an_earlier_one_said_of_the_same_log() -> No
     room.assign([log, _text("t")])
     room.assign([log])
     assert room.fills(log)
+
+
+def test_two_frames_whose_logs_share_an_id_are_remembered_apart() -> None:
+    lines = LogLines((LogLine(level="info", text="one"),))
+    alone = LogElement(id="log", lines=lines)
+    followed = LogElement(id="log", lines=lines)
+    assert alone.to_dict() == followed.to_dict()
+    room = LogRoom()
+    room.assign([alone])
+    room.assign([followed, _text("t")])
+    assert (room.fills(alone), room.fills(followed)) == (True, False)

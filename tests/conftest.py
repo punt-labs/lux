@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import socket
 import tempfile
 from collections.abc import Mapping
@@ -12,6 +13,7 @@ import pytest
 
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.theme.scale import Scale
 from punt_lux.hub.suspect_book import SuspectBook
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.machine_name import MachineName
@@ -37,7 +39,11 @@ def private_tmpdir(
     and nothing else will remove it.
     """
     with (
-        tempfile.TemporaryDirectory(prefix="lux-run-") as run,
+        # macOS caps a Unix socket path at 104 bytes and its default TMPDIR uses
+        # 49 of them, so the session root sits directly under the short /tmp.
+        tempfile.TemporaryDirectory(
+            prefix="lux-run-", dir=Path("/tmp").resolve()
+        ) as run,
         pytest.MonkeyPatch.context() as patch,
     ):
         patch.setenv("TMPDIR", run)
@@ -47,6 +53,10 @@ def private_tmpdir(
         patch.setenv("LUX_SOCKET", f"{run}/display.sock")
         patch.setenv("XDG_RUNTIME_DIR", run)
         (Path(run) / "home").mkdir(mode=0o700)
+        launchctl = Path(run) / "bin/launchctl"
+        launchctl.parent.mkdir()
+        launchctl.write_text("#!/bin/sh\nexit 113\n")
+        launchctl.chmod(0o755)
         patch.setattr(tempfile, "tempdir", run)
         # pytest picks its base temp lazily from the first test's TMPDIR; fix
         # it here so it lives for the session rather than for one test.
@@ -64,17 +74,21 @@ def private_home(
     request: pytest.FixtureRequest,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Path:
-    """Point HOME at the session's private home, except for end-to-end tests.
+    """Give each test a private HOME and launchctl, except for end-to-end tests.
 
     Lux's durable log and per-user records live under ``Path.home()``; a test
     that configures logging or resolves them must never reach the user's own
-    home, where its fake displays would read as real ones. End-to-end tests
-    install real services that launchd starts with the real HOME, so they keep it.
+    home, where its fake displays would read as real ones. The stand-in launchctl
+    knows no service: launchd finds jobs by label, not by HOME, so the real one
+    could stop the user's own Hub or Display. End-to-end tests install real
+    services that launchd starts with the real HOME, so they keep both.
     """
     if request.node.get_closest_marker("e2e") is not None:
         return Path.home()
     home = private_tmpdir / "home"
     monkeypatch.setenv("HOME", str(home))
+    path = f"{private_tmpdir / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"
+    monkeypatch.setenv("PATH", path)
     return home
 
 
@@ -96,11 +110,41 @@ def per_test_tmpdir(
 
 
 @pytest.fixture(autouse=True)
+def quick_host_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answer ``getfqdn`` without DNS, which can stall for 30 seconds or more.
+
+    A module that tests the lookup itself overrides this fixture.
+    """
+    monkeypatch.setattr(socket, "getfqdn", lambda name="": name or socket.gethostname())
+
+
+@pytest.fixture(autouse=True)
+def fresh_room_connection() -> Generator[None]:
+    """Isolate Display authority and client leases on the shared test Hub."""
+    from punt_lux.hub.hub_store_factory import hub_clients, hub_display, hub_lifecycle
+
+    hub_display.rooms.connected("")
+    previous = set(hub_clients.live_sessions())
+    try:
+        yield
+    finally:
+        for connection in hub_clients.live_sessions().keys() - previous:
+            hub_lifecycle.depart(connection)
+
+
+@pytest.fixture(autouse=True)
 def fresh_machine_name() -> Generator[None]:
     """Give each test its own lookup: a process holds the first name it gets."""
     MachineName.forget()
     yield
     MachineName.forget()
+
+
+@pytest.fixture(autouse=True)
+def unscaled_interface() -> Generator[None]:
+    """Run each test at scale 1: the scale is the process's, so it would outlive it."""
+    with Scale.at(1.0):
+        yield
 
 
 class _TestRecordingSink:

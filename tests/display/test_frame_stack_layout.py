@@ -21,20 +21,18 @@ from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 
-class _DefaultOpenFlag:
-    value = 1
-
-
-class _TreeNodeFlags:
-    default_open = _DefaultOpenFlag()
-
-
 class FakeStackImgui:
     """A ``collapsing_header`` stand-in whose open/closed state the test drives."""
 
     def __init__(self, open_scene_ids: set[str]) -> None:
-        self.TreeNodeFlags_ = _TreeNodeFlags()
         self._open_scene_ids = open_scene_ids
+        self.requested: list[bool] = []
+
+    def set_next_item_open(self, expanded: bool) -> None:
+        self.requested.append(expanded)
+
+    def is_item_toggled_open(self) -> bool:
+        return True
 
     def collapsing_header(self, label: str, *, flags: int = 0) -> bool:
         _ = flags
@@ -88,8 +86,9 @@ class TestStackLayoutOuterWalk:
         frame, elements = _stack_frame(["s1", "s2", "s3"])
         server._body.render_stack(frame, FakeStackImgui(open_scene_ids=set()))
 
-        server._body.render_stack(frame, FakeStackImgui(open_scene_ids={"s2"}))
-
+        ui = FakeStackImgui(open_scene_ids={"s2"})
+        server._body.render_stack(frame, ui)
+        assert ui.requested == [False, False, False]
         elements["s1"].render.assert_not_called()
         elements["s2"].render.assert_called_once()
         elements["s3"].render.assert_not_called()

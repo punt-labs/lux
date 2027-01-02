@@ -7,6 +7,7 @@ import sys
 
 from punt_lux.pty.entry_runtime import TerminalRuntime
 from punt_lux.pty.menu_listener import TerminalMenu
+from punt_lux.pty.process_title import ForkSafeTitle
 
 
 class MenuEntryPoint:
@@ -27,6 +28,7 @@ class MenuEntryPoint:
     @staticmethod
     @TerminalRuntime.run("worker", "terminal menu helper")
     def main() -> None:
+        ForkSafeTitle.show("luxd-pty-menu")
         asyncio.run(MenuEntryPoint.serve(int(sys.argv[1])))
 
 

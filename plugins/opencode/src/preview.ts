@@ -1,20 +1,12 @@
-/** Validate private Lux screenshot files and render local text previews without sending pixels over RPC. */
-import { constants } from 'node:fs'
-import { lstat, open, realpath } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+/** Check the structure of a returned Lux capture and render it as a text preview. */
 import { promisify } from 'node:util'
 import { crc32, inflate } from 'node:zlib'
 
 const decompress = promisify(inflate)
 const maxBytes = 64 * 1024 * 1024
 
-/** The file or its decoded scanlines exceed the 64 MiB preview budget. */
+/** The picture or its decoded scanlines exceed the 64 MiB preview budget. */
 export class PreviewTooLarge extends Error {}
-
-/** Predict the canonical directory, allowing only the macOS `/tmp` and `/var` system aliases. */
-export function expectedDirectory(dir: string, platform = process.platform) {
-  return platform === 'darwin' ? dir.replace(/^\/(tmp|var)\//, '/private/$1/') : dir
-}
 
 function requireValid(condition: boolean): asserts condition {
   if (!condition) {
@@ -22,72 +14,12 @@ function requireValid(condition: boolean): asserts condition {
   }
 }
 
-// Mirror DisplayPaths and ScreenshotWriter. Never use a directory supplied by the reply.
-function directory() {
-  const { LUX_SOCKET, XDG_RUNTIME_DIR, USER } = process.env
-  if (LUX_SOCKET) {
-    return join(dirname(LUX_SOCKET), 'screenshots')
-  }
-  return join(
-    XDG_RUNTIME_DIR ? join(XDG_RUNTIME_DIR, 'lux') : `/tmp/lux-${USER ?? 'unknown'}`,
-    'screenshots',
-  )
-}
-
-/**
- * Recognize a Display capture path outside the local preview directory by
- * shape alone. Relative paths belong to the Display's working directory.
- * A match permits reporting the capture, never opening the file.
- */
-export function remoteCapture(path: string) {
-  return (
-    (!isAbsolute(path) || dirname(path) !== directory()) &&
-    path === join(dirname(path), basename(path)) &&
-    basename(dirname(path)) === 'screenshots' &&
-    /^lux-screenshot-[a-z0-9_]{8}\.png$/.test(basename(path))
-  )
-}
-
-async function readCapture(path: string) {
-  const dir = directory()
-  const uid = process.getuid?.()
-  requireValid(
-    uid !== undefined &&
-      isAbsolute(dir) &&
-      path === join(dir, basename(path)) &&
-      /^lux-screenshot-[a-z0-9_]{8}\.png$/.test(basename(path)),
-  )
-  const folder = await lstat(dir)
-  requireValid(folder.isDirectory() && folder.uid === uid && !(folder.mode & 0o077))
-  requireValid((await realpath(dir)) === expectedDirectory(dir))
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-  try {
-    const stat = await file.stat()
-    requireValid(
-      stat.isFile() &&
-        stat.uid === uid &&
-        stat.nlink === 1 &&
-        !(stat.mode & 0o077) &&
-        stat.size >= 57,
-    )
-    if (stat.size > maxBytes) {
-      throw new PreviewTooLarge()
-    }
-    const bytes = Buffer.alloc(stat.size)
-    let offset = 0
-    while (offset < bytes.length) {
-      const { bytesRead } = await file.read(bytes, offset, bytes.length - offset)
-      requireValid(bytesRead > 0)
-      offset += bytesRead
-    }
-    return bytes
-  } finally {
-    await file.close()
-  }
-}
-
-// RawFrame.write_png emits non-interlaced, eight-bit RGBA with no ancillary chunks.
+// The Display encodes non-interlaced, eight-bit RGBA with no ancillary chunks.
 async function decode(bytes: Buffer) {
+  requireValid(bytes.length >= 57)
+  if (bytes.length > maxBytes) {
+    throw new PreviewTooLarge()
+  }
   requireValid(bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a')
   const width = bytes.readUInt32BE(16)
   const height = bytes.readUInt32BE(20)
@@ -134,12 +66,12 @@ function paeth(left: number, up: number, diagonal: number) {
 }
 
 /**
- * Check ownership, permissions and PNG structure on each read. Return the
- * dimensions alone unless both terminal bounds are supplied, then append a
- * shaded thumbnail. Unsafe, missing, unsupported or oversized files reject.
+ * Check the PNG structure of base64 `data`. Return the dimensions alone unless
+ * both terminal bounds are supplied, then append a shaded thumbnail. Damaged,
+ * unsupported or oversized pictures reject.
  */
-export async function preview(path: string, columns = 0, rows = 0): Promise<string> {
-  const { width, height, pixels, stride } = await decode(await readCapture(path))
+export async function preview(data: string, columns = 0, rows = 0): Promise<string> {
+  const { width, height, pixels, stride } = await decode(Buffer.from(data, 'base64'))
   const title = `${width} × ${height} PNG`
   if (!columns || !rows) {
     return title

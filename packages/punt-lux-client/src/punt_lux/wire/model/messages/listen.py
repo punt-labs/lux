@@ -19,7 +19,15 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    GetCoreSchemaHandler,
+    SerializerFunctionWrapHandler,
+    TypeAdapter,
+)
+from pydantic_core import core_schema
 
 from punt_lux.wire.model.messages.end_notices import AckEndFrame, OwedEnd
 from punt_lux.wire.model.messages.inbox_checkpoint import InboxCheckpoint
@@ -65,8 +73,25 @@ class RenewFrame(BaseModel):
         strict=True,
         ge=1,
         le=9007199254740991,
-        exclude_if=lambda value: value is None,
     )
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: type[BaseModel], handler: GetCoreSchemaHandler, /
+    ) -> core_schema.CoreSchema:
+        # A wrap serializer without a return schema keeps the named model fields
+        # in OpenAPI. Field(exclude_if=...) only works from Pydantic 2.12.
+        schema = handler(source)
+        if schema["type"] != "model":
+            raise TypeError("RenewFrame requires a Pydantic model schema")
+        serializer = core_schema.wrap_serializer_function_ser_schema(cls._serialize)
+        return {**schema, "serialization": serializer}
+
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        fields: dict[str, object] = handler(self)
+        if self.checkpoint is None:
+            fields.pop("checkpoint", None)
+        return fields
 
 
 # What the Hub receives from a persistent client, parsed to one shape by ``kind``.
@@ -91,6 +116,9 @@ class ReadyFrame(BaseModel):
 
     kind: Literal["ready"] = "ready"
     connection_id: str
+    files_session: str = Field(
+        default="", repr=False, exclude_if=lambda value: not value
+    )
     # Every end the Hub still owes this owner, listed until it acknowledges each.
     owed_ends: tuple[OwedEnd, ...] = ()
     # Every frame the Hub still holds for this owner; the owner adopts them before
@@ -117,6 +145,7 @@ class CallbackFrame(BaseModel):
 
     kind: Literal["callback"] = "callback"
     callback_id: str
+    launch: str = Field(default="", repr=False, exclude_if=lambda value: not value)
 
 
 # What a persistent client receives from the Hub, parsed to one shape by ``kind``.

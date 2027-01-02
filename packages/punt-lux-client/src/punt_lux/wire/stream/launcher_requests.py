@@ -9,6 +9,7 @@ from typing import ClassVar, Literal, Self, cast
 
 from punt_lux.wire.stream.control_fields import ControlError, ControlFields
 from punt_lux.wire.stream.control_json import MAX_CONTROL_BYTES
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 from punt_lux.wire.stream.menu_name import MenuName
 
 
@@ -52,13 +53,15 @@ class LauncherListing:
     added_count: int = 0  # how many of the last names were added at runtime
     elsewhere_count: int = 0  # file entries that ``hosts`` leaves out here
     host: str = ""  # the machine listing; sent only when entries are left out
+    folders: tuple[str, ...] = ()  # parallel to names, trailing defaults omitted
+    projects: tuple[str, ...] = ()
     MAX_NAME_BYTES: ClassVar[int] = MAX_CONTROL_BYTES - 256
     MAX_LINE: ClassVar[int] = 200
     MAX_PATH: ClassVar[int] = 256
 
     def to_result(self) -> dict[str, object]:
         # What the names leave, after the reply's own keys.
-        room = MAX_CONTROL_BYTES - 192 - self.encoded_size(self.names)
+        room = MAX_CONTROL_BYTES - 192 - self.listed_size
         lines: list[str] = []
         elsewhere: dict[str, object] = {}
         if self.elsewhere_count:
@@ -79,12 +82,37 @@ class LauncherListing:
             lines.append(line)
         return {
             "launchers": list(self.names),
+            **self._locations(),
             "path": path,
             "problem_count": self.problem_count,
             "problems": lines,
             "added_count": self.added_count,
             **elsewhere,
         }
+
+    def _locations(self) -> dict[str, list[str]]:
+        locations = {"folders": self.folders, "projects": self.projects}
+        return {k: list(v) for k, v in locations.items() if v}
+
+    def folder(self, index: int) -> str:
+        """Return the service folder override at this position, if any."""
+        return self.folders[index] if index < len(self.folders) else ""
+
+    def project(self, index: int) -> str:
+        """Return the checkout at this position, if any."""
+        return self.projects[index] if index < len(self.projects) else ""
+
+    def key(self, index: int) -> str:
+        """Return the unambiguous key for a named menu action."""
+        return LauncherCallback.key(
+            self.names[index], self.folder(index), self.project(index)
+        )
+
+    @property
+    def listed_size(self) -> int:
+        """Budget the optional folders together with their names."""
+        extra = len(json.dumps(self._locations(), ensure_ascii=False).encode()) - 2
+        return self.encoded_size(self.names) + extra
 
     @property
     def added(self) -> tuple[str, ...]:
@@ -106,9 +134,7 @@ class LauncherListing:
         names = cls._texts(result, "launchers")
         for name in names:
             MenuName(name, "launcher")
-        path, count = result.get("path"), result.get("problem_count")
-        if not isinstance(path, str) or type(count) is not int or count < 0:
-            raise ControlError("launcher problems must have a path and a count")
+        path, count = cls._diagnostics(result)
         added = result.get("added_count")
         if type(added) is not int or not 0 <= added <= len(names):
             raise ControlError("added_count must count some of the launchers")
@@ -116,7 +142,45 @@ class LauncherListing:
         if type(elsewhere) is not int or elsewhere < 0 or not isinstance(host, str):
             raise ControlError("launchers elsewhere must have a count and a host")
         problems = cls._texts(result, "problems")
-        return cls(names, path, count, problems, added, elsewhere, host)
+        folders, projects = cls._placements(result, len(names) - added)
+        return cls(
+            names, path, count, problems, added, elsewhere, host, folders, projects
+        )
+
+    @classmethod
+    def _placements(
+        cls, result: Mapping[str, object], count: int
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        folders = cls._locations_for(result, "folders", count)
+        projects = cls._locations_for(result, "projects", count)
+        if any(
+            folder and project
+            for folder, project in zip(folders, projects, strict=False)
+        ):
+            raise ControlError("a launcher cannot have both a folder and a project")
+        return folders, projects
+
+    @staticmethod
+    def _diagnostics(result: Mapping[str, object]) -> tuple[str, int]:
+        path, count = result.get("path"), result.get("problem_count")
+        if not isinstance(path, str) or type(count) is not int or count < 0:
+            raise ControlError("launcher problems must have a path and a count")
+        return path, count
+
+    @staticmethod
+    def _locations_for(
+        result: Mapping[str, object], key: str, count: int
+    ) -> tuple[str, ...]:
+        raw = result.get(key, [])
+        if not isinstance(raw, list) or len(cast("list[object]", raw)) > count:
+            raise ControlError(f"{key} must correspond to file launchers")
+        validate = MenuName.folder if key == "folders" else MenuName.project
+        locations: list[str] = []
+        for item in cast("list[object]", raw):
+            if not isinstance(item, str):
+                raise ControlError(f"{key} must contain text")
+            locations.append(validate(item) if item else "")
+        return tuple(locations)
 
     @staticmethod
     def _texts(result: Mapping[str, object], key: str) -> tuple[str, ...]:

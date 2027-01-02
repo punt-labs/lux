@@ -15,7 +15,7 @@ Lux is a **visual output window for Claude Code**. Vox gives agents a voice; Lux
 
 - **Package**: `punt-lux`
 - **Executables**: `lux` (CLI), `luxd-hub` (Hub daemon), `luxd-display` (Display renderer), `luxd-pty` (terminal daemon)
-- **MCP server**: `luxd` serves streamable HTTP at `/mcp`; the plugin connects directly (no per-session process)
+- **MCP server**: `luxd` serves streamable HTTP at `/mcp`; the plugin's tools connect directly. Each Claude Code session with the plugin also runs `mcp-proxy` for notices, which wake it when it was started with the Lux channel (DES-162)
 - **Python**: 3.13+, managed with `uv`
 
 ## Mandatory Reading
@@ -98,7 +98,8 @@ level is INFO; set `LUX_LOG_LEVEL=DEBUG` in a process's environment for
 more detail. Keep diagnostics free of credentials, content and private
 identifiers; final-record redaction is defense in depth.
 
-Hub operation and Display first-paint durations are separate typed usage telemetry in
+Hub operation and Display first-paint durations, and terminal attach, reply and
+pause timings and counts, are separate typed usage telemetry in
 `~/.punt-labs/lux/telemetry.db`, not diagnostic log records.
 `LUX_TELEMETRY=off` or `PUNT_TELEMETRY=off` disables capture.
 
@@ -231,7 +232,7 @@ The COO must not read implementation files before writing the design spec. "Add 
 
 ### Why these pairings
 
-Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, interaction — designed by `dna` and reviewed by `edt`; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — written by `rmh` (Python) and `mdm` (CLI, MCP tools), with `djb` reviewing the IPC trust boundary. The protocol is the contract between these domains. A new element kind therefore draws on both: in its `standard` pipeline, `dna` and `edt` take the design stage, and `rmh` and `gvr` take the implement stage.
+Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, interaction — designed by `dna` and reviewed by `edt`; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — written by `rmh` (Python) and `mdm` (CLI, MCP tools), with `djb` reviewing the IPC trust boundary. The protocol is the contract between these domains. A new element kind therefore draws on both. In its `design` pipeline, `dna` designs and revises, `edt` critiques, the operator rules at `decide`, and the leader runs `land` and `tracker`. In the `build` pipeline that follows, `rmh` takes `implement` and `fix`, `gvr` takes `review`, and the leader runs `open`, `demo`, `pr` and `land`.
 
 | Task type | Worker | Evaluator |
 |-----------|--------|-----------|
@@ -255,7 +256,7 @@ Lux spans two domains that require distinct expertise: (1) **visual/UX** — ele
 
 ### Pipeline selection
 
-Use `standard` pipeline (design → implement → test → review) for new elements, protocol changes, or any work touching the JSON wire format. Use `quick` (implement → review) only for documented bugfixes inside an existing element that don't change the protocol. Review-cycle fix rounds (Qodo findings) use bare `Agent()`, not missions. Treat the JSON protocol as the API — any change demands an evaluator distinct from the worker.
+Use `design`, then `build`, for new elements, protocol changes, or any work touching the JSON wire format. Use `build` alone only when the change is settled and leaves the protocol alone, such as a documented bugfix inside an existing element. Use `prototype` first when how an element should look is undecided and the operator must see it to rule. Use `diagnose` for a bug whose cause is unknown. Two pipelines are lux's own: `visual` for a fault in what the Display paints, and `prove` for a mechanism that throwaway code must prove before it is designed and built. Start one with the ethos `pipeline` MCP tool, or `ethos pipeline start <name>`. Review-cycle fix rounds (Qodo findings) use bare `Agent()`, not missions. Treat the JSON protocol as the API — any change demands an evaluator distinct from the worker.
 
 ## Issue Tracking
 

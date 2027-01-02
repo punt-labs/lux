@@ -235,36 +235,35 @@ class TestPongs:
 class TestQueries:
     def test_a_response_answers_the_query_in_flight(self) -> None:
         sink = ReplySink()
-        query = sink.expect_query()
+        query = sink.expect_query(1)
 
-        sink.deliver(QueryResponse(method="m"))
+        sink.deliver(QueryResponse(id=1, method="m"))
 
-        assert sink.await_reply(query, 0.0) == QueryResponse(method="m")
+        assert sink.await_reply(query, 0.0) == QueryResponse(id=1, method="m")
 
-    def test_a_response_with_no_query_in_flight_is_a_skewed_stream(self) -> None:
+    def test_a_response_to_a_query_never_sent_is_a_skewed_stream(self) -> None:
         sink = ReplySink()
 
-        with pytest.raises(ReplyOutOfOrderError, match="none in flight"):
-            sink.deliver(QueryResponse(method="m"))
+        with pytest.raises(ReplyOutOfOrderError, match="never sent"):
+            sink.deliver(QueryResponse(id=1, method="m"))
 
-    def test_a_second_response_is_refused_once_the_first_was_taken(self) -> None:
+    def test_a_repeated_response_does_not_replace_the_first(self) -> None:
         sink = ReplySink()
-        query = sink.expect_query()
-        sink.deliver(QueryResponse(method="m", result={"n": 1}))
+        query = sink.expect_query(1)
+        sink.deliver(QueryResponse(id=1, method="m", result={"n": 1}))
 
-        with pytest.raises(ReplyOutOfOrderError):
-            sink.deliver(QueryResponse(method="m", result={"n": 2}))
+        sink.deliver(QueryResponse(id=1, method="m", result={"n": 2}))
 
         assert sink.await_reply(query, 0.0) == QueryResponse(
-            method="m", result={"n": 1}
+            id=1, method="m", result={"n": 1}
         )
 
     def test_a_second_query_while_one_is_in_flight_is_refused(self) -> None:
         sink = ReplySink()
-        sink.expect_query()
+        sink.expect_query(1)
 
         with pytest.raises(RuntimeError, match="already in flight"):
-            sink.expect_query()
+            sink.expect_query(2)
 
 
 class TestWaiting:
@@ -297,7 +296,7 @@ class TestWaiting:
         _discard(sink, "hub")
 
         with pytest.raises(ConnectionClosedError):
-            sink.expect_query()
+            sink.expect_query(1)
         with pytest.raises(ConnectionClosedError):
             _owe(sink, 1, "a")
 
@@ -471,7 +470,7 @@ class TestARetiredDialNeverDelivers:
 
         sink.deliver(PongMessage(ts=1.0))
         sink.deliver(AcceptedMessage(seq=1))  # not even a skew: it is retired
-        sink.deliver(QueryResponse(method="m"))
+        sink.deliver(QueryResponse(id=1, method="m"))
 
         assert not sink.answered(ping)
 

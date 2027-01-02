@@ -156,6 +156,30 @@ def test_a_reserved_key_stays_a_label_in_any_case(key_map: KeyMap, text: str) ->
     assert mapped.bindings == key_map.bindings
 
 
+@pytest.mark.parametrize("text", ["Mod+Space", "Ctrl+Shift+Space"])
+@pytest.mark.parametrize("platform", [Platform.OTHER])
+def test_nothing_takes_the_chord_that_resumes_a_terminal(
+    platform: Platform, text: str
+) -> None:
+    keys = KeyLayout.defaults(platform).keymap()
+
+    assert keys.with_menu([MenuShortcut("m", text)]).bindings == keys.bindings
+
+
+@pytest.mark.parametrize(
+    ("platform", "text"),
+    [(Platform.MAC, "Mod+Space"), (Platform.OTHER, "Mod+Alt+Space")],
+)
+def test_space_binds_where_it_cannot_resume_a_terminal(
+    platform: Platform, text: str
+) -> None:
+    keys = KeyLayout.defaults(platform).keymap()
+
+    mapped = keys.with_menu([MenuShortcut("m", text)])
+
+    assert MenuFire("m") in mapped.bindings.values()
+
+
 @pytest.mark.parametrize("number", range(1, 11))
 def test_each_digit_goes_to_its_room_and_moves_there(
     key_map: KeyMap, move_modifiers: frozenset[Modifier], number: int

@@ -42,6 +42,7 @@ from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInv
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator, HasChildElements
 from tests.display.inline_connections import feed, identify
+from tests.placed_caller import placed_caller
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -241,6 +242,7 @@ class TestForbidWindowInModal:
         scene = [WindowElement(id="w"), _abc_modal()]
         assert ElementTreeValidator().validate_tree(scene).ok
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_a_window_in_a_modal(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -264,6 +266,7 @@ class TestForbidWindowInModal:
 
 
 class TestShowRejectsInvalidModal:
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_progress_nested_in_modal(self, mock_get: MagicMock) -> None:
         """A bad progress nested in the modal body is collected by the walk."""

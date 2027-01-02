@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 def test_identity_belongs_to_the_pinned_dial_not_the_display(method: str) -> None:
     port = MagicMock()
     port.query.return_value = QueryResponse(
-        method=method, result={"hub_connection_id": "spoofed"}
+        id=1, method=method, result={"hub_connection_id": "spoofed"}
     )
     port.connection_id = "hub-dial"
     reply = DisplayQuery.run(cast("DisplayRequests", port), method, {})
@@ -45,7 +45,7 @@ def test_no_reply_is_a_timeout() -> None:
 def test_display_error_is_not_replaced_with_identity_metadata() -> None:
     port = MagicMock()
     port.query.return_value = QueryResponse(
-        method="get_display_info", error="unavailable"
+        id=1, method="get_display_info", error="unavailable"
     )
     assert DisplayQuery.run(port, "get_display_info", {}) == DisplayErrored(
         message="unavailable"
@@ -54,7 +54,7 @@ def test_display_error_is_not_replaced_with_identity_metadata() -> None:
 
 def test_real_dial_names_survive_query_resolution_and_reset_stability() -> None:
     port = MagicMock()
-    port.query.return_value = QueryResponse(method="get_display_info", result={})
+    port.query.return_value = QueryResponse(id=1, method="get_display_info", result={})
     first = "hub-start:1"
     second = "hub-start:2"
     window = DisplayStability(3)

@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 
 from fastmcp.exceptions import ToolError
+from fastmcp.tools import ToolResult
+from mcp.types import ImageContent, TextContent
 
 from punt_lux.commands import (
     Ctx as CommandCtx,
@@ -17,9 +19,7 @@ from punt_lux.commands import (
     MenuOps,
     PingOps,
     SceneOps,
-    ScreenshotOps,
     SessionOps,
-    display_screenshot as display_screenshot_command,
     error_ls as error_ls_command,
     event_ls as event_ls_command,
     menu_ls as menu_ls_command,
@@ -27,8 +27,8 @@ from punt_lux.commands import (
     scene_inspect as scene_inspect_command,
     session_ls as session_ls_command,
 )
+from punt_lux.commands._faults import render_screenshot_fault
 from punt_lux.tools import tools as _core
-from punt_lux.tools._signal import signal
 from punt_lux.tools.display_parts import (
     DisplayPart,
     DisplayPartReader,
@@ -37,7 +37,6 @@ from punt_lux.tools.display_parts import (
 from punt_lux.tools.server import mcp
 from punt_lux.wire.operations import (
     ClientList,
-    FrameStates,
     InspectScope,
     MenuList,
     OpError,
@@ -46,17 +45,18 @@ from punt_lux.wire.operations import (
     SceneInspection,
     SceneList,
 )
+from punt_lux.wire.operations.room_status import RoomStatus
 
 __all__ = [
     "get_display_info",
     "inspect_scene",
     "list_clients",
     "list_errors",
-    "list_frames",
     "list_menus",
     "list_recent_events",
     "list_scenes",
     "ping",
+    "room_status",
     "screenshot",
 ]
 
@@ -100,38 +100,35 @@ def inspect_scene(
 
 
 @mcp.tool(name="scene_ls")
-def list_scenes(*, want_visibility: bool = False) -> SceneList:
-    """List all active scenes and frames in the Hub's store: scenes (scene_id,
+def list_scenes(*, want_visibility: bool = False) -> SceneList | OpError:
+    """List accessible scenes and frames in the Hub's store: scenes (scene_id,
     element_count, frame_id, owners) and frames (frame_id, title, scene_count,
     scene_ids, layout). Set want_visibility to also report whether the display shows
     each frame on_screen or docked (minimized); that costs a display round trip, so
     otherwise each frame reads not_requested.
     """
-    return _core.OPERATIONS.list_scenes(InspectScope(want_visibility=want_visibility))
-
-
-@mcp.tool(name="frame_ls")
-def list_frames() -> FrameStates | OpError:
-    """List the display's frames and where each is shown now: on_screen, or docked
-    (minimized; a docked frame keeps its content). It reads the live display and
-    returns an error if the display is unavailable.
-    """
-    return _core.OPERATIONS.list_frames()
+    return _core.OPERATIONS.list_scenes(
+        InspectScope(want_visibility=want_visibility), scope=_core.scope()
+    )
 
 
 @mcp.tool(name="display_screenshot")
-def screenshot() -> str:
-    """Capture the display's next painted frame to a PNG and return its path on the
-    display's host. Use it to see rendered pixels, not just installed content
-    (scene_inspect shows that); the image is a frame as presented, after the next
-    buffer swap. Raises a tool error if the display is not running, does not answer
-    in time, cannot read its framebuffer, or another capture is already waiting.
+def screenshot() -> ToolResult:
+    """Capture the display's next painted frame and return the picture as a PNG image,
+    with one line naming its size. Use it to see rendered pixels, not just installed
+    content (scene_inspect shows that). A screen too large to send is shrunk, and
+    the line says so. Raises a tool error if the display is not running, does not
+    answer in time, cannot read its framebuffer, or another capture is waiting.
     """
-    ctx: CommandCtx[ScreenshotOps] = CommandCtx(
-        ops=_core.OPERATIONS, identity=_core._identity()
+    shot = _core.OPERATIONS.screenshot(scope=_core.scope())
+    if isinstance(shot, OpError):
+        raise ToolError(render_screenshot_fault(shot).text)
+    return ToolResult(
+        content=[
+            ImageContent(type="image", data=shot.png, mime_type="image/png"),
+            TextContent(type="text", text=shot.caption),
+        ]
     )
-    result = asyncio.run(display_screenshot_command(ctx))
-    return signal(result)
 
 
 @mcp.tool(name="display_info")
@@ -150,11 +147,19 @@ def get_display_info(
     return reader.read(part, repo)
 
 
+@mcp.tool(name="room_status")
+def room_status() -> RoomStatus:
+    """Show your Room's local names and fresh remote participants separately."""
+    return _core.OPERATIONS.room_status(scope=_core.scope())
+
+
 @mcp.tool(name="session_ls")
-def list_clients() -> ClientList | OpError:
-    """List the Hub's active connections and their scopes. The result covers Hub
-    sessions, not display frames.
+def list_clients(*, own_only: bool = False) -> ClientList | OpError:
+    """Read your subscriptions and inbox depth with own_only=true in a Room.
+    Global session inventory is unavailable to Room clients.
     """
+    if own_only:
+        return _core.OPERATIONS.own_session(scope=_core.scope())
     ctx: CommandCtx[SessionOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
     )

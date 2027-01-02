@@ -18,8 +18,9 @@ from punt_lux.cli._shared import (
 from punt_lux.cli.hook_cli import HookCommands
 from punt_lux.cli.registry import PLUGIN_ID
 from punt_lux.cli.repo_enablement import RepoCommands
+from punt_lux.kernel.checkout import Checkout
+from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
 from punt_lux.service.hooks import emit, handle_session_start
-from punt_lux.service.repo_activation import Checkout
 
 if TYPE_CHECKING:
     from punt_lux.service.doctor_checks import CheckReporter
@@ -38,9 +39,15 @@ class RootCommands:
     @staticmethod
     def session_start() -> None:
         """Return display context without waiting for hook stdin to close."""
-        if Checkout.enabled_at(Path.cwd()) is None:
+        if (checkout := Checkout.find(Path.cwd())) is None:
+            return
+        if not (state := checkout.reported_state()).enabled:
+            if state.unreadable:
+                typer.echo(state.describe(), err=True)
             return
         HookCommands.configure_logging()
+        # A committed marker, or one older than the list, is learned here.
+        EnabledCheckouts.sync(checkout)
         emit(handle_session_start())
 
     @staticmethod
@@ -70,7 +77,7 @@ class RootCommands:
     def doctor(
         socket: str | None = typer.Option(None, "--socket", "-s", help="Socket path"),
         *,
-        host: Literal["claude", "opencode", "both", "none"] = "claude",
+        host: Literal["claude", "opencode", "pi", "both", "none"] = "claude",
         # Accepted for surface parity; verbose/quiet not currently distinguished
         # in this command, and its output has no JSON payload yet.
         json_out: JsonFlag = False,
@@ -140,7 +147,14 @@ class RootCommands:
         from punt_lux.service.doctor_checks import EnvironmentChecks
         from punt_lux.service.opencode_doctor import OpenCodeDoctor
 
+        if host == "pi":
+            from punt_lux.service.pi_doctor import PiDoctor
+
+            PiDoctor(_check).report()
+            return
         if host in ("claude", "both"):
-            EnvironmentChecks(_check, PLUGIN_ID).plugin()
+            claude = EnvironmentChecks(_check, PLUGIN_ID)
+            claude.plugin()
+            claude.wake()
         if host in ("opencode", "both"):
             OpenCodeDoctor(_check).report()

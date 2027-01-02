@@ -8,12 +8,11 @@ display is unreachable (design §6).
 
 from __future__ import annotations
 
-import os
-import socket
 from typing import TYPE_CHECKING, Literal, Protocol, Self, final, runtime_checkable
 
 from punt_lux.hub.display_linkage import DisplayLinkage
 from punt_lux.operations.ports import DirtyMarker
+from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.operations.display_link import (
     ConnectedLinkState,
     DisconnectedLinkState,
@@ -75,7 +74,9 @@ class DisplayLinkOperations:
         look, not just that content is waiting somewhere.
         """
         count = len(self._display.live_scene_ids())
-        host, pid = socket.gethostname(), os.getpid()
+        # The name the Display checks this Hub's certificate against.
+        hub = HubId.current()
+        host, pid = hub.hostname, hub.pid
         linkage = DisplayLinkage.classify(
             connected=self._display_port.is_connected, live_scene_count=count
         )

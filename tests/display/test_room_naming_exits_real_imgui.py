@@ -79,7 +79,7 @@ class _Desk:
     def _session(self, name: str) -> RemoteSession:
         if name not in self._sessions:
             sent = self._sent.setdefault(name, [])
-            session = RemoteSession(name, sent.append)
+            session = RemoteSession(name, sent.append, host="okinos")
             session._phase = RemotePhase.READY  # as after the daemon's snapshot
             self._sessions[name] = session
         return self._sessions[name]

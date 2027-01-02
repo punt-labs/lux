@@ -21,6 +21,7 @@ import subprocess
 from pathlib import Path
 from typing import Literal, Protocol, Self, final, runtime_checkable
 
+from punt_lux.installation.proxy_state import ProxyState
 from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL
 
 __all__ = ["CheckReporter", "EnvironmentChecks"]
@@ -149,6 +150,30 @@ class EnvironmentChecks:
             OPTIONAL,
             "Plugin state unknown — 'claude plugin list' did not answer within "
             f"{_PLUGIN_LIST_TIMEOUT:.0f}s",
+            required=False,
+        )
+
+    def wake(self) -> None:
+        """Report what a click needs before it can wake an idle Claude Code session.
+
+        The launch flag is printed, not checked: Claude Code drops notices
+        without it and tells the sender nothing.
+        """
+        if (state := ProxyState.read()).complaint:
+            self._report(OPTIONAL, state.complaint, required=False)
+        else:
+            self._report(OK, f"mcp-proxy: {state.path}", required=False)
+        self._report(
+            OPTIONAL,
+            "A click wakes Claude Code only when it was started with "
+            f"--dangerously-load-development-channels=plugin:{self._plugin_id}; "
+            "the Hub cannot tell whether it was",
+            required=False,
+        )
+        self._report(
+            OPTIONAL,
+            "If a click still does nothing, run /mcp there and reconnect "
+            "lux and lux-notices",
             required=False,
         )
 

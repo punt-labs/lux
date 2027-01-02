@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.frame_provenance import FrameProvenance
 from punt_lux.wire.model.messages.scene_element_codec import SceneElementCodec
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
@@ -61,6 +62,12 @@ class SceneCodec:
                 ),
                 "frame_scope_label": msg.frame_scope_label,
                 "frame_origin": msg.frame_origin.session or None,
+                "frame_room": msg.frame_room,
+                "launch_seat": msg.launch_seat or None,
+                "frame_provenance": msg.frame_provenance.model_dump()
+                if msg.frame_provenance
+                else None,
+                "worth_a_look": msg.worth_a_look or None,
             }
         )
 
@@ -87,7 +94,19 @@ class SceneCodec:
             frame_owner_facts=cls._parse_owner_facts(d.get("frame_owner_facts")),
             frame_scope_label=cls._parse_scope_label(d.get("frame_scope_label")),
             frame_origin=TerminalOrigin.parse(d.get("frame_origin")),
+            launch_seat=d.get("launch_seat") is True,
+            frame_room=cls._room(d.get("frame_room")),
+            frame_provenance=FrameProvenance.model_validate(d["frame_provenance"])
+            if d.get("frame_provenance") is not None
+            else None,
+            worth_a_look=d.get("worth_a_look") is True,
         )
+
+    @staticmethod
+    def _room(raw: object) -> str | None:
+        if raw is None or isinstance(raw, str):
+            return raw
+        raise ValueError("frame_room must be a Room id or empty")
 
     @staticmethod
     def _require_str(d: dict[str, Any], field: str) -> str:

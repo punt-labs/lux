@@ -18,6 +18,11 @@ _LOGGER = "punt_lux.wire.model.machine_name"
 
 
 @pytest.fixture(autouse=True)
+def quick_host_lookup() -> None:
+    """Leave the real ``getfqdn`` in place: these tests cover the lookup."""
+
+
+@pytest.fixture(autouse=True)
 def _fresh_cache() -> Iterator[None]:
     MachineName.fallback.cache_clear()
     yield
@@ -83,7 +88,7 @@ def test_the_fallback_is_logged_once_at_warning_with_the_name_used(
 
 @pytest.mark.parametrize(
     "fqdn",
-    ["1.0.0.127.in-addr.arpa", "127.0.0.1", "okinos.lan", "Jim's MacBook"],
+    ["127.0.0.1", "okinos.lan", "Jim's MacBook", "in-addr.arpa.example"],
 )
 def test_a_name_the_fqdn_gave_and_a_hub_could_always_declare_is_kept(
     monkeypatch: pytest.MonkeyPatch, fqdn: str
@@ -91,6 +96,19 @@ def test_a_name_the_fqdn_gave_and_a_hub_could_always_declare_is_kept(
     monkeypatch.setattr(socket, "getfqdn", lambda: fqdn)
 
     assert MachineName.resolve() == fqdn
+
+
+@pytest.mark.parametrize(
+    "fqdn",
+    ["1.0.0.127.in-addr.arpa", "1.0.0.127.IN-ADDR.ARPA.", f"1.{'0.' * 31}ip6.arpa"],
+)
+def test_an_address_written_backwards_is_not_the_machines_name(
+    monkeypatch: pytest.MonkeyPatch, fqdn: str
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda: fqdn)
+    _host_named(monkeypatch, "okinos")
+
+    assert MachineName.resolve() == "okinos"
 
 
 def test_a_lookup_that_raises_on_a_long_label_falls_back(
@@ -288,6 +306,18 @@ class TestRememberedName:
         # The file's path is named; its content never reaches the log.
         assert str(path) in line
         assert "bad" not in line.replace(str(path), "")
+
+    def test_a_backwards_address_saved_earlier_is_replaced_at_the_next_start(
+        self, monkeypatch: pytest.MonkeyPatch, path: Path
+    ) -> None:
+        path.write_text("okinos\n1.0.0.127.in-addr.arpa\n", encoding="utf-8")
+        self._lookup_gives(monkeypatch, "1.0.0.127.in-addr.arpa")
+        memory = RememberedName(path)
+
+        MachineName.learn(memory, MachineName.recall(memory))
+
+        assert MachineName.held() == "okinos"
+        assert memory.read("okinos") == "okinos"
 
     def test_no_file_is_nothing_remembered_and_not_worth_a_line(
         self, path: Path, caplog: pytest.LogCaptureFixture

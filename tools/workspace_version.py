@@ -7,15 +7,20 @@ import re
 import tomllib
 from pathlib import Path
 
+_MEMBERS = ("punt-lux-client", "punt-lux-files", "punt-lux-test", "punt-service")
+# The pins each manifest carries, by project directory ("" is the root).
+_PINS = {
+    "": ("punt-lux-client", "punt-service"),
+    "punt-lux-files": ("punt-lux-client", "punt-service"),
+    "punt-lux-test": ("punt-lux-client",),
+}
+
 
 def synchronize(root: Path, version: str | None = None) -> list[Path]:
     """Prepare every manifest before writing any change; leave locking to uv."""
     paths = [
         root / "pyproject.toml",
-        *(
-            root / "packages" / name / "pyproject.toml"
-            for name in ("punt-lux-client", "punt-service")
-        ),
+        *(root / "packages" / name / "pyproject.toml" for name in _MEMBERS),
     ]
     texts = {path: path.read_text() for path in paths}
     projects = {path: tomllib.loads(text)["project"] for path, text in texts.items()}
@@ -34,13 +39,13 @@ def synchronize(root: Path, version: str | None = None) -> list[Path]:
         )
         if count != 1:
             raise ValueError(f"Expected one static project version: {path}")
-        if path == paths[0]:
-            for name in ("punt-lux-client", "punt-service"):
-                text, count = re.subn(
-                    r'"' + name + r'==[^\"]+"', f'"{name}=={target}"', text
-                )
-                if count != 1:
-                    raise ValueError(f"Expected one synchronized pin for {name}")
+        member = "" if path == paths[0] else path.parent.name
+        for name in _PINS.get(member, ()):
+            text, count = re.subn(
+                r'"' + name + r'==[^\"]+"', f'"{name}=={target}"', text
+            )
+            if count != 1:
+                raise ValueError(f"Expected one synchronized pin for {name}: {path}")
         prepared[path] = text
     changed = []
     for path, text in prepared.items():

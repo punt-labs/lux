@@ -25,6 +25,7 @@ from punt_lux.wire.model.elements import (
     ButtonElement,
     CheckboxElement,
     DialogElement,
+    DrawElement,
     PlotElement,
     ProgressElement,
     TableElement,
@@ -79,6 +80,7 @@ def test_element_inspection_reports_resolved_props() -> None:
         "style": None,
         "tooltip": None,
         "color": "",
+        "elide": False,
     }
 
 
@@ -96,8 +98,9 @@ def test_scene_inspection_keeps_elements_array_and_adds_paths() -> None:
 # -- guardrail: resolved_props covers the settable surface ------------------
 
 # Constructor params that are NOT element props: the DI sentinels the ABC
-# injects and the identity field the inspection reports separately.
-_NON_PROP_PARAMS = frozenset({"renderer_factory", "emit", "id"})
+# injects, the identity field the inspection reports separately, and the counter
+# that versions a drawing's replicated region map.
+_NON_PROP_PARAMS = frozenset({"renderer_factory", "emit", "id", "region_revision"})
 
 
 def _constructor_prop_fields(cls: type[Element]) -> set[str]:
@@ -123,8 +126,9 @@ def _setter_fields(cls: type[Element]) -> set[str]:
         DialogElement(id="d1"),
         TreeElement(id="tr1"),
         PlotElement(id="pl1"),
+        DrawElement(id="dr1"),
     ],
-    ids=["text", "button", "checkbox", "dialog", "tree", "plot"],
+    ids=["text", "button", "checkbox", "dialog", "tree", "plot", "draw"],
 )
 def test_resolved_props_covers_the_settable_surface(element: Element) -> None:
     """Every constructor/patch-settable field must appear in resolved_props.
@@ -184,7 +188,13 @@ def test_inspect_scene_resolved_props_read_back_including_defaults() -> None:
         ],
     )
     text_props = _record(resp, "t1")["props"]
-    assert text_props == {"content": "hi", "style": None, "tooltip": None, "color": ""}
+    assert text_props == {
+        "content": "hi",
+        "style": None,
+        "tooltip": None,
+        "color": "",
+        "elide": False,
+    }
 
     # value=False and label="" are defaults the checkbox codec strips from the
     # wire dict; resolved_props must still report them.

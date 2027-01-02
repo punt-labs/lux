@@ -26,11 +26,13 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple, Protocol, Self, final
 
+from punt_lux.client.end_server import EndServer
 from punt_lux.client.facade import LuxClient
+from punt_lux.pty.maintenance_client import MaintenanceClient
+from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.terminal_scenes import TerminalScenes
 from punt_lux.terminal.snapshot import snapshot_version
-from punt_lux.wire.model.client_identity import ClientIdentity
-from punt_lux.wire.operations import OpError
+from punt_lux.wire.operations import OpError, SceneList
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.new_request import NewRequest
@@ -50,6 +52,7 @@ _STARTUP_S = 30.0
 _PROBE_TIMEOUT_S = 1.0
 _LOG_TAIL_LINES = 40
 _HELPER_MODULE = "punt_lux.pty.menu_entry"
+_HELPER_TITLE = "luxd-pty-menu"
 _DAEMON_MAIN = (
     "import sys; from punt_lux.pty.__main__ import PtyEntryPoint; "
     "sys.argv = ['luxd-pty', '--socket', sys.argv[1]]; PtyEntryPoint.main()"
@@ -260,6 +263,11 @@ class Sandbox:
         return self._root / "private" / "pty.sock"
 
     @property
+    def default_socket(self) -> Path:
+        """The socket a daemon under this ``HOME`` takes when none is named."""
+        return self._root / ".punt-labs" / "lux" / "pty" / "luxd-pty.sock"
+
+    @property
     def display_socket(self) -> Path:
         """A display socket nothing listens on; the Hub never spawns a Display."""
         return self._root / "display.sock"
@@ -304,6 +312,7 @@ class Sandbox:
             if not key.startswith("LUX_")
         }
         environment["HOME"] = str(self._root)
+        environment["XDG_RUNTIME_DIR"] = str(self._root)
         environment["LUX_SOCKET"] = str(self.display_socket)
         if hostname is not None:
             environment[HOSTNAME_ENVIRONMENT] = hostname
@@ -338,7 +347,8 @@ class ChildProcess:
     _name: str
     _log: Path
     _process: subprocess.Popen[bytes]
-    __slots__ = ("_log", "_name", "_process")
+    _watchdogs: tuple[subprocess.Popen[bytes], ...]  # none where the kernel does it
+    __slots__ = ("_log", "_name", "_process", "_watchdogs")
 
     def __new__(
         cls, name: str, argv: list[str], environment: dict[str, str], log: Path
@@ -357,8 +367,9 @@ class ChildProcess:
                 start_new_session=True,
                 preexec_fn=cls._die_with_parent if cls._asks_kernel() else None,
             )
+        self._watchdogs = ()
         if not cls._asks_kernel():
-            cls._start_watchdog(self._process.pid)
+            self._watchdogs = (cls._start_watchdog(self._process.pid),)
         return self
 
     @staticmethod
@@ -367,9 +378,9 @@ class ChildProcess:
         return sys.platform == "linux" and not os.environ.get(WATCHDOG_ENVIRONMENT)
 
     @staticmethod
-    def _start_watchdog(child: int) -> None:
+    def _start_watchdog(child: int) -> subprocess.Popen[bytes]:
         """Start a process that kills the child's group once this run is gone."""
-        subprocess.Popen(
+        return subprocess.Popen(
             [
                 sys.executable,
                 "-m",
@@ -436,7 +447,7 @@ class ChildProcess:
         """Send SIGTERM and wait; escalate to SIGKILL when it does not end."""
         self._process.terminate()
         try:
-            self._process.wait(timeout=timeout)
+            self._wait(timeout)
         except subprocess.TimeoutExpired:
             self.kill()
 
@@ -453,7 +464,7 @@ class ChildProcess:
         """
         self._process.terminate()
         try:
-            status = self._process.wait(timeout=timeout)
+            status = self._wait(timeout)
         except subprocess.TimeoutExpired:
             self.kill()
             raise AssertionError(
@@ -474,7 +485,15 @@ class ChildProcess:
         """SIGKILL the process and wait for it; an ended process is left alone."""
         self._process.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
-            self._process.wait(timeout=10)
+            self._wait(10)
+
+    def _wait(self, timeout: float) -> int:
+        """Collect the process and then its watchdog; return its exit status."""
+        status = self._process.wait(timeout=timeout)
+        for watchdog in self._watchdogs:
+            watchdog.kill()
+            watchdog.wait()
+        return status
 
 
 @final
@@ -615,20 +634,27 @@ class HubProcess:
     _child: ChildProcess
     __slots__ = ("_child", "_sandbox")
 
-    def __new__(cls, sandbox: Sandbox, extra_environment: Mapping[str, str]) -> Self:
+    def __new__(
+        cls,
+        sandbox: Sandbox,
+        extra_environment: Mapping[str, str],
+        *,
+        port: int = 0,
+        label: str = "hub",
+    ) -> Self:
         """Start a Hub whose environment is the sandbox's plus ``extra_environment``."""
         self = super().__new__(cls)
         self._sandbox = sandbox
         environment = {**sandbox.environment(), **extra_environment}
         code = (
             "import sys; from punt_lux.hub.luxd import main; "
-            "sys.argv = ['luxd-hub', '--port', '0']; main()"
+            f"sys.argv = ['luxd-hub', '--port', '{port}']; main()"
         )
         self._child = ChildProcess(
             "luxd-hub",
             [sys.executable, "-c", code],
             environment,
-            sandbox.log_for("hub"),
+            sandbox.log_for(label),
         )
         return self
 
@@ -643,6 +669,11 @@ class HubProcess:
         return cls(sandbox, {GRACE_ENVIRONMENT: str(seconds)})
 
     @property
+    def pid(self) -> int:
+        """The Hub's process id."""
+        return self._child.pid
+
+    @property
     def _port_file(self) -> Path:
         return self._sandbox.home / ".punt-labs" / "lux" / "hub.port"
 
@@ -651,6 +682,20 @@ class HubProcess:
         self._child.wait_for(
             lambda: port_published(self._port_file), "luxd-hub publishing its port"
         )
+
+    def wait_serving(self, port: int) -> None:
+        """Block until the Hub accepts on ``port``, whoever's port is published."""
+
+        def _accepts() -> bool:
+            with socket.socket() as probe:
+                probe.settimeout(_PROBE_TIMEOUT_S)
+                return probe.connect_ex(("127.0.0.1", port)) == 0
+
+        self._child.wait_for(_accepts, f"{port} accepting connections")
+
+    def kill(self) -> None:
+        """SIGKILL the Hub, so it removes none of its files."""
+        self._child.kill()
 
     def stop(self) -> None:
         """Stop the Hub, and check it ended."""
@@ -664,7 +709,8 @@ class DaemonProcess:
     _sandbox: Sandbox
     _child: ChildProcess
     _family: ProcessFamily
-    __slots__ = ("_child", "_family", "_sandbox")
+    _socket: Path
+    __slots__ = ("_child", "_family", "_sandbox", "_socket")
 
     def __new__(
         cls,
@@ -673,6 +719,8 @@ class DaemonProcess:
         hostname: str | None,
         label: str,
         unnamed: bool = False,
+        menu: bool = True,
+        default_socket: bool = False,
     ) -> Self:
         """Start a daemon and wait for it to accept connections.
 
@@ -682,11 +730,19 @@ class DaemonProcess:
         """
         self = super().__new__(cls)
         self._sandbox = sandbox
-        sandbox.daemon_socket.parent.mkdir(mode=0o700, exist_ok=True)
+        self._socket = (
+            sandbox.default_socket if default_socket else sandbox.daemon_socket
+        )
+        self._socket.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        environment = sandbox.environment(
+            hostname=hostname, quiet_shell=True, unnamed=unnamed
+        )
+        if not menu:
+            environment["LUX_PTY_NO_MENU"] = "1"
         self._child = ChildProcess(
             f"luxd-pty {label}",
-            [sys.executable, "-c", _DAEMON_MAIN, str(sandbox.daemon_socket)],
-            sandbox.environment(hostname=hostname, quiet_shell=True, unnamed=unnamed),
+            [sys.executable, "-c", _DAEMON_MAIN, str(self._socket)],
+            environment,
             sandbox.log_for(f"daemon-{label}"),
         )
         self._family = ProcessFamily(self._child, ProcessGuard())
@@ -716,7 +772,7 @@ class DaemonProcess:
         A killed daemon leaves its socket file behind, so the file's existence
         says nothing about the new instance.
         """
-        return accepts_connections(self._sandbox.daemon_socket)
+        return accepts_connections(self._socket)
 
     def open_terminal(self) -> str:
         """Start a shell that reads no startup file; return its session id.
@@ -726,7 +782,7 @@ class DaemonProcess:
                 session would be running the account's own login shell.
         """
         before = self.shell_pids()
-        client = WireClient(self._sandbox.daemon_socket)
+        client = WireClient(self._socket)
         try:
             hello = HelloRequest(1, WIRE_VERSION, snapshot_version())
             assert isinstance(client.request(hello), SuccessReply)
@@ -761,27 +817,19 @@ class DaemonProcess:
     def helper_pids(self) -> tuple[int, ...]:
         """Return the pids of this daemon's menu helper.
 
-        A helper is a process run as ``-m punt_lux.pty.menu_entry <daemon pid>``:
-        the module and the last argument are matched whole, so a daemon whose pid
-        is a prefix of another's never claims the other's helper.
+        A child shows as its module until it has named itself.
         """
         listing = subprocess.run(
-            ["/bin/ps", "-axww", "-o", "pid=,command="],
+            ["/bin/ps", "-axww", "-o", "ppid=,pid=,command="],
             capture_output=True,
             text=True,
             check=True,
         ).stdout
         found: list[int] = []
         for line in listing.splitlines():
-            pid, _, command = line.strip().partition(" ")
-            words = command.split()
-            is_helper = (
-                "-m" in words
-                and words[words.index("-m") + 1 : words.index("-m") + 2]
-                == [_HELPER_MODULE]
-                and words[-1] == str(self._child.pid)
-            )
-            if is_helper:
+            parent, pid, *words = line.split()
+            is_helper = _HELPER_MODULE in words or _HELPER_TITLE in words
+            if int(parent) == self._child.pid and is_helper:
                 found.append(int(pid))
         return tuple(found)
 
@@ -816,7 +864,8 @@ class DaemonProcess:
         self._child.kill()
         self._family.signal_seen(helpers, signal.SIGKILL)
         assert wait_until(
-            lambda: self._child.has_exited() and not self.helper_pids(), 10.0
+            lambda: self._child.has_exited() and not any(map(_is_alive, helpers)),
+            10.0,
         ), self._child.describe(f"daemon or helper {helpers} survived SIGKILL")
 
     def reap(self) -> tuple[int, ...]:
@@ -865,23 +914,46 @@ def reap_all(owners: Iterable[Reapable]) -> ReapReport:
 class HubWindows:
     """The terminal windows and sessions a running Hub holds, read over REST."""
 
-    _client: LuxClient
+    _clients: tuple[LuxClient, ...]
     _scenes: TerminalScenes
-    __slots__ = ("_client", "_scenes")
+    __slots__ = ("_clients", "_scenes")
 
-    def __new__(cls) -> Self:
-        """Observe the Hub whose state directory ``HOME`` names."""
+    def __new__(
+        cls, listening: Path, *others: Path, hosts: tuple[str, ...] = ()
+    ) -> Self:
+        """Read each named service's own inventory, including any simulated hosts."""
         self = super().__new__(cls)
-        self._client = LuxClient.for_identity(
-            ClientIdentity(kind="cli", name="restart-observer", repo="/restart")
+        self._clients = tuple(
+            client
+            for path in (listening, *others)
+            for client in cls._observers(path, hosts)
         )
         self._scenes = TerminalScenes()
         return self
 
+    @staticmethod
+    def _observers(listening: Path, hosts: tuple[str, ...]) -> Iterable[LuxClient]:
+        """Use the helper's socket identity and the current Hub's maintenance key."""
+        local = TerminalClients(EndServer(None), listening).client()
+        yield local
+        for host in hosts:
+            if host != local.identity.host:
+                identity = local.identity.model_copy(update={"host": host})
+                yield MaintenanceClient.connect(identity)
+
+    async def _inventory(self) -> SceneList:
+        """Read each test helper's windows without renewing its lease."""
+        results = await asyncio.gather(*(c.scene.ls() for c in self._clients))
+        windows = SceneList(scenes=[], frames=[])
+        for result in results:
+            assert not isinstance(result, OpError), result
+            windows.scenes.extend(result.scenes)
+            windows.frames.extend(result.frames)
+        return windows
+
     def sessions(self) -> frozenset[str]:
         """Return the session ids of the terminal windows the Hub holds."""
-        result = asyncio.run(self._client.scene.ls())
-        assert not isinstance(result, OpError), result
+        result = asyncio.run(self._inventory())
         return frozenset(
             self._scenes.session_of(scene.local_id)
             for scene in result.scenes
@@ -890,8 +962,7 @@ class HubWindows:
 
     def titles(self) -> list[str]:
         """Return the title of every terminal window frame the Hub holds."""
-        result = asyncio.run(self._client.scene.ls())
-        assert not isinstance(result, OpError), result
+        result = asyncio.run(self._inventory())
         terminal = {
             scene.scene_id
             for scene in result.scenes
@@ -909,8 +980,7 @@ class HubWindows:
         The owner is the helper session that wrote the window, so this is the
         identity of the helper that actually opened it.
         """
-        result = asyncio.run(self._client.scene.ls())
-        assert not isinstance(result, OpError), result
+        result = asyncio.run(self._inventory())
         return frozenset(
             owner.identity.host
             for scene in result.scenes

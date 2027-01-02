@@ -25,7 +25,21 @@ from punt_lux.display.renderers.draw_element_renderer import DrawElementRenderer
 from punt_lux.wire.model.elements.draw import DrawElement
 
 
+def test_failed_paint_restores_the_outer_clip(monkeypatch: pytest.MonkeyPatch) -> None:
+    api = MagicMock()
+    draw_list = api.get_window_draw_list.return_value
+    draw_list.add_rect_filled.side_effect = RuntimeError("paint failed")
+    monkeypatch.setattr("punt_lux.display.renderers.draw_element_renderer.imgui", api)
+    with pytest.raises(RuntimeError, match="paint failed"):
+        DrawElementRenderer().render(DrawElement(id="board", bg_color="#123456"))
+    draw_list.pop_clip_rect.assert_called_once_with()
+
+
 class TestParseColor:
+    def test_invalid_channels_fall_back_to_white(self) -> None:
+        assert DrawElementRenderer._parse_color([256, 0, 0]) == (255, 255, 255, 255)
+        assert DrawElementRenderer._parse_color([-1, 0, 1]) == (255, 255, 255, 255)
+
     def test_hex_rgb(self) -> None:
         assert DrawElementRenderer._parse_color("#FF8000") == (255, 128, 0, 255)
 

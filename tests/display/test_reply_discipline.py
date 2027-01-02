@@ -1,21 +1,24 @@
 """The display answers every request once, in order, or ends the connection.
 
-The Hub matches an accept, a pong and a query response to its request by position and
-order, with no request id. That holds only if the display never drops a reply on a
-connection it keeps. These tests drive a real connection thread over a real socket,
-with a render loop answering the questions only it can, and pin that discipline for
-every reply: for a Hub that reads, every request is answered once, in order. The
-other half -- a reply that cannot be sent before its deadline ends the connection, and
-the Hub redials -- is pinned where the bytes are written, in
-``tests/display/connection/test_client_writer.py`` and ``test_client_connection.py``.
+The Hub matches an accept to its frame by position, and a pong and a query response by
+what they echo. An accept is only sound if the display never drops one on a connection
+it keeps, and a query is answered unless its sender has asked again. These tests
+drive a real connection thread over a real socket, with a render loop answering the
+questions only it can, and pin that discipline: for a Hub that reads, every request
+still wanted is answered once, in order. The other half -- a reply that cannot be sent
+before its deadline ends the connection, and the Hub redials -- is pinned where the
+bytes are written, in ``tests/display/connection/test_client_writer.py`` and
+``test_client_connection.py``.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import pytest
 
+from punt_lux.display.connection.raw_frame import RawFrame
 from punt_lux.wire.model import (
     AcceptedMessage,
     ConnectMessage,
@@ -36,7 +39,8 @@ if TYPE_CHECKING:
 
     from punt_lux.wire.model import Message
 
-_SCREENSHOT = QueryRequest(method="screenshot")
+_READ = "punt_lux.display.screenshot_queue.ScreenshotQueue._capture"
+
 _STUB = HubId.stub().wire_token
 _WAIT_SECONDS = 3.0
 _QUIET_SECONDS = 0.3
@@ -102,14 +106,14 @@ class TestAHubThatReads:
         self, display: RenderedDisplay
     ) -> None:
         peer = display.hub()
-        peer.send(QueryRequest(method="list_scenes"))
-        peer.send(QueryRequest(method="list_scenes"))
+        peer.send(QueryRequest(id=1, method="list_scenes"))
+        peer.send(QueryRequest(id=2, method="list_scenes"))
 
         got = display.collect(peer, _count(QueryResponse)(2))
         extra = display.settle(peer)  # nothing more may follow
 
         responses = [m for m in got + extra if isinstance(m, QueryResponse)]
-        assert len(responses) == 2
+        assert [m.id for m in responses] == [1, 2]
 
     def test_a_ready_message_reaches_a_client_that_reads(
         self, display: RenderedDisplay
@@ -132,34 +136,22 @@ class TestAHubThatReads:
         assert "refused" not in display.loop._scenes.scene_ids()
 
 
-class TestAScreenshotIsNeverOverwritten:
-    def test_a_second_request_while_one_waits_for_the_swap_is_answered_with_an_error(
+class TestAScreenshotTheHubGaveUpOn:
+    def test_only_the_later_request_is_answered_and_under_its_own_number(
         self, display: RenderedDisplay
     ) -> None:
         peer = display.hub()
-        peer.send(_SCREENSHOT)
-        peer.send(_SCREENSHOT)
+        peer.send(QueryRequest(id=1, method="screenshot", params={"room_id": "blue"}))
+        peer.send(QueryRequest(id=2, method="screenshot", params={"room_id": "blue"}))
+        early = display.settle(peer)  # nothing is painted, so nothing is answered
 
-        got = display.collect(peer, _count(QueryResponse)(1))
+        with patch(_READ, return_value=RawFrame(4, 2, bytes(32)).labelled(1, "Blue")):
+            display.swap()
+        got = early + display.collect(peer, _count(QueryResponse)(1))
+        got += display.settle(peer)
 
         answered = [m for m in got if isinstance(m, QueryResponse)]
-        assert len(answered) == 1, "the superseded request is answered at once"
-        assert answered[0].error is not None
-
-    def test_the_first_request_is_still_answered_after_the_swap(
-        self, display: RenderedDisplay
-    ) -> None:
-        peer = display.hub()
-        peer.send(_SCREENSHOT)
-        peer.send(_SCREENSHOT)
-        display.collect(peer, _count(QueryResponse)(1))
-
-        display.swap()
-        got = display.collect(peer, _count(QueryResponse)(1))
-
-        assert len([m for m in got if isinstance(m, QueryResponse)]) == 1, (
-            "one reply per request, none dropped"
-        )
+        assert [(m.id, m.error) for m in answered] == [(2, None)]
 
 
 class TestAnInteractionIsNotAReply:

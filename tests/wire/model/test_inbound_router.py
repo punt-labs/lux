@@ -166,7 +166,7 @@ class TestReplies:
 
         router.route(generation, AcceptedMessage(seq=1))
         router.route(generation, PongMessage(ts=1.0))
-        router.route(generation, QueryResponse(method="m"))
+        router.route(generation, QueryResponse(id=1, method="m"))
 
         assert generation.unaccepted == 0
 
@@ -186,13 +186,13 @@ class TestReplies:
     ) -> None:
         router = InboundRouter(InteractionHandlers())
         ping = generation.send_ping(1.0)
-        query = generation.send_query(QueryRequest(method="m"))
+        query = generation.send_query(QueryRequest(id=1, method="m"))
 
-        router.route(generation, QueryResponse(method="m"))
+        router.route(generation, QueryResponse(id=1, method="m"))
         router.route(generation, PongMessage(ts=1.0))
 
         assert generation.await_reply(ping, 0.0) == PongMessage(ts=1.0)
-        assert generation.await_reply(query, 0.0) == QueryResponse(method="m")
+        assert generation.await_reply(query, 0.0) == QueryResponse(id=1, method="m")
 
 
 class TestUnroutableMessages:

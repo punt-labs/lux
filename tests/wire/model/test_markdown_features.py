@@ -45,6 +45,8 @@ _FULL: dict[str, object] = {
     "sources": {"files_root": "/srv/docs", "image_urls": True},
     "fenced": ["csv", "tsv"],
     "selectable": False,
+    "fill": True,
+    "start_line": 40,
     "sizes": {
         "regular_size": 18,
         "header_size_factors": [2, 1.8, 1.6, 1.4, 1.2, 1],
@@ -197,6 +199,8 @@ def test_resolved_props_read_back_every_option_including_defaults() -> None:
     assert cast("dict[str, object]", props["sources"]) == {
         "files_root": "",
         "image_urls": False,
+        "hidden": True,
+        "base": "",
     }
 
 
@@ -311,3 +315,115 @@ def test_a_files_root_beside_the_home_directory_is_accepted(
     monkeypatch.setenv("HOME", str(home))
     docs = tmp_path / "srv" / "docs"
     assert MarkdownSources(files_root=str(docs)).files_root == str(docs)
+
+
+def test_fill_round_trips() -> None:
+    elem = _round_trip(_wire(fill=True))
+
+    assert elem.features.fill is True
+    assert elem.to_dict() == _wire(fill=True)
+
+
+def test_fill_that_is_off_is_not_encoded() -> None:
+    assert MarkdownElement.from_dict(_wire(fill=False)).to_dict() == _wire()
+
+
+def test_fill_that_is_not_a_boolean_is_refused() -> None:
+    with pytest.raises(ValueError, match="'fill' must be a boolean"):
+        MarkdownElement.from_dict(_wire(fill="yes"))
+
+
+def test_a_patch_switches_fill() -> None:
+    elem = MarkdownElement(id="a", content="x")
+
+    elem.apply_patch({"fill": True})
+
+    assert elem.features.fill is True
+
+
+def test_a_document_start_round_trips() -> None:
+    wire = _wire(document={"start_at": "part-2"})
+    assert MarkdownElement.from_dict(wire).to_dict() == wire
+
+
+@pytest.mark.parametrize(
+    ("extra", "said"),
+    [
+        ({"start_at": "a"}, "needs a document"),
+        ({"fold": {}, "start_at": "a"}, "needs a document"),
+        ({"fold": {"start_at": "a"}}, "'fold' has no option 'start_at'"),
+        ({"document": {"start_at": 3}}, "'document.start_at' must be a string"),
+    ],
+)
+def test_a_start_outside_a_document_is_refused(
+    extra: dict[str, object], said: str
+) -> None:
+    with pytest.raises(ValueError, match=said):
+        MarkdownElement.from_dict(_wire(**extra))
+
+
+def test_a_start_line_is_said_and_left_out_when_absent() -> None:
+    elem = MarkdownElement.from_dict(_wire(fill=True, start_line=12))
+
+    assert elem.resolved_props()["start_line"] == 12
+    assert elem.to_dict() == _wire(fill=True, start_line=12)
+    assert MarkdownElement.from_dict(_wire(start_line=0)).to_dict() == _wire()
+
+
+_NEEDS_FILL = "'start_line' needs a listing that fills: add 'fill': true"
+
+
+@pytest.mark.parametrize("extra", [{}, {"fill": False}], ids=["absent", "false"])
+def test_a_start_line_without_fill_is_refused(extra: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match=_NEEDS_FILL):
+        MarkdownElement.from_dict(_wire(start_line=5, **extra))
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [{"start_line": 5, "fill": True}, {"fill": True, "start_line": 5}],
+    ids=["line-first", "fill-first"],
+)
+def test_a_patch_sets_line_and_fill_in_either_order(patch: dict[str, object]) -> None:
+    elem = MarkdownElement.from_dict(_wire())
+
+    elem.apply_patch(patch)
+
+    assert (elem.features.start_line, elem.features.fill) == (5, True)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [{"start_line": 0, "fill": False}, {"fill": False, "start_line": 0}],
+    ids=["line-first", "fill-first"],
+)
+def test_a_patch_clears_line_and_fill_in_either_order(
+    patch: dict[str, object],
+) -> None:
+    elem = MarkdownElement.from_dict(_wire(fill=True, start_line=5))
+
+    elem.apply_patch(patch)
+
+    assert (elem.features.start_line, elem.features.fill) == (0, False)
+
+
+@pytest.mark.parametrize(
+    ("start", "patch"),
+    [({}, {"start_line": 5}), ({"fill": True, "start_line": 5}, {"fill": False})],
+    ids=["line-alone", "fill-removed"],
+)
+def test_a_patch_that_leaves_a_line_without_fill_changes_nothing(
+    start: dict[str, object], patch: dict[str, object]
+) -> None:
+    elem = MarkdownElement.from_dict(_wire(**start))
+
+    with pytest.raises(ValueError, match=_NEEDS_FILL):
+        elem.apply_patch(patch)
+
+    assert elem.to_dict() == _wire(**start)
+
+
+@pytest.mark.parametrize("value", [-1, True, "12", 1.5])
+def test_a_start_line_that_is_not_a_line_is_refused(value: object) -> None:
+    with pytest.raises(ValueError, match="'start_line' must be"):
+        MarkdownElement.from_dict(_wire(start_line=value))

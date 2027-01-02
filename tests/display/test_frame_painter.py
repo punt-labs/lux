@@ -37,6 +37,9 @@ class _Placement:
     def item_width(self, *_args: object) -> Any:
         return nullcontext()
 
+    def content_clip(self, *_args: object) -> Any:
+        return nullcontext()
+
     def paint_name(self, _frame: object, _imgui: object, title: str) -> None:
         self._order.append("name")
         self.names.append(title)
@@ -58,9 +61,6 @@ class _Imgui:
 
     def is_window_hovered(self, _flags: int) -> bool:
         return True
-
-    def is_window_docked(self) -> bool:
-        return False
 
     def get_mouse_pos(self) -> Any:
         return SimpleNamespace(x=30.0, y=40.0)

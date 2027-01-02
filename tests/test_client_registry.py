@@ -16,17 +16,21 @@ from typing import TYPE_CHECKING, Self
 
 import pytest
 
+from punt_lux.hub import clients
 from punt_lux.hub.clients import ClientRegistry
-from punt_lux.hub.display_link import DisplayLink
+from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.hub.reconnect_wait import ReconnectWait
 from punt_lux.kernel.client_host import UNOBSERVED
+from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.scope import Scope
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+
+    from punt_lux.hub.display_dialer import DisplayDialer
 
 
 class _FakeClient:
@@ -149,10 +153,15 @@ class TestTheClientIsMadeOnce:
     ) -> None:
         fake = _FakeClient()
 
-        def to_socket(_cls: type[DisplayLink], /, **_options: object) -> _FakeClient:
+        from punt_lux.hub import hub_display
+
+        def make_link(
+            _dialer: DisplayDialer, *, connected: Callable[[str], None]
+        ) -> _FakeClient:
+            assert connected == hub_display.rooms.connected
             return fake
 
-        monkeypatch.setattr(DisplayLink, "to_socket", classmethod(to_socket))
+        monkeypatch.setattr(clients, "DisplayLink", make_link)
         registry = ClientRegistry()
 
         registry.asks()
@@ -556,17 +565,14 @@ def test_the_hubs_dialer_never_auto_spawns_the_display(
 ) -> None:
     """``DisplayPaths.reap_unless`` redials under the spawn lock; auto-spawn would
     take that lock a second time, on a new descriptor, and block on itself."""
-    seen: list[dict[str, object]] = []
 
-    def to_socket(_cls: type[DisplayLink], /, **options: object) -> _FakeClient:
-        seen.append(options)
-        return _FakeClient()
+    def unexpected_spawn(_paths: DisplayPaths, _timeout: float) -> None:
+        pytest.fail("Hub must not spawn a Display when the socket is missing")
 
-    monkeypatch.setattr(DisplayLink, "to_socket", classmethod(to_socket))
+    monkeypatch.setattr(DisplayPaths, "ensure", unexpected_spawn)
+    monkeypatch.setenv("LUX_SOCKET", "/nonexistent/display.sock")
     registry = ClientRegistry()
     registry.attach_replicator(_FakeMarker())
 
-    registry.asks()
-
-    assert seen
-    assert all(options["auto_spawn"] is False for options in seen)
+    with pytest.raises(DisplayNotConnectedError, match="Cannot connect to display"):
+        registry.asks()

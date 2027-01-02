@@ -62,6 +62,14 @@ class MarkdownContent:
         """Return this content with the ``selectable`` feature replaced."""
         return replace(self, features=self.features.with_selectable(value))
 
+    def with_fill(self, value: object) -> Self:
+        """Return this content with the ``fill`` feature replaced."""
+        return replace(self, features=self.features.with_fill(value))
+
+    def with_start_line(self, value: object) -> Self:
+        """Return this content with the ``start_line`` feature replaced."""
+        return replace(self, features=self.features.with_start_line(value))
+
     def with_sizes(self, value: object) -> Self:
         """Return this content with the ``sizes`` feature replaced."""
         return replace(self, features=self.features.with_sizes(value))

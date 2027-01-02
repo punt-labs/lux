@@ -4,7 +4,7 @@
 % FIDELITY VARIANT of docs/specs/topic_recv_wait.tex: Close discards the queue and marks the inbox closed but does not end the
 % parked waits, so a parked wait outlives its session. Violates I5.
 % The negation of the named invariant must be reachable here (see
-% scripts/verify_topic_recv_wait_model.sh).
+% scripts/models/verify_topic_recv_wait_model.sh).
 %
 % A Z specification of the Agent Subscribe inbox's parked waits: what a
 % bounded topic_recv wait owns while it is parked, and what each of publish,
@@ -28,7 +28,7 @@
 % drain_inbox, ensure_writer), operations/pubsub.py (receive).
 %
 % Type-check:  fuzz docs/specs/topic_recv_wait.tex
-% Model-check: scripts/verify_topic_recv_wait_model.sh
+% Model-check: scripts/models/verify_topic_recv_wait_model.sh
 %
 \documentclass[a4paper,10pt]{article}
 \usepackage[margin=1in]{geometry}
@@ -462,7 +462,7 @@ selfLost' = selfLost \land fired' = fired
 
 \begin{verbatim}
   fuzz docs/specs/topic_recv_wait.tex
-  scripts/verify_topic_recv_wait_model.sh
+  scripts/models/verify_topic_recv_wait_model.sh
 \end{verbatim}
 
 \end{document}

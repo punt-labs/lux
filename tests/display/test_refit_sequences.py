@@ -92,8 +92,6 @@ class _History:
     def _open(self, points: float) -> None:
         self._desk = self._start()
         io = imgui.get_io()
-        # A drop over ImGui's own headless debug window would dock the frame.
-        io.config_docking_with_shift = True
         io.mouse_double_click_time = 0.0  # drags follow each other in a few passes
         io.display_size = imgui.ImVec2(*_WINDOWS[self._window])
         self._desk.paint(3)

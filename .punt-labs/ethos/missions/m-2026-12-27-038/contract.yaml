@@ -1,0 +1,147 @@
+mission_id: m-2026-12-27-038
+status: closed
+type: implement
+created_at: "2026-12-27T18:40:20Z"
+updated_at: "2026-12-27T19:22:45Z"
+closed_at: "2026-12-27T19:22:45Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T18:40:20Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2378
+write_set:
+    - packages/punt-lux-files/
+    - tests/files/
+success_criteria:
+    - On a real Hub in a test, with no agent, choosing the menu entry shows README.md, and following its User Guide link shows docs/user-guide.md
+    - Back and Forward show the earlier and later file, and a refused link shows the design's words and leaves the page and history alone
+    - A closed frame stays closed across a daemon restart, and an open one returns on the same file after a daemon restart and after a Hub restart
+    - Enabling a checkout adds its entry and disabling it removes the entry and frame, without a restart
+    - A slow file read does not end the connection, and clicks are handled in order
+    - Demo stack pictures of the tree with README, a followed link and a refusal, each read back and judged as a user would
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: f027b083644facebfcc36e0abd48cfa6
+          round: 1
+          created_at: "2026-12-27T19:12:05Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2378, second part of step 6 of the approved design
+    docs/architecture/repo-files.md: FilesDaemon and RepositoryBrowser. Read that document in
+    full first. "What the person sees" to "Closing, restarts, outages", "One daemon, one
+    connection", "After a reconnect" and "Which checkouts" are the specification. The operator
+    approved it on 2026-12-27.
+
+    Worktree: .claude/worktrees/repo-files, branch feat/repo-files. RootedFiles,
+    EnabledCheckouts, FolderTree, Page, History, LinkTarget and BrowserState exist; use them.
+
+    BUILD in packages/punt-lux-files:
+    - RepositoryBrowser: one checkout. Its frame, open folders, selection, history, refusals.
+    - FilesDaemon: one connection, a menu entry per enabled checkout, routing each click.
+    - A lux-files command with one verb that runs the daemon in the foreground.
+    Model the connection on punt_lux.pty.menu_listener.TerminalMenu, which listens with
+    LuxClient.listener. The package may import punt-lux-client and punt-service only.
+
+    BEHAVIOUR TO GET RIGHT
+    - One click at a time, on a worker thread. A slow read never blocks the keepalive.
+    - A tree click goes through LinkTarget.from_path, a link through LinkTarget. A bare
+      #heading is the Display's and is never followed by the daemon.
+    - A refusal shows its words in amber and moves neither the page nor the history.
+    - A window the person closed stays closed until they choose the entry. One left open comes
+      back after Files or the Hub restarts, on the same file.
+    - The Hub being away, for any length of time, never ends the daemon.
+    - BrowserState raises OSError when its file cannot be read or written. Log it, keep the
+      person's choice in memory, and carry on. Never overwrite a file that failed to read.
+    - A checkout that is disabled or deleted loses its entry and frame within a few seconds.
+    - No file name, path or content from a repository goes into a log above DEBUG.
+
+    NOT IN THIS MISSION, and no stubs: the installer and service registration, the
+    side-by-side split, the tree's filter option, markdown's fill option, PROTOCOL_VERSION.
+    Compose the frame in one method. Until the split exists use a plain group with
+    layout="columns" there, and say in your result which lines the split and filter change.
+    A log sink: use the shared Lux log if a package you may import provides it. If none does,
+    log to stderr and say so in the result.
+
+    SAFETY. The operator's real Lux runs on this machine, with its Hub on port 8430. Never
+    connect to it, never write under the real home folder. Tests use a temporary home. Look at
+    your work only on your own demo stack, started from this worktree with
+    --state .tmp/files-demo.json, and give the daemon that stack's address and home.
+    Run cd as its own call, then TMPDIR=/tmp nice uv run --frozen --extra display pytest ...
+    or TMPDIR=/tmp nice make .... Never env ... or make -C. Keep shell commands short.
+    Do not run uv lock. Do not run probcli or any model check.
+
+    READ FIRST: DESIGN.md DES-063, DES-109, DES-117, DES-122, DES-124, DES-133 and DES-137.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

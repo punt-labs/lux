@@ -45,13 +45,17 @@ class _Port:
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()
 
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """These tests' frames are terminals: each takes the keys as it arrives."""
+        return True
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
 
     def terminal_of(self, frame: HubScopedKey) -> None:
         """No fake frame is a terminal."""
 
-    def rename(self, session: str, label: str, answer: object) -> None:
+    def rename(self, terminal: HubScopedKey, label: str, answer: object) -> None:
         """Nothing is renamed here."""
 
     def retitle(self, frame: HubScopedKey, title: str) -> None:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Self
 from unittest.mock import MagicMock
 
@@ -18,14 +17,22 @@ from punt_lux.display.connection.delivery_report import (
     InteractionOutcome,
 )
 from punt_lux.display.connection.inbox import Inbox
-from punt_lux.display.connection.link_requests import TerminalWanted
+from punt_lux.display.connection.link_requests import (
+    HubTerminalRequest,
+    TerminalWanted,
+)
 from punt_lux.display.connection.outbound import Interaction, Reply, Stop
 from punt_lux.display.connection.outbox import Outbox
 from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.display.connection.raw_frame import RawFrame
 from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
 from punt_lux.display.connection.wake_gate import WakeGate
-from punt_lux.wire.model import Message, PongMessage, RemoteEventHandlerInvocation
+from punt_lux.wire.model import (
+    Message,
+    PongMessage,
+    QueryRequest,
+    RemoteEventHandlerInvocation,
+)
 from tests.display.connection.connection_harness import (
     HUB,
 )
@@ -170,15 +177,16 @@ def test_a_failing_offer_propagates(setup: _Setup) -> None:
 
 
 def test_a_terminal_request_goes_to_the_terminal_link(setup: _Setup) -> None:
-    request = TerminalWanted(4)
+    request = HubTerminalRequest(HUB, TerminalWanted(4))
     setup.outbox.post(request)
     setup.applier.apply(0.0)
     setup.terminal.apply.assert_called_once_with(request)
 
 
-def test_a_captured_screenshot_goes_to_the_screenshot_writer(setup: _Setup) -> None:
+def test_a_captured_screenshot_goes_to_the_screenshot_encoder(setup: _Setup) -> None:
+    asked = QueryRequest(id=1, method="screenshot")
     captured = ScreenshotCaptured(
-        ClientGeneration(1), RawFrame(1, 1, bytes(4)), Path("shots")
+        ClientGeneration(1), asked, RawFrame(1, 1, bytes(4)).labelled(1, "Blue")
     )
     setup.outbox.post(captured)
     setup.applier.apply(0.0)

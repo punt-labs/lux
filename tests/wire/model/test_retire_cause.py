@@ -3,7 +3,7 @@
 A dial the display ended (it closed the stream, a write failed on a reset or wedged
 socket, it sent a frame that cannot be decoded) reports a plain
 ``ConnectionClosedError``, which a sender may blame on what it was sending. A dial
-the Hub ended (a query that timed out, a reply out of order, its own close) reports
+the Hub ended (a reply nobody was owed, its own close) reports
 ``HubRetiredError``, which blames nothing. A link that was never opened reports
 ``DisplayNotConnectedError``. The cause outlives the dial: a request made after the
 reader retired the dial still learns who ended it, so a crash is attributed to the
@@ -158,13 +158,6 @@ class TestADialTheDisplayEnded:
 
 
 class TestADialTheHubEnded:
-    def test_a_query_that_timed_out(self, display: Display) -> None:
-        link = _linked(display)
-
-        assert link.desk.asks().query("m", timeout=0.1) is None
-
-        assert isinstance(_next_request_error(link), HubRetiredError)
-
     def test_a_reply_nobody_was_owed(self, display: Display) -> None:
         link = _linked(display)
 
@@ -382,7 +375,7 @@ class _SwitchedDialer:
 class _NoLifecycle:
     __slots__ = ()
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+    def reap_unless(self, abandon: Callable[[int], bool], timeout: float = 2.0) -> bool:
         """Nothing to kill: the display only closed its end."""
         return False
 
@@ -632,7 +625,7 @@ class TestADeathTheHubEndedChargesNothing:
         writing = Call(lambda: rig.sender.push(batch))
         time.sleep(0.3)  # the peer reads nothing: the write is wedged in sendall
 
-        rig.registry.drop(dial)  # a query timeout, say: the Hub's own retire
+        rig.registry.drop(dial)  # the Hub's own retire
 
         assert writing.wait()
         failure = writing.error
@@ -804,9 +797,10 @@ class TestAnUnackedProbeIsTheDisplaysEnd:
     ) -> None:
         monkeypatch.setattr(batch_sender, "_PROBE_TIMEOUT_SECONDS", 0.2)
         # The Display serves handshakes but acks nothing. A first such verdict is
-        # forgiven as late; with the limit at one it is judged gone, and its death
-        # stands, which is what this proves.
+        # forgiven as late; with the limit at one and no grace it is judged gone, and
+        # its death stands, which is what this proves.
         monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_VERDICT_LIMIT", 1)
+        monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_GRACE_SECONDS", 0.0)
         rig = _rig(display, {"s1": "x"})  # no responder: nothing is ever acked
         rig.attribution.count_death(frozenset())  # isolation mode
 

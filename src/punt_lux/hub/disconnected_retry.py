@@ -2,8 +2,8 @@
 
 The one thing HubReplicator's disconnected branch needs, bundled: a backoff
 that grows toward a slow, minute-scale cap, a wait that any reconnect can
-break early, and a log line that states the condition once per transition
-instead of once per cycle.
+break early, and a log line that states why the display is not connected, at
+intervals instead of once per cycle.
 """
 
 from __future__ import annotations
@@ -14,10 +14,14 @@ from typing import Protocol, Self, final, runtime_checkable
 from punt_lux.hub.backoff_config import BackoffConfig
 from punt_lux.hub.reconnect_wait import ReconnectWait
 from punt_lux.hub.respawn_backoff import RespawnBackoff
+from punt_lux.kernel.first_report import FirstReport
+from punt_lux.kernel.peer_text import PeerText
 
 logger = logging.getLogger(__name__)
 
 __all__ = ["DisconnectedRetry", "ReconnectWaiter"]
+
+_LOG_LIMIT = 300  # the longest cause written to one log line
 
 
 @runtime_checkable
@@ -36,18 +40,19 @@ class ReconnectWaiter(Protocol):
 
 @final
 class DisconnectedRetry:
-    """Paces the wait when no display has ever connected, logging once per state."""
+    """Paces the wait while no display is connected, and says why it is not."""
 
     _config: BackoffConfig
     _backoff: RespawnBackoff
-    _was_disconnected: bool
-    __slots__ = ("_backoff", "_config", "_was_disconnected")
+    _causes: FirstReport
+    __slots__ = ("_backoff", "_causes", "_config")
 
     def __new__(cls, config: BackoffConfig) -> Self:
         self = super().__new__(cls)
         self._config = config
         self._backoff = RespawnBackoff(config)
-        self._was_disconnected = False
+        # A Display switched off on purpose lands here too, so this is not a warning.
+        self._causes = FirstReport(logger, level=logging.INFO)
         return self
 
     @classmethod
@@ -60,25 +65,22 @@ class DisconnectedRetry:
         """Return the pending retry delay, in seconds (design §9)."""
         return self._backoff.current_delay
 
-    def wait(self, clients: ReconnectWaiter, *, since_gen: int) -> None:
+    def wait(
+        self, clients: ReconnectWaiter, *, since_gen: int, cause: Exception
+    ) -> None:
         """Wait for the retry delay or a newer reconnect, then increase the delay.
 
         The caller snapshots ``since_gen`` BEFORE its own dial attempt, so a reconnect
         racing that attempt is never missed.
         """
         delay = self._backoff.note_respawn()
-        self._log(delay)
+        shown = PeerText(str(cause)).line(_LOG_LIMIT)
+        self._causes.report(
+            shown, "display not connected: %s; retrying in %.1fs", shown, delay
+        )
         clients.wait_for_reconnect(ReconnectWait(since_gen, delay))
-
-    def _log(self, delay: float) -> None:
-        """Log once, at INFO, on the transition; DEBUG on every repeat."""
-        if self._was_disconnected:
-            logger.debug("display still not connected; retrying in %.1fs", delay)
-            return
-        logger.info("display not connected; retrying in %.1fs, backing off", delay)
-        self._was_disconnected = True
 
     def reset(self) -> None:
         """Reset backoff only after a clean send, not merely a successful dial."""
         self._backoff = RespawnBackoff(self._config)
-        self._was_disconnected = False
+        self._causes.recovered()

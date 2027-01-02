@@ -1,0 +1,54 @@
+results:
+    - mission: m-2026-12-29-007
+      round: 1
+      created_at: "2026-12-29T04:16:10Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_frame.py
+          added: 7
+          removed: 2
+        - path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+          added: 18
+          removed: 7
+        - path: packages/punt-lux-files/src/punt_lux_files/link_target.py
+          added: 5
+          removed: 3
+        - path: packages/punt-lux-files/src/punt_lux_files/open_target.py
+          added: 20
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/press.py
+          added: 13
+          removed: 9
+        - path: packages/punt-lux-files/src/punt_lux_files/repository_browser.py
+          added: 25
+          removed: 7
+        - path: src/punt_lux/tools/files_tools.py
+          added: 5
+          removed: 5
+        - path: tests/files/rig.py
+          added: 22
+          removed: 0
+        - path: tests/files/test_open_target.py
+          added: 25
+          removed: 0
+        - path: tests/files/test_repository_browser.py
+          added: 1
+          removed: 1
+        - path: tests/test_files_open_doors.py
+          added: 84
+          removed: 0
+      evidence:
+        - name: 'dot: failed first with ''AssertionError: assert False ... take_dot'', then passed'
+          status: pass
+        - name: 'heading: 6 tests failed first (''guide.md#rooms does not exist'', OpenTarget has no ''heading''), then passed'
+          status: pass
+        - name: 'tests/test_files_open_doors.py and tests/files with all markers: 202 tests, 0 failures'
+          status: pass
+        - name: ruff, ruff format, mypy, check-docstrings, check-comments, check-oo, check-coupling, check-suppressions
+          status: pass
+        - name: plugin skill naming test fails for the uncommitted plugin/skills/files-open directory, outside this write set
+          status: fail
+        - name: demo on private stack, 10 pictures read
+          status: pass

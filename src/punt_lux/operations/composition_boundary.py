@@ -14,22 +14,33 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.operations.common import OpError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from punt_lux.kernel.connection_id import ConnectionId
 
 __all__ = ["CompositionBoundary"]
 
 
 @final
 class CompositionBoundary:
-    """Stateless — the sole operation is ``compose_or_reject``."""
+    """Enforce connection namespacing for ordinary client operations."""
 
     __slots__ = ()
 
     def __new__(cls) -> Self:
         return super().__new__(cls)
+
+    @classmethod
+    def scene(cls, owner: ConnectionId, local: str) -> SceneId | OpError:
+        """Resolve only scoped client names, excluding passive Hub keys."""
+        return cls.compose_or_reject(
+            lambda: SceneId(ConnectionScopedId.compose(owner, local))
+        )
 
     @staticmethod
     def compose_or_reject[T](compose: Callable[[], T]) -> T | OpError:

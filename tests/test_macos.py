@@ -5,10 +5,21 @@ import platform
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 
-from punt_lux.display.macos import set_regular_activation_policy
+from punt_lux.display.macos import set_regular_activation_policy, start_as_mac_app
 
 if TYPE_CHECKING:
     import pytest
+
+
+def test_a_mac_start_shows_in_the_dock_and_watches_option(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    appkit: Any = MagicMock()
+    with patch.dict("sys.modules", {"AppKit": appkit}):
+        start_as_mac_app()
+    appkit.NSApplication.sharedApplication().setActivationPolicy_.assert_called_once()
+    appkit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_.assert_called_once()
 
 
 class TestSetRegularActivationPolicy:

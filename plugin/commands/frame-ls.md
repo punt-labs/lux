@@ -1,16 +1,17 @@
 ---
-description: "List the display's frames and where each is shown"
+description: "List frames and publishers in the current Room"
 argument-hint: ""
 allowed-tools: ["mcp__plugin_lux_lux__frame_ls", "mcp__plugin_lux-dev_lux__frame_ls", "mcp__lux__frame_ls"]
 ---
 
 # /lux:frame-ls
 
-List the display's frames and whether each is on screen or docked. A docked frame keeps its content.
+List frames in the current Room, including minimized output. Use a listed ID with
+`frame_inspect` to read public data from that showing.
 
 ## Usage
 
-- `/lux:frame-ls` — print every frame and its visibility
+- `/lux:frame-ls` — print the current Room's frames and their publishers
 
 ## Implementation
 

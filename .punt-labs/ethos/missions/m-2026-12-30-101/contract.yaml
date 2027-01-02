@@ -1,0 +1,51 @@
+mission_id: m-2026-12-30-101
+status: closed
+type: implement
+created_at: "2026-12-30T04:48:31Z"
+updated_at: "2026-12-30T06:33:36Z"
+closed_at: "2026-12-30T06:33:36Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-30T04:48:31Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-2832
+write_set:
+    - src/punt_lux/display/terminal/
+    - tests/display/
+    - docs/user-guide.md
+    - docs/design-system.md
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'A paused terminal shows one line under a thin rule at its bottom: ''Typing paused'' on the left and ''Ctrl+Shift+Space to resume'' on the right, the same words for every pause cause'
+    - At rest the rule is the theme hairline color, 'Typing paused' the theme warning color and the shortcut the theme dim color; after a key is dropped the rule is the warning color and the shortcut the main text color, and nothing moves
+    - The line never covers the cursor's row; it goes to the top when the cursor is in the rows it would cover
+    - Pausing, typing while paused and resuming never change the terminal's rows or columns
+    - In a terminal too narrow for both parts the shortcut stays readable
+    - When a terminal pauses, what it sends (0 bytes while paused) and how it resumes are unchanged from DES-171
+    - Each new behavior has a test that failed before the change; both outputs are recorded in the result
+    - Screenshots of both states on Dark and Light were read back and look clean
+    - docs/user-guide.md, docs/design-system.md and CHANGELOG.md describe the new message
+    - nice make check exits 0 at the final commit, with its output saved under .tmp/
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 993922a5ef46cf6692d75749b3d0ce8f
+          round: 1
+          created_at: "2026-12-30T06:08:42Z"
+          author: claude
+          recommendation: continue
+        - id: 24dfc44c6f4986cef576625b7b732f6d
+          round: 2
+          created_at: "2026-12-30T06:33:34Z"
+          author: claude
+          recommendation: stop
+context: 'The operator was locked out of a paused terminal because today''s two-line message at the top went unnoticed, and approved this replacement from a mock-up. Builds on DES-171 and DES-166 in DESIGN.md and docs/design-system.md; it does not change when a terminal pauses or resumes. Today''s message is painted by PaneInput in display/terminal/pane_input.py with words from InputPauses. OO rules: PY-OO-5 (state and behavior together), PY-OO-7 (a class earns its place), PY-EN-1, PY-CC-1, PY-TS-8. Example: a function that takes a pause and reads its fields to pick colors belongs on the class that owns that state.'

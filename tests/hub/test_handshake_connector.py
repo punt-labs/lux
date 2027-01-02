@@ -128,7 +128,7 @@ class TestDisplayCompatibility:
             assert client.fileno() == -1
             display.settimeout(1)
             assert display.recv(1) == b""
-        assert "the Hub speaks 0.12" in caplog.text
+        assert "the Hub speaks 0.21" in caplog.text
         assert ("lux hub restart" if version == "9.0" else "lux display restart") in (
             caplog.text
         )
@@ -139,7 +139,7 @@ class TestDisplayCompatibility:
         with client, display:
             send_message(display, ReadyMessage())
             result = connector.complete_handshake(client, "new-display", 1)
-            assert result.ready.version == "0.12"
+            assert result.ready.version == "0.21"
             assert result.sock is client
             assert isinstance(
                 recv_message(display, CLIENT_VOCABULARY, timeout=1), ConnectMessage
@@ -182,3 +182,23 @@ class TestDisplayCompatibility:
                         connector.dial(1)
                     assert future.result(timeout=5) == [b"", b""]
         assert "lux display restart" in caplog.text
+
+
+@pytest.mark.parametrize(("kind", "identified"), [("hub", True), ("test", False)])
+def test_only_a_hub_declares_the_instance_id_its_state_directory_keeps(
+    kind: Literal["hub", "test"], identified: bool
+) -> None:
+    declared: list[str] = []
+    for _ in range(2):
+        client, display = socket.socketpair()
+        with client, display:
+            send_message(display, ReadyMessage())
+            HandshakeConnector(name="lux", kind=kind).complete_handshake(
+                client, "test", 1
+            )
+            message = recv_message(display, CLIENT_VOCABULARY, timeout=1)
+            assert isinstance(message, ConnectMessage)
+            declared.append(message.hub_instance_id)
+
+    assert declared[0] == declared[1]
+    assert bool(declared[0]) is identified

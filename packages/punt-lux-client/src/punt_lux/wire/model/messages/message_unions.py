@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from punt_lux.wire.model.messages.acceptance import AcceptedMessage, RejectedMessage
-from punt_lux.wire.model.messages.connect_message import ConnectMessage
+from punt_lux.wire.model.messages.connect_message import (
+    ConnectMessage,
+    MeshRefused,
+    MeshRosterMessage,
+)
 from punt_lux.wire.model.messages.introspect import (
     IntrospectRequest,
     IntrospectResponse,
@@ -45,6 +49,8 @@ ClientMessage = (
 
 DisplayMessage = (
     ReadyMessage
+    | MeshRosterMessage
+    | MeshRefused
     | AcceptedMessage
     | RejectedMessage
     | RemoteEventHandlerInvocation

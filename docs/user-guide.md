@@ -34,20 +34,25 @@ Lux is three kinds of process:
 
 | Process | Runs | Does |
 |---|---|---|
-| Background service (`luxd`) | On every machine where agents or programs use Lux | Holds everything they have shown and runs their click handlers |
+| Background service (`luxd-hub`) | On every machine where agents or programs use Lux | Holds everything they have shown and runs their click handlers |
 | Window (`luxd-display`) | On the machine in front of you | Draws what the background services send and reports your clicks back |
 | Terminal service (`luxd-pty`) | On each machine whose shells you want in Lux | Runs those shells |
 
 Agents and programs talk only to the background service on their own machine.
 On Claude Code's side, the plugin connects to it at
-`http://127.0.0.1:8430/mcp`; no extra process runs per session. The background
-service on another machine can reach your window through an SSH tunnel, so one
-window shows agents running on both, and each click goes back to the machine
-that drew what you clicked. See [Remote Display Setup](guide-remote-display.md).
+`http://127.0.0.1:8430/mcp`. A separate notices helper lets clicks wake Claude
+Code sessions started with the Lux channel. The background service on
+another machine can reach your window over a direct encrypted link or an SSH
+tunnel, so one window shows agents running on both, and each click goes back
+to the machine that drew what you clicked. See [Remote Display Setup](guide-remote-display.md).
 
 The background service holds everything that is on screen. If the window
 closes or crashes, nothing is lost: while no window is connected, the service
 keeps new content, retries, and sends everything when a window connects.
+
+On a Mac, the window is an app named Lux, in the `Applications` folder of your home
+folder. Keep it in the Dock or open it from Spotlight. Clicking it brings Lux
+forward, or starts it if it is not running.
 
 To configure a session by hand and check the connection, see
 [Connecting to `luxd`'s MCP endpoint directly](library.md#connecting-to-luxds-mcp-endpoint-directly).
@@ -61,14 +66,14 @@ To configure a session by hand and check the connection, see
   on screen is a frame; "tiled" and "floating" are states a frame is in. Showing
   a scene with a new ID adds a tab; showing one with the same ID replaces that
   tab's content.
-- New content opens its frame if needed, without taking focus or moving,
-  docking, or reopening other frames.
+- New content opens its frame if needed. It does not take the keyboard while you
+  type elsewhere, and it does not move, dock or reopen other frames.
 - The dash button (**–**) **docks** a frame. A floating frame shows it in its
   title bar, between the info button (**i**) and **×**; a tiled frame shows the
   same three buttons when you point at its top edge. A floating frame flagged
   `no_collapse` has no dash. Double-clicking a floating frame's title bar docks
-  it too. A frame you have dragged onto another as a tab has no dash; use the
-  keyboard. A docked frame keeps its
+  it too. This is the only docking: a floating frame dropped on another frame or
+  on the bottom bar stays a separate floating frame. A docked frame keeps its
   scenes, widget state, and selected tab, and floats again if it floated; the
   dock bar, Undock All, and the Frames menu bring it back as it was. From the
   keyboard, Ctrl+Shift+Alt+S (Cmd+Option+S on macOS) docks the focused frame, and
@@ -124,20 +129,35 @@ tiled or floating frame is in one Room; the dock is shared by all of them.
 As with the other shortcuts, the Room keys do nothing while you are typing in a
 text field; click the Room's number instead.
 
+### See who supplied a frame
+
+In a Lux terminal, run `lux frame ls`. Each frame's `provenance` shows its
+host, client and project when known. An unattended report has `passive: true`.
+The Hub records the source when it accepts the frame. Changing its title or
+data does not change the source.
+
+To read a table from another client's panel, use
+[`lux frame ls` and `lux frame inspect`](reference.md#read-a-room) in a Lux
+terminal. Both clients must share a Room on the same Hub. Switching the
+Room on screen leaves the terminal's Room unchanged. Docking the terminal
+removes its access. Docking a separate output panel keeps that panel
+readable in its assigned Room.
+
 ### After a Restart
 
 Restart the window and every frame returns to its own Room and place: tiled
 frames with their splits, floating frames where they were and at the size you
 gave them, docked frames in the same order, and the Room that was on screen.
 Frames can come back in any order. One that is not back yet takes no space; its
-neighbours fill it until it returns. A frame you or its owner closed is
+neighbours fill it until it returns. A terminal whose Hub was lost is different:
+see [Terminals](#terminals). A frame you or its owner closed is
 forgotten. A frame lost because a service restarted or a connection dropped keeps
 its place; Lux keeps the 64 most recently lost.
 
 Full screen is not saved. The layout is kept in `~/.punt-labs/lux/rooms.json`,
 which Lux writes and you need not edit. If Lux cannot read it, it renames it to
-`rooms.json.unread`, starts with a fresh layout and reports it in
-`lux error ls`. If saving fails, Lux keeps trying and reports that too.
+`rooms.json.unread` and starts with a fresh layout. If saving fails, Lux keeps
+trying. The Display records both errors locally.
 
 ## Tiled Frames and Their Names
 
@@ -200,7 +220,7 @@ shows or hides the names in the frame borders; both are on by default.
 **Lux ▸ Fonts** restyles the menus, tables, buttons and markdown. **Interface**
 chooses Inter (the default) or the system sans: San Francisco on macOS, DejaVu
 Sans or Noto Sans on Linux. A typeface this computer does not have is dim. If a
-typeface cannot be read, Lux keeps the one in use and `lux error ls` says why.
+typeface cannot be read, Lux keeps the one in use and records the error locally.
 **Interface size** shows the size and has **Larger**, **Smaller** (one point
 each) and **Reset**, and stays open so you can click again. The menus take the new
 size when they close. Bars and spacing grow and shrink with the text. A floating
@@ -211,7 +231,7 @@ Terminal chooses JetBrains Mono (the default), Inconsolata or the system
 monospace: Menlo on macOS, and on Linux the font that
 `fc-match monospace:scalable=true:variable=false` names. If fc-match is missing or
 fails, System monospace is dim until the window restarts; if it was your saved
-choice, `lux error ls` says what went wrong. Terminal size starts at 13 pt on macOS
+choice, the Display records the failure. Terminal size starts at 13 pt on macOS
 and 12 pt on Linux. The same size looks nearly the same in each typeface. A change
 shows at once in every open terminal. The frame keeps its size, so it holds more or
 fewer rows and columns; the program inside is told and keeps running.
@@ -242,12 +262,12 @@ effect after `lux display restart`. Saving a choice rewrites the file: it is rea
 again first, so your edits are kept and only choices not yet saved are laid over
 them. Keys Lux does not know are kept, comments are not.
 
-`lux error ls` reports a value Lux cannot use (that setting takes its default),
+The Display records a value Lux cannot use (that setting takes its default),
 a key that is not a setting (it has no effect),
 and a file it cannot read (every setting takes its default). A file that does not
 parse at the next save is renamed to `display.toml.unread` (then
 `display.toml.unread.1`, and so on) before a new one is written, and
-`lux error ls` reports that too, naming the new file. If saving fails,
+the Display records the new file name. If saving fails,
 the change still applies and Lux keeps trying; a restart before it succeeds may
 bring the earlier choice back.
 
@@ -289,8 +309,8 @@ connection to the background service open and handle clicks on their entries.
 vox's music player, z-spec's tutorial browser, and the terminal service are
 applets.
 
-Apart from the terminal service's **New terminal** entry, Lux ships no applet;
-each tool brings its own.
+Lux ships the terminal service's **New terminal** entry and the Files service.
+Other tools bring their own applets.
 
 An agent can still add its own menus. Their items either raise one of the
 agent's frames or send the agent an event it reads on its next turn.
@@ -307,6 +327,8 @@ shape. Four buttons sit above it:
 | See it at its real size | Press **100%** |
 | See all of it again | Press **Fit** |
 
+A picture alone in a tab or a column fills it, and stays that size as you zoom. One
+with text or controls around it takes the room they leave.
 A fitted picture follows the frame as you resize it. Once you zoom, your view
 stays put, even when the agent sends the same picture again. In a page long enough
 to scroll, the wheel scrolls the page and the buttons still zoom.
@@ -314,6 +336,69 @@ to scroll, the wheel scrolls the page and the buttons still zoom.
 If a picture cannot be shown, its frame holds the description the agent gave, or
 says that it could not be shown. The usual reasons are a damaged file and one
 over 5 MB.
+
+## Browsing a Repository
+
+Choose **Services ▸ your computer ▸ Files** and the name of a repository. Its frame
+has the files on the left and the open document on the right. The menu lists the
+repositories where Lux is [turned on](#turning-lux-on-for-a-repository). If one is
+missing, run `lux enable` in it once. No agent takes part.
+
+| To | Do this |
+|----|---------|
+| Open a file | Click its row |
+| Find a file | Type part of its path in the box above the files. Every word must match. Enter opens the first match and Escape empties the box |
+| Follow a link | Click it. A link to a file opens that file, a link to a folder opens it on the left, and a web link opens in your browser |
+| Go back or forward | Press **Back** or **Forward**. You return to the place you left |
+| Make the list wider | Drag the line between the two sides. Lux remembers it |
+
+Markdown is shown formatted, other text as numbered source, and a picture in the
+picture viewer. The list holds what git would show: files git ignores and names that
+start with `.` are left out. Files never reads outside the repository. When it
+cannot open something, a line above the document says why and you stay where you
+were.
+
+Closing the frame keeps it closed. Choose its menu entry again to return to the
+saved file. If Files restarts while the Hub still holds the frame, you can keep
+using it. If the Hub restarts or removes the frame during a long outage, Files
+puts the entry back in the menu. Click it to reopen the frame in your Room.
+
+Lux installs Files as a login service. `lux-files uninstall` turns it off and keeps
+it off when Lux is upgraded; `lux-files install` turns it back on.
+
+### Opening Something by Its Path
+
+Ask an agent to open a file or folder, or do it yourself in a terminal:
+
+```bash
+lux-files open docs/user-guide.md
+lux-files open docs/user-guide.md#the-performance-panel
+lux-files open src/app.py:12
+lux-files open ~/Downloads/report
+```
+
+A path in a git checkout opens that checkout's frame with the file selected. Any
+other folder gets a frame of its own, bound to that folder. It lists up to 5,000
+files and leaves out hidden ones. End a markdown path with `#heading` to start
+there, or any text file's path with `:12` to start at line 12, which is marked.
+A formatted document has no lines on screen, so it opens at the heading on or
+above that line. Files does not open your home folder itself, or a file directly in it.
+
+A folder opened this way stays in the **Files** menu. **Remove from menu** in its
+frame takes it off; closing the frame does not.
+
+If the frame is already open, its page changes and a dot appears on it. Nothing
+moves or comes forward.
+
+### What the Dot Means
+
+A dot says something wants a look. It is on a Room's number, on a name in the dock
+or on a frame's name. Go to the Room, bring the frame back, or click or type in it,
+and the dot goes.
+
+A new frame gets one too when it leaves the keyboard where you were typing. It takes
+the keyboard only if it holds a terminal, the Room was empty, or it opens under your
+pointer.
 
 ## The Performance Panel
 
@@ -385,10 +470,14 @@ Allowed without a prompt:
 
 Claude Code asks before running:
 
-- `lux install`, `uninstall`, `enable`, `disable`, and `hook`
+- `lux install`, `uninstall`, and `hook`
 - `lux hub install` and `uninstall`
 - `lux display install`, `uninstall`, and `serve`
-- the Lux MCP `enablement` tool
+
+Lux adds no rule that asks before turning Lux on or off. Once Lux is enabled,
+`lux enable`, `lux disable`, `/lux enable`, `/lux disable` and the Lux MCP
+`enablement` tool run without a prompt. Before the first enable, and after a
+disable, Claude Code's own permission mode decides.
 
 `lux hub` and `lux display` `start`, `stop`, `restart`, and `doctor` run without
 a prompt, and so does `lux display mode`.
@@ -398,8 +487,9 @@ Each command is written as a `Bash(<command>:*)` rule, for example
 `lux --version`, does not prompt.
 
 `lux enable` and `lux disable` also remove rules Lux no longer grants:
-`Bash(lux -*)`, `Bash(lux display mode:*)`, and the ask rules for `lux hub` and
-`lux display` `start`, `stop`, `restart` and `doctor`. They act on the settings
+`Bash(lux -*)`, `Bash(lux display mode:*)`, `Bash(lux enable:*)`,
+`Bash(lux disable:*)`, `mcp__plugin_lux_lux__enablement`, and the ask rules for
+`lux hub` and `lux display` `start`, `stop`, `restart` and `doctor`. They act on the settings
 file of the scope they run for (`.claude/settings.local.json` by default,
 `.claude/settings.json` with `--scope project`) and print the rules they
 removed.
@@ -438,7 +528,28 @@ tmux settings. When a program such as tmux takes the mouse, hold Shift to select
 with Lux instead. Programs can set your clipboard but never read it, and one
 program's copy holds at most 1 MiB.
 
-To start other programs from the same menu, list them in
+Hold Ctrl (Cmd on macOS) and point at a web address to underline it, then click
+to open it in your browser. It works the same inside programs that take the
+mouse, such as Claude Code; a Ctrl+click anywhere else still goes to the program.
+Links a program marks itself open too, when they lead to the web; the address
+such a link opens can differ from the text you see. When a program breaks a long
+address into lines itself, only its first line opens.
+
+A file path works the same way: Ctrl+click `src/app.py:12` to open that file in
+Files, at line 12, in the terminal's Room. The file is opened on the machine the
+terminal runs on, also when the path was printed over ssh. A short path starts
+from the folder of the program that is running. Inside tmux only full paths
+open. Lux underlines what looks like a path before it knows whether the file
+exists; when it cannot be opened, the terminal says why.
+
+On a Mac, Option is Alt in a terminal when your keyboard layout is Apple's
+**U.S.** or **U.S. International**: Option+B and Option+F move by a word in the
+shell, and Option+E is Alt+E, not the start of an accent. On every other layout,
+including **ABC** and **U.S. International – PC**, Option types characters such
+as `@` or `é`. Lux follows you when you switch layouts. Outside terminals, Option
+always types characters.
+
+To start other programs from **Services**, list them in
 `~/.punt-labs/lux/terminals.toml`. `cwd` is optional, and so is `hosts`,
 which names the machines that offer the entry; without it every machine does:
 
@@ -446,9 +557,40 @@ which names the machines that offer the entry; without it every machine does:
 [[launcher]]
 name = "Lazygit"
 command = "lazygit"
+folder = "Development"
 cwd = "~/projects/shop"
 hosts = ["pembroke"]
 ```
+
+This places **Lazygit** under **Services → pembroke → Development**.
+Use the same `folder` on several programs to group them. Give one name
+(up to 64 characters, without slashes), or omit it to use **Terminals**.
+Saving the file moves the entries without interrupting running programs.
+**New terminal** stays under **Terminals**. The keyboard picker includes
+programs from every folder on the selected machine.
+
+To put a program in **Projects**, set `project` to the checkout directory
+on the machine running it. Use an absolute path or one starting with `~/`.
+This sets the working directory too. Leave out `folder` and `cwd`.
+
+```toml
+[[launcher]]
+name = "Git"
+command = "lazygit"
+project = "~/Coding/punt-labs/lux"
+
+[[launcher]]
+name = "Git"
+command = "lazygit"
+project = "~/Coding/punt-labs/biff"
+```
+
+**Projects → lux → Git** and **Projects → biff → Git** now open Lazygit in
+their respective directories. Each joins the checkout's other actions.
+You can also reuse names across folders in **Services**. Within one checkout
+or one folder on the same machine, each name must be unique. The keyboard
+picker shows the menu name beside repeated program names. Run
+`lux terminal launcher ls` to see paths and folders.
 
 You or your agent can also add one from a command. First allow it, with this
 line above the first `[[launcher]]` in the file:
@@ -487,6 +629,49 @@ your `LESS` setting contains `F`, which makes `less` quit when the text fits
 one screen. A pipeline counts as its last command: `make test | tee log`
 succeeds, and closes, even when the tests fail.
 
+The window shows each machine's terminals through that machine's Hub, so each
+needs both the Hub and the terminal service. A remote machine reaches the window
+over direct mutual TLS or SSH, as in [the remote display guide](guide-remote-display.md).
+When a Hub restarts, terminal frames show a disconnected banner until the
+window automatically reconnects to the
+same shells and restores their scrollback. Keystrokes typed while disconnected
+are dropped, not replayed.
+
+If anything you type is dropped this way, is typed or pasted at a terminal whose
+program has exited, or a connection is lost before the shell answered your last input, Lux pauses every terminal, so the rest of a
+half-sent command cannot run. A paused terminal shows one line over the last row
+you can see:
+**Typing paused** on the left and **Ctrl+Shift+Space to resume** on the right.
+When the cursor is on that row, the line is at the top instead, so it never hides
+what you were typing. The line takes no space, so the program does not notice it.
+Keys you press meanwhile are thrown away, and the line gets brighter to say so.
+
+Once a terminal is back, click it and press **Ctrl+Shift+Space** (Control, not
+Command, on a Mac too). The chord resumes only the terminal you are in. Then check
+the command line before you press Enter: part of a command you began before the
+connection was lost may still be there.
+
+When the window starts, every terminal that was already running is paused, even
+if you typed nothing: Lux cannot know what you pressed while the window was not
+there. That includes the first start on another machine or with a new profile.
+Each terminal is resumed on its own: click it, press **Ctrl+Shift+Space**, then
+check the command line. A terminal you open afterwards is not paused.
+
+A Hub restart by itself pauses nothing: a terminal you had resumed stays
+resumed, and a paused one stays paused.
+
+A terminal service older than the window cannot say how old its terminals are,
+so they all start paused, new ones too, until it is updated
+(`lux terminal restart`).
+
+If Lux loses a terminal's Hub, the terminal's
+window stays where it is and says "*host* went quiet. Saving your spot, not your
+keystrokes." It keeps
+the keyboard, so what you type goes nowhere rather than to another terminal.
+Click another window to type there. The terminal returns in place when its Hub
+does. Lux cannot tell whether a shell ended while its Hub was away: close the
+window to give up its space.
+
 Shells keep running when the window restarts or closes, and when Lux is
 upgraded. `lux terminal restart` moves them to the newly installed version and
 says which it kept; each pauses for a moment, and you can run it inside a Lux
@@ -517,7 +702,8 @@ with `Mod`; a plain Ctrl, Shift or Alt chord is refused because the terminal
 and your typing use those. The one exception is `Alt+Shift` with a digit on
 Linux and Windows. Add Alt if you need a second modifier: `Mod+Shift+T` and
 `Mod+Ctrl+T` are refused, because Lux reads Ctrl and Shift as part of `Mod` and
-could never see them pressed. A key is a letter, a digit, one of
+could never see them pressed. `Mod+Space` is also refused on Linux and Windows:
+Ctrl+Shift+Space resumes a paused terminal. A key is a letter, a digit, one of
 `= - ; , . / ' [ ] \` and the backtick, or `Return`, `Left`, `Right`, `Up`,
 `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`,
 `Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`,
@@ -538,16 +724,18 @@ moves the frame instead. Give `to-room-1` to `to-room-10` other keys, such as
 
 **Restart the Display after editing the file** (`lux display restart`). An
 entry Lux cannot use, such as an unknown action or a chord another action
-already has, is listed by `lux error ls`, and that action keeps its shortcut.
+already has, leaves the action's shortcut unchanged. The Display records the error.
 
 ## When Something Looks Wrong
 
 | Symptom | Try |
 |---|---|
-| Nothing appears when the agent shows something | `lux status`, then `lux doctor`. `lux display link` shows whether a window is connected and what the background service is holding for it. |
+| Nothing appears when the agent shows something | `lux status`, then `lux doctor`. `lux display link` shows whether a window is connected, which Hub it checked, and the retry delay if disconnected. |
 | The window is slow or jerky | `lux display perf` reports, for the last 60 seconds: frames drawn, the 50th, 95th and 99th percentile and longest time between frames, slow frames, the share of active time at or under 20 ms per frame, the share of time idle, and frames per second. `--json` prints the same as JSON. |
 | A frame shows something unexpected | Ask the agent to inspect it, or run `lux scene inspect <scene>` or `lux display screenshot`. |
-| A click seems to do nothing | `lux event ls` lists recent clicks and value changes; `lux error ls` lists recent errors. |
+| A click seems to do nothing | Run `lux display state` to check your widget values and `lux scene inspect <scene>` to check the stored scene. The Display cannot attribute its event and error histories to a Room, so `lux event ls` and `lux error ls` are unavailable. |
+| An install command says it cannot find a `luxd-hub`, `luxd-display` or `luxd-pty` binary | Lux looks in `~/.local/bin`, then on your PATH. If you installed Lux with Homebrew, check that `brew --prefix` followed by `/bin` is on your PATH, then run the command again. |
+| On a Mac, Lux is missing from `Applications`, or the Dock calls it python | `lux display restart` puts the app back, or says why it cannot. |
 | The window or background service is stuck | `lux display restart` or `lux hub restart`. Each waits until the new process is ready and reports why if it is not. |
 
 [PRIVACY.md](../PRIVACY.md) lists what Lux writes to its log and telemetry and

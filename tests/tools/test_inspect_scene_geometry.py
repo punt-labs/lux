@@ -143,6 +143,7 @@ def test_inspect_scene_tool_carries_z_order_geometry(
         OperationsDeps(
             store,
             _NullReplicator(),
+            rooms="pre_cutover",
             lifecycle=lifecycle,
             clients=clients,
             hub=hub,

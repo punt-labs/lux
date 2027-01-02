@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.snapshot_cut import SnapshotCut
@@ -38,13 +39,23 @@ class SessionAttach:
             ValueError: The id names no running session.
             SnapshotError: No snapshot can be cut; the client retries.
         """
+        started = time.perf_counter()
         size = (request.cols, request.rows)
         session = self._core.attach(request.session)
         self._fit(session, size)
         snapshot = self._cut(session)
         binding = self._bindings.add(peer, session.name, *size)
         StreamPublisher.attach(
-            binding, request.request_id, snapshot, session.describe()
+            binding,
+            request.request_id,
+            snapshot,
+            session.describe() | session.lifetime(),
+        )
+        logger.info(
+            "terminal %s: viewer attached at %dx%d, snapshot sent in %.0f ms",
+            session.name,
+            *size,
+            (time.perf_counter() - started) * 1000,
         )
 
     def _fit(self, session: TerminalSession, size: tuple[int, int]) -> None:

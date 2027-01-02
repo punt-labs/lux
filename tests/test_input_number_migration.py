@@ -35,6 +35,7 @@ from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInv
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
 from tests.display.inline_connections import feed, identify
+from tests.placed_caller import placed_caller
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -259,6 +260,7 @@ class TestSelfValidation:
 
 
 class TestShowRejectsInvalidInput:
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_inverted_range(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -270,6 +272,7 @@ class TestShowRejectsInvalidInput:
         assert "[input_number 'in']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_nan_value(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -281,6 +284,7 @@ class TestShowRejectsInvalidInput:
         assert "[input_number 'in']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_negative_step(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -292,6 +296,7 @@ class TestShowRejectsInvalidInput:
         assert "[input_number 'in']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_input_nested_in_group(self, mock_get: MagicMock) -> None:
         """A bad input nested in an all-ABC group is collected by the walk."""
@@ -321,6 +326,7 @@ class TestShowRejectsInvalidInput:
         assert "[input_number 'bad']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_input_nested_in_collapsing_header(
         self, mock_get: MagicMock

@@ -216,12 +216,22 @@ function registration(registry) {
     .map((s) => text(s.name))
     .filter((name) => name.startsWith('lux/'))
   const commands = new Set(api('command.list').map((c) => text(c.name)))
+  // An unusable list leaves this empty, which fails the check and no other.
+  /** @type {Set<string>} */
+  let packaged = new Set()
+  try {
+    const list = read('src/skills.generated.ts').match(/^export const skills = (\[[\s\S]*\])\s*$/m)
+    packaged = new Set(rows(parse(list?.[1])).map((s) => text(s.name)))
+  } catch {
+    // Parser errors may quote the file, so they are never printed.
+  }
+  // Equal sizes with every packaged name present also rules out duplicates.
   report(
-    skills.length === 12 &&
-      skills.includes('lux/elements') &&
-      skills.every((name) => commands.has(name)),
-    '12 OpenCode skills and slash commands',
-    'remove duplicate Lux skills paths and /reload',
+    skills.length === packaged.size &&
+      packaged.has('lux/elements') &&
+      [...packaged].every((name) => skills.includes(name) && commands.has(name)),
+    `${packaged.size || ''} OpenCode skills and slash commands`.trimStart(),
+    'remove duplicate Lux skills paths and /reload, or reinstall the matching Lux release',
   )
   const servers = api('mcp.list').filter((s) => s.name === 'lux')
   const connected = servers.length === 1 && row(servers[0]?.status).status === 'connected'

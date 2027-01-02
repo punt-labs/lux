@@ -256,20 +256,36 @@ def test_second_grant_after_retiring_reports_no_change(tmp_path: Path) -> None:
     assert _settings(tmp_path).read_bytes() == before
 
 
-def test_ask_set_is_exactly_the_install_and_enablement_commands() -> None:
+def test_ask_set_is_exactly_the_install_commands() -> None:
     assert set(_ASK) == {
         "Bash(lux install:*)",
         "Bash(lux uninstall:*)",
-        "Bash(lux enable:*)",
-        "Bash(lux disable:*)",
         "Bash(lux hook:*)",
         "Bash(lux hub install:*)",
         "Bash(lux hub uninstall:*)",
         "Bash(lux display install:*)",
         "Bash(lux display uninstall:*)",
         "Bash(lux display serve:*)",
-        "mcp__plugin_lux_lux__enablement",
     }
+
+
+_RETIRED_SWITCH_RULES = (
+    "Bash(lux enable:*)",
+    "Bash(lux disable:*)",
+    "mcp__plugin_lux_lux__enablement",
+)
+
+
+@pytest.mark.parametrize("add", [True, False])
+def test_turning_lux_on_or_off_strips_its_old_prompts(
+    tmp_path: Path, *, add: bool
+) -> None:
+    _write(tmp_path, {"permissions": {"ask": ["Bash(ls:*)", *_RETIRED_SWITCH_RULES]}})
+    perms = ProjectPermissions(tmp_path)
+    change = perms.grant() if add else perms.revoke()
+    assert set(change.retired) == set(_RETIRED_SWITCH_RULES)
+    kept = json.loads(_settings(tmp_path).read_text())["permissions"]["ask"]
+    assert set(kept) == {"Bash(ls:*)", *(_ASK if add else ())}
 
 
 @pytest.mark.parametrize("verb", ["start", "stop", "restart", "doctor"])

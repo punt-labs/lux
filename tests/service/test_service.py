@@ -47,9 +47,12 @@ class TestDetectPlatform:
 
 
 class TestHubSpecExecArgs:
-    def test_raises_when_binary_missing(self, tmp_path: Path):
+    def test_raises_when_binary_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
         fake_home = tmp_path / "home"
         fake_home.mkdir()
+        monkeypatch.setenv("PATH", str(tmp_path))
         with (
             patch("punt_service.service_spec.Path.home", return_value=fake_home),
             pytest.raises(RuntimeError, match="Cannot find luxd-hub binary"),
@@ -399,8 +402,8 @@ class TestDisplayRequestsAreRecorded:
     ) -> DisplayServiceManager:
         config = tmp_path / "com.punt-labs.luxd-display.plist"
         config.touch()
-        with patch("punt_service.detect_platform", return_value="macos"):
-            manager = DisplayServiceManager()
+        monkeypatch.setattr("punt_service.detect_platform", lambda: "linux")
+        manager = DisplayServiceManager()
         monkeypatch.setattr(manager._backend, "config_path", lambda: config)
         return manager
 
@@ -491,8 +494,8 @@ class TestLegacyPlistCleanup:
         ):
             mgr = DisplayServiceManager()
             with (
-                patch.object(mgr._backend, "install"),
-                patch.object(mgr._backend, "is_active", return_value=True),
+                patch.object(LaunchdBackend, "install"),
+                patch.object(LaunchdBackend, "is_active", return_value=True),
             ):
                 report = mgr.install()
 

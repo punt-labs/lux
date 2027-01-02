@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import PurePath
 from typing import ClassVar
 
 from punt_lux.kernel.visibility import Visibility
@@ -24,6 +25,25 @@ class MenuName:
     text: str
     field: str
     MAX_LENGTH: ClassVar[int] = 64
+
+    @classmethod
+    def project(cls, path: str) -> str:
+        """Require a full, printable checkout path in a menu declaration."""
+        if (
+            not PurePath(path).is_absolute()
+            or not path.isprintable()
+            or ".." in PurePath(path).parts
+        ):
+            raise ControlError("project must be an absolute path without '..'")
+        return str(PurePath(path))
+
+    @classmethod
+    def folder(cls, text: str) -> str:
+        """Validate one menu component; an absent override uses the service name."""
+        cls(text, "folder")
+        if not text or text != text.strip() or "/" in text or "\\" in text:
+            raise ControlError("folder must be one name without surrounding spaces")
+        return text
 
     def __post_init__(self) -> None:
         if len(self.text) > self.MAX_LENGTH:

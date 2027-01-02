@@ -206,6 +206,7 @@ class MtlsMaterial:
         key_path = self._dir / f"leaf-{self._seq}.key"
         cert_path.write_bytes(cert.to_pem())
         key_path.write_bytes(key_pair.to_pem())
+        key_path.chmod(0o600)  # settings refuse a key other users can read
         return cert_path, key_path
 
     def _client_context(

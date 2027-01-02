@@ -20,9 +20,10 @@ from punt_lux.display.room_wheel import RoomWheel
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 from punt_lux.wire.model.geometry import Rect
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
+    from collections.abc import Container, Generator, Sequence
 
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
@@ -111,7 +112,8 @@ class DockBar:
     _addressing: AddressRendering
     _wheel: RoomWheel
     _pairs: ChipPairs
-    __slots__ = ("_addressing", "_imgui", "_pairs", "_scenes", "_wheel")
+    _unlooked: Container[HubScopedKey]  # frames whose pill carries a dot
+    __slots__ = ("_addressing", "_imgui", "_pairs", "_scenes", "_unlooked", "_wheel")
 
     @staticmethod
     def height() -> float:
@@ -124,9 +126,14 @@ class DockBar:
         origin, size = viewport.work_pos, viewport.work_size
         return Rect(origin.x, origin.y, size.x, size.y - cls.height())
 
-    def __new__(cls, scenes: SceneReplica) -> Self:
+    def __new__(
+        cls,
+        scenes: SceneReplica,
+        unlooked: Container[HubScopedKey] = frozenset(),
+    ) -> Self:
         self = super().__new__(cls)
         self._scenes = scenes
+        self._unlooked = unlooked
         self._wheel = RoomWheel()
         self._pairs = ChipPairs()
         return self
@@ -199,22 +206,19 @@ class DockBar:
             return scrolled
         return (*strip.clicked(completes_pair=completes), *scrolled)
 
+    def _pill(self, frame: Frame, at: ImVec2) -> DockPill:
+        """Build the pill of ``frame`` at ``at``."""
+        height = self.height() - Scale.px(_PILL_TOP) * 2.0
+        title = self._addressing.frame_title(frame)
+        pill = DockPill.at(self._imgui, frame, title, at, height)
+        is_marked = HubScopedKey(frame.hub, frame.frame_id) in self._unlooked
+        return pill.marked() if is_marked else pill
+
     def _pills_span(self, docked: Sequence[Frame]) -> float:
         """Return how wide the hairline and every pill would be together."""
         if not docked:
             return 0.0
-        imgui = self._imgui
-        height = self.height() - Scale.px(_PILL_TOP) * 2.0
-        widths = (
-            DockPill.at(
-                imgui,
-                frame,
-                self._addressing.frame_title(frame),
-                ImVec2(0.0, 0.0),
-                height,
-            ).right
-            for frame in docked
-        )
+        widths = (self._pill(f, ImVec2(0.0, 0.0)).right for f in docked)
         gaps = Scale.px(_PILL_GAP) * (len(docked) - 1)
         return sum(widths) + gaps + Scale.px(_GROUP_GAP * 2.0 + 1.0)
 
@@ -241,7 +245,6 @@ class DockBar:
             | flags.no_saved_settings.value
             | flags.no_focus_on_appearing.value
             | (0 if takes_keys else flags.no_nav.value)
-            | flags.no_docking.value
             | flags.no_background.value,
         )
         try:
@@ -288,7 +291,12 @@ class DockBar:
         )
 
     def _paint_pills(
-        self, docked: list[Frame], anchor: ImVec2, max_x: float, *, clickable: bool
+        self,
+        docked: list[Frame],
+        anchor: ImVec2,
+        max_x: float,
+        *,
+        clickable: bool,
     ) -> None:
         """Lay pills out left to right, ending in an ellipsis when out of room.
 
@@ -302,13 +310,7 @@ class DockBar:
         ellipsis = imgui.calc_text_size("...").x + Scale.px(_PILL_GAP)
 
         for index, frame in enumerate(docked):
-            pill = DockPill.at(
-                imgui,
-                frame,
-                self._addressing.frame_title(frame),
-                ImVec2(pill_x, anchor.y),
-                height,
-            )
+            pill = self._pill(frame, ImVec2(pill_x, anchor.y))
             kept = 0.0 if index == len(docked) - 1 else ellipsis
             if pill.right + kept > max_x:
                 self._paint_ellipsis(draw, ImVec2(pill_x, anchor.y), height)

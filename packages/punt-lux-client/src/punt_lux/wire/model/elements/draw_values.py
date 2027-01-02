@@ -16,9 +16,10 @@ trusts its type annotation.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import ClassVar, Final
+from typing import Final
 
 from punt_lux.wire.model.elements.draw_wire import WireContext
 from punt_lux.wire.model.patch_value_error import PatchValueError
@@ -86,21 +87,13 @@ class Point2:
 class Color:
     """Hex-encoded RGB(A) color: ``#RRGGBB`` or ``#RRGGBBAA``."""
 
-    # Valid hex-string lengths: 7 for #RRGGBB, 9 for #RRGGBBAA.
-    _VALID_LENGTHS: ClassVar[frozenset[int]] = frozenset({7, 9})
-
     value: str
 
     def __post_init__(self) -> None:
         v = self.value
-        if not v.startswith("#") or len(v) not in Color._VALID_LENGTHS:
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?", v):
             msg = f"Color must be hex string '#RRGGBB' or '#RRGGBBAA'; got {v!r}"
             raise PatchValueError(msg)
-        try:
-            int(v[1:], 16)
-        except ValueError as exc:
-            msg = f"Color must be hex string '#RRGGBB' or '#RRGGBBAA'; got {v!r}"
-            raise PatchValueError(msg) from exc
 
     @classmethod
     def from_wire(

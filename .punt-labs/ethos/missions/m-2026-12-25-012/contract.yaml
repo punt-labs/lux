@@ -1,0 +1,159 @@
+mission_id: m-2026-12-25-012
+status: closed
+type: design
+created_at: "2026-12-25T11:18:04Z"
+updated_at: "2026-12-25T14:49:05Z"
+closed_at: "2026-12-25T14:49:05Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-25T11:18:04Z"
+    hash: 62d7f7bf222fa5a677102c719879617d6c43309f4b453ca5a6c28959673ec3b2
+inputs:
+    ticket: PL-2509
+    references:
+        - DESIGN.md
+        - docs/architecture/terminal-launchers.md
+        - docs/WORKFLOW.md
+write_set:
+    - docs/adr/0009-terminal-theme.md
+success_criteria:
+    - 'States what a user sees before and after, for a program that follows the terminal: at start, on a theme change while it runs, after a Display restart, after a daemon restart, and inside tmux'
+    - Settles which theme a session answers with when no Display is attached, when several Displays with different themes show it, and before any Display ever connected
+    - Names every wire message added or changed, its fields, who sends it and when, and what an older peer does; the terminal wire version goes from 8 to 9
+    - Names each class that owns a responsibility and the files the implementation touches, with the order of commits and the failing test that starts each
+    - Every claim about how a program, tmux or Ghostty behaves cites a run of it, with the command and output, or the upstream document
+    - 'Cites the ADRs it builds on: DES-106, DES-138, DES-139, DES-140, DES-141 and ADR-0007'
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: a826237f9475bf3649e51d790dd8b1e1
+          round: 1
+          created_at: "2026-12-25T14:44:27Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/terminal-theme
+    (branch feat/terminal-theme, from the latest main). Work only there, by absolute
+    path. The launcher work, in review at
+    <repo>/.claude/worktrees/launcher-commands-2, takes
+    the terminal wire to version 8 and merges first: read it, never write there.
+
+    TIME BOX: 60 minutes. First draft on disk within 30.
+
+    PROBLEM. Lux has two themes, Dark and Light. Programs that can follow their
+    terminal ask it for its colours. luxd-pty owns the terminal and answers without
+    knowing the theme the Display wears (DES-138 decision 3), so OpenCode and others
+    stay dark on a Light Lux.
+
+    WHAT THE USER SHOULD GET. With a program set to follow the terminal, choosing
+    Light or Dark in Lux changes the program too: when it starts, and while it runs
+    if the program supports that. Nothing to configure, and no command to run.
+
+    MECHANISM TO WORK OUT. The Display tells luxd-pty its theme. luxd-pty answers
+    OSC 10 and 11 (foreground, background), OSC 4 where asked, and the colour-scheme
+    query CSI ? 996 n, and sends the change notice to programs that set mode 2031.
+    Find out first what the Ghostty library in luxd-pty already does with each.
+
+    THE LEADER'S STARTING POINT on the open questions; depart from it only with a
+    reason a user would care about:
+    - One theme per session at a time. The Display whose person last typed in,
+      clicked or changed the theme sets it; merely drawing the session does not.
+    - No Display attached: keep the last theme known, so a detached program does not
+      flip back and forth.
+    - No Display yet: Dark, the default theme.
+    - A connection that drops and returns with the same theme sends no change notice.
+    - The colours come from the Display's TerminalColours, in one place; luxd-pty
+      must not hold a second table of Lux colours.
+
+    PRODUCT TENETS that bind the design: the user's choice is authoritative until the
+    user changes it; recover by itself after an outage; Light and Dark work alike;
+    failures are visible; the same behaviour everywhere unless a documented technical
+    difference prevents it.
+
+    CONSTRAINTS. A program's own OSC override of a colour stays its own. Snapshots
+    must not turn the theme into an override (DES-138 consequences). No needless
+    complexity: no settings, no per-program rules. A program locked to one theme
+    keeps it. Say what tmux 3.4 does when it answers these queries itself, by running
+    it, and what works there without asking the user to change tmux's settings.
+    Do not run probcli or any model checker. State the interleavings that matter
+    (theme change during attach, two Displays, reconnect) and the test for each.
+
+    You may run private daemons and pty experiments in your own temporary folder.
+    Never touch the operator's Lux, its terminal daemon, its tmux server (use
+    `tmux -L` with a private name) or its settings.
+
+    THIS IS A DESIGN. Change no code. Write docs/adr/0009-terminal-theme.md in
+    plain, present-tense English: decisions first, no history. End with the list of
+    questions, if any, that only the operator can settle, each with a recommendation.
+    Submit the result with `ethos mission result`, then report to the leader.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

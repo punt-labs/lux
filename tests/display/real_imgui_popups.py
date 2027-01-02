@@ -17,8 +17,12 @@ from typing import TYPE_CHECKING, Literal, Self, cast, final
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.connection.arrivals import ClientDeparted
+from punt_lux.display.connection.client_generation import ClientGeneration
+from punt_lux.display.keys.typing_target import TypingReach, TypingTarget
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.settings import INTERFACE_SIZE
+from punt_lux.display.setup import DisplaySetup
 from punt_lux.wire.model import Element, SceneMessage, TextElement
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
@@ -30,11 +34,12 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     import pytest
 
     from punt_lux.display.menus.frame_info_popup import FrameInfoPopup
+    from punt_lux.display.replica import Frame
     from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.element_abc import Element as AbcElement
@@ -66,7 +71,7 @@ class RealImguiPopups:
         io = imgui.get_io()
         io.set_ini_filename(None)
         io.display_size = imgui.ImVec2(*_DISPLAY)
-        io.config_flags |= imgui.ConfigFlags_.docking_enable.value
+        DisplaySetup.configure_imgui()
         # On macOS ImGui swaps Cmd and Ctrl; the tests inject Ctrl chords.
         io.config_mac_osx_behaviors = False
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
@@ -161,7 +166,8 @@ class RealImguiPopups:
         self._on_desktop = True
 
     def destroy(self) -> None:
-        """Tear the ImGui context down."""
+        """Tear the ImGui context down, and forget which frame typing reached."""
+        TypingTarget.shared().begun(TypingReach(), self.key(""))
         imgui.destroy_context()
 
     # -- the Hub's side ------------------------------------------------------
@@ -239,6 +245,7 @@ class RealImguiPopups:
         end_action: EndAction = "hub_remove",
         title: str | None = None,
         hub: HubId = _HUB,
+        worth_a_look: bool = False,
     ) -> None:
         """Push a scene decoded from wire dicts into ``frame``, as the Hub does.
 
@@ -256,6 +263,7 @@ class RealImguiPopups:
             end_action=end_action,
             title=title,
             hub=hub,
+            worth_a_look=worth_a_look,
         )
 
     def render_bare(self, element: AbcElement) -> None:
@@ -293,6 +301,7 @@ class RealImguiPopups:
         flags: dict[str, bool] | None = None,
         end_action: EndAction = "hub_remove",
         title: str | None = None,
+        worth_a_look: bool = False,
     ) -> None:
         msg = SceneMessage(
             id=f"scene-{frame}",
@@ -303,6 +312,7 @@ class RealImguiPopups:
             frame_end_action=end_action,
             frame_title=title,
             frame_owner_facts=(("Client", "lux"),),
+            worth_a_look=worth_a_look,
         )
         self._server._wrap_abc_elements(msg)
         self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=hub)
@@ -340,6 +350,31 @@ class RealImguiPopups:
     def dispose_frame(self, frame: str, hub: HubId = _HUB) -> None:
         """Dispose ``frame`` directly, as a session end does."""
         self._server._scenes.dispose_frame(frame, hub)
+
+    def declare(self, hub: HubId, instance_id: str) -> None:
+        """Note the instance ID ``hub`` declared when it connected."""
+        self._server._scenes.departure.sweep.instances.note(hub, instance_id)
+
+    def holds(self, key: HubScopedKey) -> bool:
+        """Return whether the Display still holds the frame ``key`` names."""
+        return self._server._scenes._book.frame(key.local, key.hub) is not None
+
+    def replica_frame(self, key: HubScopedKey) -> Frame:
+        """Return the replica's frame ``key`` names, for what a menu does to it."""
+        frame = self._server._scenes.frame(key.local, key.hub)
+        assert frame is not None
+        return frame
+
+    def manifest(self, hub: HubId, frames: Sequence[str], live: set[HubId]) -> None:
+        """Apply ``hub``'s manifest naming ``frames``' scenes, ``live`` Hubs up."""
+        named = frozenset(f"scene-{frame}" for frame in frames)
+        sweep = self._server._scenes.departure.sweep
+        sweep.run(hub, named, frozenset(live))
+
+    def depart(self, hub: HubId, live: set[HubId]) -> None:
+        """Drop ``hub``'s connection, ``live`` Hubs still up."""
+        gone = ClientDeparted(ClientGeneration(9), hub, frozenset(live))
+        self._server._intake.apply(gone)
 
     def remove_scene(self, frame: str, hub: HubId = _HUB) -> None:
         """Remove ``frame``'s scene as the Hub does: an empty push for its id."""
@@ -467,8 +502,13 @@ class RealImguiPopups:
 
     @property
     def queued(self) -> list[RemoteEventHandlerInvocation]:
-        """Every interaction the Display has queued for the Hub, in order."""
-        return list(self._server._outbox._queue)
+        """Every user action the Display has queued for the Hub, in order."""
+        return list(self._server._outbox.inputs())
+
+    @property
+    def placements(self) -> list[RemoteEventHandlerInvocation]:
+        """All placement reports, including those for other Hubs."""
+        return [e for e in self._server._outbox._queue if e.action == "room_placement"]
 
     @property
     def close_generations(self) -> list[int]:

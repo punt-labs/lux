@@ -23,13 +23,13 @@ Display uses the Room on screen. Older Hubs ignore these placement hints.
 
 ## Install and upgrade
 
-Use the [Lux installer](../../README.md#select-local-hosts) from a release
-that includes OpenCode. The pinned Claude-only release lacks this integration.
+Use the [Lux installer](../../docs/setup-one-host.md#opencode) from a release
+that includes OpenCode, such as 0.41.0.
 For a fresh install or an upgrade, run `sh install.sh --plugins opencode`.
 This installs the CLI and plugin together, registers the Hub and Display,
 and runs diagnostics. Upgrades can restart both services. Finish pending
 interactions first.
-OpenCode discovers `~/.config/opencode/plugins/punt-lux-<release>` automatically.
+OpenCode discovers `~/.config/opencode/plugins/punt-lux-<version>-<digest>` automatically.
 `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` can relocate that directory. Use
 the same environment for every upgrade and uninstall. To move the registration,
 uninstall with the old environment first, then install with the new one.
@@ -55,7 +55,7 @@ to the `plugins` list in `~/.config/opencode/opencode.json` or the project's
 }
 ```
 
-The package includes all 12 skills. Remove any separate Lux skills path and
+The package includes all 14 skills. Remove any separate Lux skills path and
 manual `lux` entry from `mcp.servers` before loading the plugin.
 The plugin discovers tools from the Hub, then routes each call using the
 conversation ID OpenCode supplies. A bare HTTP entry can share an inbox
@@ -64,8 +64,9 @@ and `opencode mcp list` for Lux. Use `/reload` after rebuilding the package.
 Remove the added configuration entries to unload it.
 
 The default endpoint is `http://127.0.0.1:8430/mcp`. Set `LUX_OPENCODE_URL`
-on the OpenCode server for another loopback port. Query parameters and
-credentials are refused. Set `LUX_OPENCODE_DIRECT=1` for direct tools;
+on the OpenCode server for another port. Use plain HTTP on loopback with the
+exact path `/mcp`, without credentials, a query string, or a fragment.
+Set `LUX_OPENCODE_DIRECT=1` for direct tools;
 the default is Code Mode.
 
 ## Use in a conversation
@@ -164,8 +165,9 @@ use `/lux/refresh` and `/lux/topic-recv` to check for remaining input.
   the conversation. Escape cancels a pending `/lux/topic-recv 60`.
 - Try `/lux/scene-show report [{"kind":"text","id":"msg","content":"Build ready"}]`,
   then `/lux/scene-inspect report` and `/lux/scene-clear report`.
-  `/lux/display-screenshot` previews the whole Display as grayscale text
-  when the terminal can read the private PNG on the same machine.
+  `/lux/display-screenshot` previews the whole Display as grayscale text,
+  wherever the Display runs. The typed command records only a short text
+  result; the model receives the picture when it calls the tool itself.
 - Skills such as `/lux/scene-dashboard` and `/lux/scene-form` start a model
   turn with the skill instructions and your request. Claude Code keeps its
   `/lux:` names. Regenerate the package from `plugin/commands` and
@@ -179,11 +181,12 @@ use `/lux/refresh` and `/lux/topic-recv` to check for remaining input.
   those permissions for conversations allowed to see that information.
 
 For a temporary form, specify `frame_lifetime: "owned"`. Closing the
-conversation releases its listener. The Hub removes owned frames after its
+conversation ends its Hub session. The Hub removes its owned frames after a
 grace period (five minutes by default). A `detached` frame, the default,
-stays visible until it is ended or expires. Use `menu_set` and `topic_recv`
-for agent menus. Callback and service registration and owner-handled frame
-endings require a service application.
+stays visible until it is ended or expires. With `frame_end_action: "owner"`,
+closing an owned frame removes it and `topic_recv` returns a `lux.frame` event.
+Use `menu_set` and `topic_recv` for agent menus. Callback and service
+registration require a service application.
 
 Forking creates an independent owner. Archive, delete, move or plugin
 shutdown releases the old owner. Restore and reconnect start fresh. A

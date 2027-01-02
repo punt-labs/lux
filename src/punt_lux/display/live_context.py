@@ -70,6 +70,33 @@ class LiveContext:
         return window.auto_fit_frames_x > 0 or bool(window.flags & always)
 
     @property
+    def room_to_grow(self) -> float:
+        """Return the width content at the cursor may take in a fitting window.
+
+        Inside a table that is the cell's width. Elsewhere it runs to the width
+        of the screen's work area, past which no window is fitted.
+        """
+        if self.is_in_table:
+            return imgui.get_content_region_avail().x
+        window = self.current_window.root_window
+        # ImGui fits no window wider than the work area less its safe margin.
+        safe = imgui.get_style().display_safe_area_padding.x
+        widest = imgui.get_main_viewport().work_size.x - 2.0 * safe
+        used = imgui.get_cursor_screen_pos().x - window.pos.x
+        # A one-off fitting pass starts at a tiny size, whose scrollbar is not
+        # one the fitted window keeps.
+        bar = 0.0 if window.auto_fit_frames_x > 0 else window.scrollbar_sizes.x
+        margin = imgui.get_style().window_padding.x + bar
+        return widest - used - margin
+
+    @property
+    def is_in_tile(self) -> bool:
+        """Whether the layout, not its content, sizes the window being built."""
+        flags = imgui.WindowFlags_
+        fixed = flags.no_move.value | flags.no_resize.value | flags.no_title_bar.value
+        return self.current_window.root_window.flags & fixed == fixed
+
+    @property
     def hovered_window(self) -> imgui.internal.Window | None:
         # absence is the contract: the pointer may be over no window.
         return self._context.hovered_window

@@ -36,7 +36,7 @@ export async function installProduct(wheels, home, endpoint, socket) {
   const before = readFileSync(config)
   const constraints = join(bin, 'wheels.txt')
   const files = readdirSync(wheels)
-  const pins = ['punt_lux', 'punt_lux_client', 'punt_service'].map((name) => {
+  const pins = ['punt_lux', 'punt_lux_client', 'punt_lux_files', 'punt_service'].map((name) => {
     const matches = files.filter((file) => file.startsWith(name + '-') && file.endsWith('.whl'))
     assert.equal(matches.length, 1, `Expected one ${name} wheel in ${wheels}`)
     return `${name} @ ${pathToFileURL(resolve(wheels, String(matches[0]))).href}`
@@ -48,6 +48,7 @@ export async function installProduct(wheels, home, endpoint, socket) {
   symlinkSync(realpathSync(join(repo, '.venv/bin/python')), join(bin, 'python3'))
   symlinkSync(process.execPath, join(bin, 'node'))
   symlinkSync(executable('git'), join(bin, 'git'))
+  symlinkSync('/usr/bin/grep', join(bin, 'grep'))
   symlinkSync(executable('sleep'), join(bin, 'sleep'))
   symlinkSync(executable('opencode'), join(bin, 'opencode'))
   // Make the first health probe miss so the real installer must retry.
@@ -74,6 +75,11 @@ export async function installProduct(wheels, home, endpoint, socket) {
     'install --help'|'install --plugins opencode --non-interactive'|'version'|'doctor --host opencode') exec "$UV_TOOL_BIN_DIR/lux" "$@" ;;
     *) exit 2 ;;
   esac`,
+  )
+  shim(
+    'lux-files',
+    `test "$*" = 'upgrade --within 60' || exit 2
+    echo "files upgrade" >> "$FIXTURE_BIN/services"`,
   )
   const registration = join(home, '.local/share/punt-labs/lux/registrations/opencode')
   const upgrade = readdirSync(home).includes('tools')
@@ -142,8 +148,8 @@ export async function installProduct(wheels, home, endpoint, socket) {
   assert.deepEqual(
     readFileSync(join(bin, 'services'), 'utf8').trim().split('\n'),
     upgrade
-      ? ['hub install', 'hub restart', 'display install', 'display restart']
-      : ['hub install', 'display install'],
+      ? ['hub install', 'hub restart', 'display install', 'display restart', 'files upgrade']
+      : ['hub install', 'display install', 'files upgrade'],
   )
   console.log(
     `install.sh --plugins opencode: ${upgrade ? 'upgrade' : 'fresh install'} passed doctor, discovery and config checks`,

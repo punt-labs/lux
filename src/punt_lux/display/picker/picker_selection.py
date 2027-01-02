@@ -80,7 +80,7 @@ class PickerSelection:
         self._column = "launcher" if len(hosts) == 1 else "host"
 
     def refresh(self, catalogue: TerminalCatalogue) -> None:
-        """Show ``catalogue``, keeping both choices by name."""
+        """Keep the host and the exact menu action through a refresh."""
         self._catalogue = catalogue
         self._hosts.follow([host.name for host in catalogue.hosts])
         self._launchers.follow(self._launcher_names())
@@ -128,8 +128,5 @@ class PickerSelection:
             self._launchers.reset(self._launcher_names())
 
     def _launcher_names(self) -> list[str]:
-        """Return a name for each launcher, telling repeats of a label apart."""
-        labels = [item.label for item in self.launchers]
-        return [
-            f"{label}\0{labels[:at].count(label)}" for at, label in enumerate(labels)
-        ]
+        """Use the click target so a removed row cannot select its namesake."""
+        return [item.item_key for item in self.launchers]

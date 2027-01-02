@@ -9,12 +9,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.operations.conveniences import ConvenienceOperations
+from punt_lux.operations.files import FilesOperations
 from punt_lux.operations.timing import Timed
 from punt_lux.wire.operations.inspect_scope import HUB_ONLY, InspectScope
 from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.operations.board import BoardOperations
     from punt_lux.operations.callbacks import CallbackOperations
     from punt_lux.operations.concerns import OperationsConcerns
     from punt_lux.operations.config import DisplayModeOperations
@@ -27,6 +29,8 @@ if TYPE_CHECKING:
     from punt_lux.operations.menus import MenuOperations
     from punt_lux.operations.pubsub import PubSubOperations
     from punt_lux.operations.queries import QueryOperations
+    from punt_lux.operations.reports import ReportOperations
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.operations.scenes import SceneOperations
     from punt_lux.operations.services import ServiceOperations
     from punt_lux.wire.model.client_identity import ClientIdentity
@@ -50,12 +54,17 @@ if TYPE_CHECKING:
         RegisterCallbackRequest,
         UnregisterCallbackRequest,
     )
-    from punt_lux.wire.operations.display_frames import FrameStates
     from punt_lux.wire.operations.display_info import DisplayInfo
     from punt_lux.wire.operations.display_link import DisplayLinkState
     from punt_lux.wire.operations.display_perf import DisplayPerf
     from punt_lux.wire.operations.display_probe import Pong, Screenshot
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
+    from punt_lux.wire.operations.files_requests import OpenFilesRequest
+    from punt_lux.wire.operations.files_results import (
+        FilesCheckouts,
+        FilesOpened,
+        FilesScenes,
+    )
     from punt_lux.wire.operations.frame_end import FrameEndResult
     from punt_lux.wire.operations.identity import Identified
     from punt_lux.wire.operations.launcher_requests import (
@@ -73,6 +82,8 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.query_events import RecentEvents
     from punt_lux.wire.operations.query_inspection import SceneInspection
     from punt_lux.wire.operations.query_scenes import SceneList
+    from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
+    from punt_lux.wire.operations.room_status import RoomStatus
     from punt_lux.wire.operations.service_requests import (
         RegisterServiceRequest,
         RelayRequest,
@@ -102,11 +113,16 @@ class Operations:
     _link: DisplayLinkOperations
     _services: ServiceOperations
     _launchers: LauncherOperations
+    _files: FilesOperations
+    _rooms: RoomAccess | None
+    _board: BoardOperations
     __slots__ = (
+        "_board",
         "_callbacks",
         "_config",
         "_conveniences",
         "_display",
+        "_files",
         "_frame_ender",
         "_frame_remover",
         "_identity",
@@ -115,6 +131,7 @@ class Operations:
         "_menus",
         "_pubsub",
         "_queries",
+        "_rooms",
         "_scenes",
         "_services",
     )
@@ -135,7 +152,26 @@ class Operations:
         self._link = concerns.link
         self._services = concerns.services
         self._launchers = concerns.launchers
+        self._files = FilesOperations(concerns.services, concerns.rooms)
+        self._rooms = concerns.rooms
+        self._board = concerns.board
         return self
+
+    @property
+    def reports(self) -> ReportOperations:
+        """Access detached report submission and restoration."""
+        return self._scenes.reports
+
+    def publish_report(
+        self, raw: object, *, publisher: Scope | None = None
+    ) -> dict[str, str]:
+        """Submit or refresh an inert report without registering a session."""
+        return self.reports.publish(raw, publisher=publisher)
+
+    @property
+    def board(self) -> BoardOperations:
+        """Return the local Room blackboard operations."""
+        return self._board
 
     @Timed("render")
     def render(
@@ -202,28 +238,35 @@ class Operations:
         """Return the window's opacity, font scale, decoration, and idle rate."""
         return self._display.get_window_settings()
 
-    def screenshot(self) -> Screenshot | OpError:
+    def screenshot(self, *, scope: Scope | None = None) -> Screenshot | OpError:
         """Capture the display framebuffer and return the image path."""
-        return self._display.screenshot()
+        return self._display.screenshot(scope)
 
     def ping(self, wait: float | None = None) -> Pong | OpError:
         """Round-trip a ping bounded by ``wait`` seconds (``None`` uses the budget)."""
         return self._display.ping(wait)
 
     @Timed("frame_ls")
-    def list_frames(self) -> FrameStates | OpError:
-        """List every frame the display holds and where it is showing each one."""
-        return self._display.list_frames()
+    def list_frames(self, *, scope: Scope) -> RoomFrames | OpError:
+        """List the local Room's frames, including minimized outputs."""
+        return self._queries.frame_reads.listing(scope)
+
+    @Timed("frame_inspect")
+    def inspect_frame(
+        self, frame_id: str, *, scope: Scope
+    ) -> FrameInspection | OpError:
+        """Read a local Room frame without contacting the Display."""
+        return self._queries.frame_reads.inspect(frame_id, scope)
 
     @Timed("remove_frame")
     def remove_frame(self, frame_id: str, *, scope: Scope) -> Ok | OpError:
         """Remove the caller's own frame's content; ``frame_remove`` calls this."""
-        return self._frame_remover.remove(frame_id, scope.connection_id)
+        return self._frame_remover.remove_for(frame_id, scope)
 
     @Timed("end_frame")
     def end_frame(self, frame_id: str, *, scope: Scope) -> FrameEndResult | OpError:
         """Run a frame's declared end action; ``frame_end`` calls this."""
-        return self._frame_ender.end(frame_id, scope.connection_id)
+        return self._frame_ender.end_for(frame_id, scope, self._rooms)
 
     @Timed("show_outcome")
     def show_outcome(
@@ -238,13 +281,23 @@ class Operations:
         """Return the caller's own scene tree; ``facts`` adds proxied geometry."""
         return self._queries.inspect_scene(scene_id, scope, facts)
 
-    def list_scenes(self, facts: InspectScope = HUB_ONLY) -> SceneList:
-        """List every live scene and frame; ``facts`` adds proxied visibility."""
-        return self._queries.list_scenes(facts)
+    def list_scenes(
+        self, facts: InspectScope = HUB_ONLY, *, scope: Scope | None = None
+    ) -> SceneList | OpError:
+        """List scenes visible to a transport caller."""
+        return self._queries.scenes_for(scope, facts)
 
-    def list_clients(self) -> ClientList:
+    def room_status(self, *, scope: Scope) -> RoomStatus:
+        """Return this caller's Room and the local roster."""
+        return self._queries.room_status(scope)
+
+    def own_session(self, *, scope: Scope) -> ClientList | OpError:
+        """Return the caller's delivery state without exposing global inventory."""
+        return self._queries.own_session(scope)
+
+    def list_clients(self) -> ClientList | OpError:
         """List the Hub's sessions and their scopes."""
-        return self._queries.list_clients()
+        return self._queries.global_read(self._queries.list_clients)
 
     def list_recent_events(self, count: int) -> RecentEvents | OpError:
         """Return the display's recent interactions, proxied."""
@@ -269,9 +322,9 @@ class Operations:
         """Replace the caller's Hub-owned menu bar; the replicator pushes it."""
         return self._menus.set_menu(request, scope=scope)
 
-    def list_menus(self) -> MenuList:
+    def list_menus(self) -> MenuList | OpError:
         """Return the Hub-authoritative menu bar, including the callback submenus."""
-        return self._menus.list_menus()
+        return self._queries.global_read(self._menus.list_menus)
 
     @Timed("register_callback")
     def register_callback(
@@ -325,11 +378,28 @@ class Operations:
         """Remove a launcher that was added at runtime."""
         return self._launchers.remove_launcher(request, scope=scope)
 
+    def files_scenes(self, *, scope: Scope) -> FilesScenes | OpError:
+        """Read the listener's own Files scene IDs."""
+        return self._files.scenes(scope)
+
+    def files_checkouts(self, *, scope: Scope) -> FilesCheckouts | OpError:
+        """Read approved local roots for the Files menu."""
+        return self._files.checkouts(scope)
+
+    def open_files(
+        self, request: OpenFilesRequest | OpError, *, scope: Scope
+    ) -> FilesOpened | OpError:
+        """Show a folder or file in the Files window."""
+        return self._files.open_files(request, scope=scope)
+
     def identify(
         self, declaration: dict[str, object], *, scope: Scope
     ) -> Identified | OpError:
         """Record the caller's declared identity, or reject a malformed one."""
-        return self._identity.identify(declaration, scope=scope)
+        result = self._identity.identify(declaration, scope=scope)
+        if result.kind == "ok":
+            self._queries.observe_origin(scope)
+        return result
 
     def identity_of(self, *, scope: Scope) -> ClientIdentity | None:
         """Return the identity already declared for ``scope``, or ``None``."""

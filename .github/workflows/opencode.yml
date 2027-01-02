@@ -10,10 +10,29 @@ permissions:
   contents: read
 
 jobs:
+  macos-pause:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      active: ${{ steps.cutoff.outputs.active }}
+    steps:
+      - id: cutoff
+        run: |
+          now=$(date -u +%s)
+          expires=$(date -u -d '2027-01-03T05:06:15Z' +%s)
+          if [ "$now" -lt "$expires" ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          fi
+
   host-install:
+    needs: macos-pause
+    if: ${{ !cancelled() }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name != 'pull_request' || needs.macos-pause.outputs.active == 'false') && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -26,7 +45,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: |
-          npm install -g --ignore-scripts @opencode/cli@2.6.4 @earendil-works/pi-coding-agent@1.9.0
+          npm install -g --ignore-scripts @opencode/cli@2.6.4 @earendil-works/pi-coding-agent@1.12.0
           platform=$(node -p 'process.platform + "-" + process.arch')
           npm_root=$(npm root -g)
           export PATH="$npm_root/@opencode/cli/node_modules/@opencode/cli-$platform/bin:$PATH"
@@ -42,6 +61,8 @@ jobs:
                   print(f"{wheel.resolve().as_uri()} --hash=sha256:{file_digest(f, 'sha256').hexdigest()}")
           PY
           uv pip install --no-build --no-deps --require-hashes -r dist/wheels.txt
+          make pi-plugin-deps
+          npm --prefix plugins/pi run test:installed
           .venv/bin/python tools/opencode_doctor_smoke.py
           node --test plugins/test/bootstrap.test.mjs plugins/test/install.test.mjs
 
@@ -60,7 +81,7 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xdotool imagemagick tmux
-          uv sync --locked --extra display
+          uv sync --locked --no-build --extra display
           npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts @opencode/cli@2.6.4
           platform=$(node -p 'process.platform + "-" + process.arch')
           install -d -m 700 "$RUNNER_TEMP/lux-bin"

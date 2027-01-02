@@ -1,0 +1,81 @@
+mission_id: m-2026-12-27-020
+status: abandoned
+type: test
+created_at: "2026-12-27T08:26:29Z"
+updated_at: "2026-12-27T17:47:26Z"
+closed_at: "2026-12-27T17:47:26Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T08:26:29Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2378
+write_set:
+    - packages/punt-lux-files/
+success_criteria:
+    - coverage does not decrease
+    - edge cases and error paths covered
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Add tests for architecture/repo-files in packages/punt-lux-files/
+
+    Worktree: <repo>/.claude/worktrees/repo-files, branch feat/repo-files. Work only there.
+
+    WHAT. A file browser for one repository, with no agent and no model involved. A menu
+    entry per repository opens that repository's file tree; clicking a file shows it;
+    clicking a link in a document follows it; back and forward work. Read the issue text
+    in .tmp/PL-2378.md in the worktree first; it holds the full requirements and the
+    "done when" list.
+
+    SETTLED (do not reopen).
+    - The menu entry exists because Lux is enabled in that repository; the person runs
+      nothing else (operator, 2026-12-21).
+    - It is bound to one repository's root and cannot leave it. No "..", no absolute
+      paths, no symlink out, no hidden path segments (.git, .env, .ssh). A refused link
+      says why on screen.
+    - It ships as its own package, not in the Lux core and not in a shared collection
+      (DES-122).
+    - An agent-driven tree beside a preview pane was judged a poor experience. The bar is
+      the file browser examples that Dear ImGui and imgui-bundle ship.
+    - Everything on screen is a frame. Frame names are host :: owner :: label and the
+      owner is the program's friendly name (DES-089, DES-100). Daemons sit in Services by
+      host. Markdown tiles by default; small control panels float.
+    - No confirmation prompts. No needless complexity: propose the smallest thing that
+      meets the "done when" list, and list what you left out.
+    - The person's choices persist; connections recover by themselves with capped delay;
+      failures are visible (the product tenets in the workspace CLAUDE.md).
+
+    READ FIRST. DESIGN.md entries DES-058, DES-059, DES-061, DES-063, DES-067, DES-098,
+    DES-099, DES-103, DES-109, DES-111, DES-121, DES-122, DES-124, DES-126 and DES-141, in
+    full; docs/architecture/target/target.md; packages/punt-lux-client/src/punt_lux/applets/;
+    src/punt_lux/pty/menu_entry.py (the one applet shipped today); plugin/skills/files and
+    plugin/skills/markdown. Cite the entries you build on or supersede.
+
+    RULES FOR EVERYONE ON THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first.
+    - Run checks as: TMPDIR=/tmp nice uv run --extra display pytest ...  or
+      TMPDIR=/tmp nice make ...  Never env, make -C, curl, wget, or bash before a command.
+    - Never touch the operator's Lux: no make restart, make reload, lux display, lux hub,
+      and no lux MCP tools. Look at things only on a private demo stack:
+      uv run --extra display python -m tools.demo_stack --state .tmp/files.json
+      start|show|click|scroll|screenshot|events|stop. Stop the stack you started.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Do not commit, push,
+      switch branches or open a PR; the leader does that.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, system.tex and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Avoid "surface", "seam" and other borrowed metaphors; name the class, file or
+      function. No development history in comments.
+pipeline: standard-2026-12-27-ae454e
+depends_on:
+    - m-2026-12-27-019

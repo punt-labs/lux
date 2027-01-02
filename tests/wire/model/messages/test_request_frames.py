@@ -125,3 +125,26 @@ def test_a_forged_reply_request_id_is_refused() -> None:
 def test_a_forged_refusal_request_id_is_refused() -> None:
     with pytest.raises(ValidationError):
         RefusalFrame(request_id="a\nb", code="fault", reason="r")
+
+
+def test_a_request_frame_carries_the_asking_terminal() -> None:
+    frame = RequestFrame(request_id="t.1", service="files", operation="o", payload={})
+
+    sent = frame.from_terminal("0a1b2c3d.7").model_dump_json()
+
+    assert RequestFrame.model_validate_json(sent).origin == "0a1b2c3d.7"
+
+
+def test_a_field_a_reader_does_not_know_is_ignored() -> None:
+    """A client built before a field existed must still read the frame."""
+    frame = RequestFrame.model_validate(
+        {
+            "request_id": "t.1",
+            "service": "files",
+            "operation": "o",
+            "payload": {},
+            "added_later": "x",
+        }
+    )
+
+    assert frame.service == "files"

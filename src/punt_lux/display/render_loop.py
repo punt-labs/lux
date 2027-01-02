@@ -95,7 +95,6 @@ class RenderLoop:
         handoff = Handoff.detached() if handoff is None else handoff
         lifecycle = NoLifecycle() if lifecycle is None else lifecycle
         popups = PopupLedger()
-        terminals = TerminalActivity.install(handoff)
         self._scenes = SceneReplica(
             popups=popups,
             on_scene_replaced=lambda retired: self._outbox.drain_elements(retired),
@@ -105,6 +104,7 @@ class RenderLoop:
         self._query_router = QueryRouter(
             self._scenes, handoff.log, lambda key: self._tiles.room_of(key)
         )
+        terminals = TerminalActivity.install(handoff, self._query_router.record_error)
         delivery = InteractionDelivery(handoff=handoff, scenes=self._scenes)
         pending = PendingInteractions() if pending is None else pending
         self._outbox = InteractionOutbox(
@@ -132,7 +132,10 @@ class RenderLoop:
         self._keys = DisplaySetup.keys(
             layout, self._settings.toggle_tile_names, self._smoothness
         )
+        splits = DisplaySetup.split_positions(self._saved)
+        projection = self._tiles.room_projection(terminals, splits)
         self._menus = MenuReplica(
+            click_room=projection.current_room_id,
             emit_event=self._outbox.emit,
             on_raise_frame=self._tiles.raise_frame,
             own=OwnMenus(
@@ -170,16 +173,17 @@ class RenderLoop:
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
             markdown_host=self._setup.markdown_host,
+            split_positions=splits,
         )
 
         # Register display-specific query handlers that need ImGui state.
         self._queries = ClientQueries(
             handoff=handoff,
             query_router=self._query_router,
-            scenes=self._scenes,
-            geometry=self._imgui_renderer_factory.geometry.recorder,
-            settings=self._settings,
-            screenshot_dir=self._socket_path.parent / "screenshots",
+            reader=projection.read,
+        )
+        self._queries.register(
+            self._scenes, self._imgui_renderer_factory.geometry.recorder, self._settings
         )
         self._painter = FramePainter(
             addressing=self._addressing,
@@ -199,8 +203,7 @@ class RenderLoop:
             settings=self._settings,
             addressing=self._addressing,
             queries=self._queries,
-            delivery=delivery,
-            pending=pending,
+            outbox=self._outbox,
             lifecycle=lifecycle,
             install=self._install_scene,
             record_error=self._query_router.record_error,
@@ -240,6 +243,7 @@ class RenderLoop:
         record_error = self._query_router.record_error
         DisplaySetup.keep_settings(self._saved, record_error)
         self._tiles.keep(record_error)
+        self._scenes.departure.ends.start(record_error)
         runner_params = DisplaySetup.parameters()
         self._chrome.configure(runner_params)
         self._settings.fonts.configure(runner_params, record_error)
@@ -346,26 +350,13 @@ class RenderLoop:
             panel_held=self._keys.panel_has_focus,
         )
 
-        minimized_frames: list[str] = []
-        for frame in placement.frames:
-            result, hovered = self._painter.paint(frame, imgui, placement)
-            if hovered:
-                self._tiles.select_under_pointer(frame, imgui)
-            if result == "minimized":
-                minimized_frames.append(frame.frame_id)
-            elif result == "ended":
-                self._outbox.emit(frame.end_request())
-        placement.raise_floats(
-            imgui, placement.frames, self._addressing.frame_window_label
-        )
-        for fid in minimized_frames:
-            sm.minimize(fid)
-        self._tiles.paint_over(imgui, self._addressing, placement)
+        self._painter.paint_all(imgui, placement, sm, self._outbox)
 
     def _render_framed_scene(self, frame: Frame, scene_id: str) -> None:
         """Render a scene's elements inside a frame."""
         ws = self._scenes.widget_state_for(scene_id, frame.hub)
         self._imgui_renderer_factory.enter_scene(frame.hub, scene_id, ws)
+        TerminalActivity.painting(frame.hub)
         # The outbox stamps the Hub and scene onto any interaction naming neither;
         # without naming this scene, clicks would carry a prior frame's.
         self._outbox.painting(self._scenes.scene_key(frame.hub, scene_id))

@@ -1,0 +1,176 @@
+mission_id: m-2026-12-30-008
+status: closed
+type: implement
+created_at: "2026-12-30T08:01:15Z"
+updated_at: "2026-12-30T09:14:49Z"
+closed_at: "2026-12-30T09:14:49Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-30T08:01:15Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2770
+write_set:
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/introspect.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+    - src/punt_lux/hub/reply_waiters.py
+    - src/punt_lux/hub/reply_sink.py
+    - src/punt_lux/hub/display_requests.py
+    - src/punt_lux/hub/dial_generation.py
+    - src/punt_lux/hub/request_exchange.py
+    - src/punt_lux/hub/display_replies.py
+    - src/punt_lux/hub/pending.py
+    - src/punt_lux/display/client_queries.py
+    - src/punt_lux/display/query_dispatcher.py
+    - src/punt_lux/display/screenshot_queue.py
+    - src/punt_lux/display/handoff.py
+    - src/punt_lux/display/connection/screenshot_encoder.py
+    - src/punt_lux/display/connection/connection_queries.py
+    - src/punt_lux/display/connection/arrivals.py
+    - src/punt_lux/display/connection/connection_loop.py
+    - tests/test_protocol.py
+    - tests/test_query.py
+    - tests/operations/test_display_query.py
+    - tests/hub/test_peripherals.py
+    - tests/hub/test_link_patience.py
+    - tests/wire/model/test_link_generations.py
+    - tests/wire/model/test_reply_sink.py
+    - tests/wire/model/test_reply_waiters.py
+    - tests/wire/model/test_inbound_router.py
+    - tests/wire/model/test_display_connection.py
+    - tests/wire/model/test_dial_settlement.py
+    - tests/wire/model/test_tls_generation.py
+    - tests/display/test_client_queries.py
+    - tests/display/test_query_dispatcher.py
+    - tests/display/test_reply_discipline.py
+    - tests/display/test_reply_sites_guard.py
+    - tests/display/test_arrival_applier.py
+    - tests/display/inline_connections.py
+    - tests/display/connection/test_peer_handler.py
+    - tests/display/connection/test_screenshot_encoder.py
+    - tests/integration/test_slow_query.py
+    - src/punt_lux/display/connection/screenshot_captured.py
+    - tests/display/test_screenshot_queue.py
+    - tests/display/connection/test_outbox_applier.py
+    - tests/wire/model/test_nesting_cap.py
+    - tests/test_tools.py
+    - tests/characterization/exerciser.py
+    - tests/hub/test_ready_handshake.py
+    - tests/hub/test_handshake_connector.py
+    - tests/wire/model/test_display_link.py
+success_criteria:
+    - A query or screenshot that outlives its timeout fails with a timeout, the connection stays the same one, and a ping, a scene and another query on it then succeed
+    - Its late answer is dropped and never handed to a later request, also when both name the same method
+    - An answer carrying a number this connection never sent ends the connection as today
+    - A Display that has really stopped answering is still dropped and redialled within the present bounds
+    - Each behaviour has a test that fails without it
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 4e576e8b6ac146a5262bb3af52dc0b6c
+          round: 1
+          created_at: "2026-12-30T08:36:23Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2770. Worktree: <repo>/.claude/worktrees/slow-query, branch
+    fix/slow-query-keeps-link. cd there first; you start elsewhere. Read in DESIGN.md: DES-102 with its
+    amendments, DES-163, DES-173, DES-176.
+
+    PROBLEM, SEEN IN USE. A screenshot of a covered window took longer than its limit. DisplayRequests.query
+    then calls RequestExchange.give_up, which retires the dial, because nothing on the wire says which query
+    an answer belongs to. Every terminal and scene on that connection paid for one slow picture.
+
+    DECIDED BY THE OPERATOR (reverses DES-102 on this one point). Each query carries a number and its answer
+    echoes it. A timeout retires nothing: the caller gets its timeout and the late answer is dropped when it
+    comes. Do not reopen this.
+
+    DESIGN.
+    - QueryRequest and QueryResponse each gain a required whole number, id. It is unique on one dial and
+      rises with every query, like the ping's ts. Raise PROTOCOL_VERSION to 0.19. No optional field and no
+      second path for an old peer: the handshake already refuses one.
+    - The Hub keeps the one-query-in-flight rule and its lock. An answer to the query in flight is handed
+      over. One with a number already given up on is dropped with a debug line. One this dial never
+      sent is skew and ends the dial, as now. Decide this from the last number sent; do not keep a growing set.
+    - Remove RequestExchange.give_up and what only it used. Correct every docstring that says a query timeout
+      retires a dial or that replies carry no request id.
+    - On the Display every answer to a query echoes its number: the connection thread's, the render thread's,
+      the errors, and the screenshot that is taken a frame later and encoded elsewhere. The number should
+      travel with the request, not be looked up again from the client.
+    - A screenshot waiting for a frame when the same Hub connection asks for another has been given up on,
+      since that Hub has one query in flight. The new request takes its place and nothing is sent for the
+      old one. A request from a different connection is still refused at once, as now. Test both, and that a
+      second screenshot works when no frame was painted between the two.
+    - The rest of the design is accepted as written in .tmp/report-slow-query.md in the worktree: the
+      request builds its own answers, handle_query keeps its signature, RequestExchange issues the numbers
+      under the query lock, ReplyWaiters keeps the last number sent.
+    - Lock order, who may end a dial, and the waits stay as they are apart from this. ProB is not to be run.
+      If you find another change to who may end a dial, stop and report it.
+
+    HOW. Write the failing tests first and save their output. The integration test joins a real Hub link and a
+    Display side that delays one answer; tests/integration/test_slow_network_link.py shows a private
+    set-up. Tests with real waits over 5 s carry @pytest.mark.slow. If the write set lacks a file you need,
+    submit verdict escalate and name it. First commit within 30 minutes. Write your report to
+    .tmp/report-slow-query.md as your last act.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

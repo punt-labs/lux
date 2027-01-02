@@ -12,6 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from punt_lux.hub.dial_ref import UNNAMED, DisplayProcess
+
 if TYPE_CHECKING:
     from punt_lux.wire.model.ids import SceneId
 
@@ -26,11 +28,20 @@ class DialDeath:
     endpoint: str  # the display's label, for the quarantine record's reason
     cause: Literal["display", "unresponsive"]
     connection_id: str = ""  # the dial that left it, so a late dial can be forgiven
+    process: DisplayProcess = UNNAMED  # the Display that dial reached
 
     def __post_init__(self) -> None:
         if not self.suspects:
             msg = "a death with no suspects charges nothing, so it is never recorded"
             raise ValueError(msg)
+
+    def repeats_the_kill_of(self, process: DisplayProcess, charged_to: str) -> bool:
+        """Whether a kill of ``process``, charged to one dial, already covers this.
+
+        A dial opened while the process was being killed ends with it, and would
+        charge the same scenes a second time.
+        """
+        return self.process.is_same_as(process) and self.connection_id != charged_to
 
     def left_unresponsive_by(self, connection_id: str) -> bool:
         """Whether ``connection_id``'s silence, not a display end, left this death."""

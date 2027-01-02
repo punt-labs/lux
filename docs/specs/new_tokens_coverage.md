@@ -94,7 +94,7 @@ partition of its own.
 
 ## Reachability
 
-`scripts/verify_new_tokens_model.sh` reaches, in the intact model: a live shell
+`scripts/models/verify_new_tokens_model.sh` reaches, in the intact model: a live shell
 whose entry was evicted; a forked token with no session; an exited session whose
 entry is held; a full memory; a surviving shell and its retry both live; a clean restart that ends a new shell whose token once had a survivor now gone; and
 every operation enabled, `LaunchForkFails` also with the memory full and

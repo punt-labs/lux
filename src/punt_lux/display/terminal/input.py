@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self
 
-from imgui_bundle import ImVec2, imgui
+from imgui_bundle import imgui
 
 from punt_lux.display.terminal.input_events import (
     KeyboardEvents,
@@ -26,6 +26,8 @@ from punt_lux.terminal.ffi import Terminal, ffi, lib
 if TYPE_CHECKING:
     from pyghostty._ffi import Pointer
 
+    from punt_lux.display.terminal.painter import CellGrid
+
 __all__ = ["Input", "MouseFrame"]
 
 
@@ -35,27 +37,49 @@ class MouseFrame:
 
     x: float
     y: float
-    cell_w: float
-    cell_h: float
+    grid: CellGrid
     cols: int
     rows: int
     hovered: bool = True
 
+    def program_position(self, *, pixels: bool) -> tuple[int, int]:
+        """Map the painted grid to the virtual pixels reported to the program."""
+        width, height = Terminal.CELL_PIXELS
+        x, y = self.grid.origin.x + self.x, self.grid.origin.y + self.y
+        col, row = self.grid.cell_at(x, y, self.cols, self.rows)
+        if not pixels:
+            return col * width, row * height
+        # Ghostty adds one for cell reports but emits SGR pixels as-is.
+        low = self.grid.on_pixel(col, row)
+        high = self.grid.on_pixel(col + 1, row + 1)
+        return (
+            col * width + self._pixel(x, low.x, high.x, width),
+            row * height + self._pixel(y, low.y, high.y, height),
+        )
+
+    def _pixel(self, value: float, start: float, end: float, extent: int) -> int:
+        # Small fonts can paint fewer device pixels than the program sees.
+        if value >= end - 1 / self.grid.pixel_scale and value > start:
+            return extent
+        index = int((value - start) * extent / (end - start))
+        return min(extent, max(1, index + 1))
+
     @classmethod
     def at_pointer(
         cls,
-        origin: ImVec2,
-        cell: tuple[float, float],
+        grid: CellGrid,
         size: tuple[int, int],
     ) -> Self:
         mouse = imgui.get_mouse_pos()
         cols, rows = size
-        cell_w, cell_h = cell
+        # An out-of-bounds drag ends at the last painted device pixel, not
+        # one logical unit before the nominal (unsnapped) grid boundary.
+        edge = grid.on_pixel(cols, rows)
+        pixel = 1 / grid.pixel_scale
         return cls(
-            min(max(0, mouse.x - origin.x), cols * cell_w - 1),
-            min(max(0, mouse.y - origin.y), rows * cell_h - 1),
-            cell_w,
-            cell_h,
+            max(0, min(mouse.x, edge.x - pixel) - grid.origin.x),
+            max(0, min(mouse.y, edge.y - pixel) - grid.origin.y),
+            grid,
             cols,
             rows,
             imgui.is_window_hovered(),
@@ -70,6 +94,7 @@ class Input:
     _keys: KeyEncoding
     _keyboard: KeyboardEvents
     _mouse: MouseEvents
+    _pastes: int
     _out: Pointer[bytes]
     _out_len: Pointer[int]
 
@@ -80,6 +105,7 @@ class Input:
         self._keys = KeyEncoding()
         self._keyboard = KeyboardEvents()
         self._mouse = MouseEvents()
+        self._pastes = 0
         self._out = ffi.new("char[]", 256)
         self._out_len = ffi.new("size_t*")
         return self
@@ -93,6 +119,15 @@ class Input:
         return self._mouse.captured
 
     # -- keyboard ----------------------------------------------------------
+    @property
+    def has_unsent_keys(self) -> bool:
+        """Return whether a key read still waits to be sent."""
+        return self._keyboard.has_unsent
+
+    def inherit_keyboard(self, previous: Input) -> None:
+        """Carry on with ``previous``'s keys, those not yet sent included."""
+        self._keyboard = previous._keyboard
+
     def poll_keyboard(self) -> bool:
         """Send presses, repeats, releases and committed text from this frame."""
         return self._keyboard.poll(self.key)
@@ -110,6 +145,11 @@ class Input:
         )
 
     # -- paste -------------------------------------------------------------
+    @property
+    def pastes(self) -> int:
+        """Return how many pastes have been sent."""
+        return self._pastes
+
     def paste(self, text: str) -> None:
         """Send pasted text: bracketed when the program asked (mode 2004).
 
@@ -126,6 +166,7 @@ class Input:
         n = ffi.new("size_t*")
         bracketed = self._term.mode(2004)
         if lib.ghostty_paste_encode(src, len(data), bracketed, out, len(out), n) == 0:
+            self._pastes += 1
             self._write(ffi.buffer(out, n[0])[:])
 
     # -- mouse -------------------------------------------------------------

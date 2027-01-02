@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
+from punt_lux.display.next_size import NextSize
+
 if TYPE_CHECKING:
     from punt_lux.wire.model.geometry import Rect
 
@@ -23,13 +25,18 @@ class CascadeSlot:
     index: int
     work_area: Rect
 
-    _BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
+    # The first slot's gap from the area's top, and from the left edge.
+    _GAP: ClassVar[float] = 30.0
     _STEP: ClassVar[tuple[float, float]] = (30.0, 30.0)
+    # Where the first slot's top is when no area says where the menu bar ends.
+    _UNBOUNDED_TOP: ClassVar[float] = 40.0
 
     @property
     def top(self) -> float:
         """Return the slot's own top edge, before any move to fit."""
-        return self._BASE[1] + self.index * self._STEP[1]
+        # The menu bar is as tall as its text, so the gap is measured from it.
+        first = self.work_area.y + self._GAP if self.is_bounded else self._UNBOUNDED_TOP
+        return first + self.index * self._STEP[1]
 
     @property
     def is_bounded(self) -> bool:
@@ -45,7 +52,7 @@ class CascadeSlot:
 
     def position(self, width: float, height: float) -> tuple[float, float]:
         """Return where a window of this size opens: the slot, or back inside."""
-        x = self._BASE[0] + self.index * self._STEP[0]
+        x = self._GAP + self.index * self._STEP[0]
         if not self.is_bounded:
             return x, self.top
         area = self.work_area
@@ -64,8 +71,12 @@ class WindowHold:
     the user chose is left alone, except while Lux gives the window another size:
     until that settles, the window stays inside, across and down, unless the user
     hung it over an edge that way. Only their placing or sizing it hangs it, and it
-    hangs until it is wholly inside that way again, whatever brought it there. The
-    state lives in the window's own ImGui storage. Use between ``begin`` and ``end``.
+    hangs until it is wholly inside that way again, whatever brought it there. Its
+    title bar is never left under a bar or off the screen. The state lives in the
+    window's own ImGui storage.
+
+    ``place_before_begin`` says where the window goes; the rest is for between
+    ``begin`` and ``end``.
     """
 
     _LUX: ClassVar[int] = 1
@@ -80,12 +91,60 @@ class WindowHold:
     _window: Any  # imgui.internal.Window
     __slots__ = ("_area", "_imgui", "_window")
 
-    def __new__(cls, imgui: Any, work_area: Rect) -> Self:
+    def __new__(cls, imgui: Any, work_area: Rect, window: Any) -> Self:
         self = super().__new__(cls)
         self._imgui = imgui
         self._area = work_area
-        self._window = imgui.internal.get_current_window()
+        self._window = window
         return self
+
+    def place_before_begin(self) -> None:
+        """Say where the window goes, and how large a held one is, before it begins.
+
+        ImGui keeps a window it was not told where to put a title bar's clearance
+        below the menu bar, and draws the bar as it begins. So the place is said
+        every pass, a press or a drag included. A docked window is left alone,
+        since a place would undock it.
+        """
+        if self._window.dock_id:
+            return
+        if self._is_dragging() or self._is_resizing():
+            self._keep_reachable()
+            return
+        width, height = NextSize(self._imgui, self._window).measure()
+        match self._owner():
+            case self._LUX:
+                self._place_inside(width, height)
+            case self._REFITTING:
+                self._set_next(self._chosen_place((width, height)))
+            case self._USER:
+                self._keep_reachable()
+            case _:
+                pass
+
+    def _keep_reachable(self) -> None:
+        """Say the window's own place, moved only as far as keeps it in reach.
+
+        The bounds are ImGui's own for a window it places, but for one: ImGui's
+        margin never pushes a window below the work area's top.
+        """
+        window = self._window
+        at, size = window.pos, window.size_full
+        margin = self._imgui.get_style().display_window_padding
+        screen = self._imgui.get_main_viewport()
+        left, top = screen.work_pos.x + margin.x, screen.work_pos.y + margin.y
+        right = screen.work_pos.x + screen.work_size.x - margin.x
+        bottom = screen.work_pos.y + screen.work_size.y - margin.y
+        by_bar = self._imgui.get_io().config_windows_move_from_title_bar_only
+        # What must stay in reach: the bar where only it drags, else the window.
+        grip = (by_bar and window.title_bar_height) or size.y
+        highest = min(self._area.y, top - grip)
+        self._set_next(
+            (
+                max(left - size.x, min(at.x, right)),
+                max(highest, min(at.y, bottom)),
+            )
+        )
 
     def forget(self) -> None:
         """Start over: Lux is placing this window anew."""
@@ -114,9 +173,8 @@ class WindowHold:
                 self._fit_chosen_place()
             case _:
                 self._shrink()
-                self._move_to(
-                    *self._nearest_inside(self._window.pos.x, self._window.pos.y)
-                )
+                at, size = self._window.pos, self._window.size_full
+                self._move_to(*self._nearest_inside((at.x, at.y), (size.x, size.y)))
                 self._set_owner(self._LUX)
                 self._record()
 
@@ -140,8 +198,6 @@ class WindowHold:
 
         A click that changes neither place nor size takes nothing.
         """
-        if self._window.dock_node is not None:
-            return True
         if self._owner() == 0:
             return False
         if self._is_resizing() and not self._is_recorded_size():
@@ -175,18 +231,34 @@ class WindowHold:
         An edge the user had hung the window over does not hold it, but a menu bar
         that grows covers no more of the window than the user had put under it.
         """
-        chosen_x, chosen_y = self._recorded("chosen_x"), self._recorded("chosen_y")
-        x, y = self._nearest_inside(chosen_x, chosen_y)
-        highest = self._area.y - self._recorded("covered")
-        self._move_to(
-            x if self._recorded("is_inside_x") else chosen_x,
-            y if self._recorded("is_inside_y") else max(chosen_y, highest),
-        )
+        size = self._window.size_full
+        self._move_to(*self._chosen_place((size.x, size.y)))
         still = self._recorded("still_passes") + 1 if self._is_recorded_size() else 0.0
         if still >= self._SETTLE_PASSES:
             self._end_refit()
         self._note(still_passes=still)
         self._record()
+
+    def _chosen_place(self, size: tuple[float, float]) -> tuple[float, float]:
+        """Return the place nearest the user's where a window this size may be."""
+        chosen_x, chosen_y = self._recorded("chosen_x"), self._recorded("chosen_y")
+        x, y = self._nearest_inside((chosen_x, chosen_y), size)
+        highest = self._area.y - self._recorded("covered")
+        return (
+            x if self._recorded("is_inside_x") else chosen_x,
+            y if self._recorded("is_inside_y") else max(chosen_y, highest),
+        )
+
+    def _place_inside(self, width: float, height: float) -> None:
+        """Place a window Lux holds, shrunk before its bar is drawn if need be."""
+        at, area = self._window.pos, self._area
+        size = min(width, area.width), min(height, area.height)
+        if size != (width, height):
+            self._imgui.set_next_window_size(size)
+        self._set_next(self._nearest_inside((at.x, at.y), size))
+
+    def _set_next(self, place: tuple[float, float]) -> None:
+        self._imgui.set_next_window_pos(place, self._imgui.Cond_.always.value)
 
     def _hand_to_user(self) -> None:
         """Take the window's place as the user's choice, edges and all."""
@@ -230,12 +302,14 @@ class WindowHold:
         if (width, height) != (size.x, size.y):
             self._imgui.set_window_size((width, height))
 
-    def _nearest_inside(self, x: float, y: float) -> tuple[float, float]:
-        """Return the place nearest this one where the area holds the window."""
-        size, area = self._window.size_full, self._area
+    def _nearest_inside(
+        self, at: tuple[float, float], size: tuple[float, float]
+    ) -> tuple[float, float]:
+        """Return the place nearest ``at`` where the area holds this size."""
+        (x, y), (width, height), area = at, size, self._area
         return (
-            max(area.x, min(x, area.x + area.width - size.x)),
-            max(area.y, min(y, area.y + area.height - size.y)),
+            max(area.x, min(x, area.x + area.width - width)),
+            max(area.y, min(y, area.y + area.height - height)),
         )
 
     def _move_to(self, x: float, y: float) -> None:
@@ -283,4 +357,7 @@ class WindowHold:
         self._window.state_storage.set_int(self._key("owner"), owner)
 
     def _key(self, name: str) -> int:
-        return int(self._imgui.get_id(f"##lux_hold_{name}"))
+        # What the window's ``get_id`` returns, worked out without the ID stack:
+        # ImGui frees that while a window goes unseen, until it next begins.
+        hashed = self._imgui.internal.im_hash_str
+        return int(hashed(f"##lux_hold_{name}", 0, self._window.id_))

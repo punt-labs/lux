@@ -11,7 +11,6 @@ from punt_lux.wire.ops import (
     DisplayModeOps,
     ErrorOps,
     EventOps,
-    FrameOps,
     MenuOps,
     PingOps,
     SceneOps,
@@ -21,6 +20,7 @@ from punt_lux.wire.ops import (
     WindowOps,
 )
 from punt_lux.wire.ops.display_state import DisplayStateOps
+from punt_lux.wire.ops.frame import FrameClientOps
 
 __all__ = ["CallbackConvenienceOps", "SyncOps"]
 
@@ -29,7 +29,7 @@ __all__ = ["CallbackConvenienceOps", "SyncOps"]
 class SyncOps(
     PingOps,
     SceneOps,
-    FrameOps,
+    FrameClientOps,
     MenuOps,
     SessionOps,
     CallbackConvenienceOps,

@@ -6,6 +6,12 @@ this document merges. The paths under `spikes/terminal-via-hub/` below are on
 that branch: raw numbers in `results/`, and the expectations written before the
 runs in `EXPECTATIONS.md`.
 
+Since PL-2662 and PL-2663 the Display reaches `luxd-pty` through the Hub's
+byte-pipe relay on a local Unix socket, without waiting for mutual TLS as the
+recommendation below proposed. The findings describe the code as it was when the
+spike ran. Restart recovery (PL-2664) and final cleanup (PL-2665) have not
+shipped.
+
 ## The question
 
 Is carrying a terminal's output and input through the Hub viable, and what does
@@ -56,7 +62,11 @@ section says otherwise, the numbers were measured on a shared, loaded machine
 
 ## What was built
 
-All code is throwaway, on branch `docs/pty-hub-connection`.
+The paths below refer to the throwaway experiment on branch
+`docs/pty-hub-connection`, not to runnable harness files on `main`.
+The later [production terminal tunnel](../../src/punt_lux/hub/terminal_tunnel.py)
+implements the ruling: the Hub dials the Display and pipes the terminal
+stream to its local daemon.
 
 | File | What it does |
 |------|--------------|
@@ -520,7 +530,7 @@ The operator ruled on 2026-12-24:
 - Authentication of the network leg is required in any case and is tracked as
   the mutual TLS work.
 
-## Recommendation
+## Recommendation at the time of the spike
 
 Route terminal bytes through the Hub, and drop the direct socket for the Display
 once the Hub's network leg authenticates its peer (mutual TLS). Until then the

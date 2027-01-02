@@ -14,7 +14,7 @@
 %
 % Type-check:  fuzz -t docs/specs/terminal_lifecycle_no_deadline_buggy.tex
 % Model-check (see Section "Verification"):
-%   scripts/verify_terminal_model.sh
+%   scripts/models/verify_terminal_model.sh
 %
 \documentclass[a4paper,10pt,fleqn]{article}
 \usepackage[margin=1in]{geometry}
@@ -639,13 +639,13 @@ formula is not vacuous.
 \label{sec:verify}
 
 \begin{verbatim}
-  scripts/verify_terminal_model.sh
+  scripts/models/verify_terminal_model.sh
 \end{verbatim}
 
 \section{Fidelity}
 
 Four buggy variants sit beside this file; each must make a goal reachable
-that the intact model cannot reach (see \texttt{scripts/verify\_terminal\_model.sh}
+that the intact model cannot reach (see \texttt{scripts/models/verify\_terminal\_model.sh}
 in the repository for the exact commands).
 \begin{itemize}
   \item \texttt{terminal\_lifecycle\_cache\_leak\_buggy.tex}: names may be

@@ -11,10 +11,10 @@ from typing import TYPE_CHECKING, Protocol, Self, final
 
 from punt_lux.hub import hub_display, hub_lifecycle
 from punt_lux.hub.display_workers import display_workers
-from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
-from punt_lux.hub.peripherals import peripherals
-from punt_lux.hub.terminal_relay import TerminalRelay
+from punt_lux.hub.peripherals import display_clients, peripherals
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
+from punt_lux.hub.terminal_tunnel import TerminalTunnel
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.usage import capture_usage
 from punt_lux.wire.model.machine_name import MachineName, RememberedName
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
+    from punt_lux.hub.cross_host_link import CrossHostEndpoint
     from punt_lux.kernel.hub_paths import HubPaths
 
 
@@ -68,27 +69,57 @@ async def _periodic_sweep_running(
 class HubLifespan:
     """Own workers, telemetry and Hub runtime files."""
 
-    __slots__ = ("_paths", "_published_pid", "_published_port")
+    __slots__ = ("_paths", "_published_pid", "_published_port", "_remote_display")
     _paths: HubPaths
     _published_pid: int
     _published_port: int
+    _remote_display: CrossHostEndpoint | None
 
-    def __new__(cls, paths: HubPaths) -> Self:
+    def __new__(
+        cls, paths: HubPaths, remote_display: CrossHostEndpoint | None = None
+    ) -> Self:
         self = super().__new__(cls)
         self._paths = paths
         self._published_pid = 0
         self._published_port = 0
+        self._remote_display = remote_display
         return self
 
     def record_listening(self, port: int) -> int:
-        """Publish the bound port and process ID, then return the process ID."""
+        """Publish the bound port and process ID, then return the process ID.
+
+        A running Hub that has published keeps its files, except from the Hub on
+        the default port: clients go on reaching it, and this one serves only
+        those told its port.
+        """
         self._paths.prepare()
-        port_path = self._paths.port_path
-        port_path.write_text(str(port))
-        self._published_port = port
-        logger.info("Wrote port file: %s (port %d)", port_path, port)
+        with TerminalMaintenance.publication(self._paths.dir):
+            return self._publish(port)
+
+    def _publish(self, port: int) -> int:
         pid = os.getpid()
-        self._paths.pid_path.write_text(str(pid))
+        if (other := self._paths.other_hub(port)) is not None:
+            logger.warning(
+                "another Hub is running (pid %d, port %d), so this one serves port "
+                "%d and publishes nothing; stop that one and restart this one",
+                other.pid,
+                other.port,
+                port,
+            )
+            return pid
+        port_path = self._paths.port_path
+        TerminalMaintenance.publish(self._paths.dir)
+        try:
+            port_path.write_text(str(port))
+            self._paths.pid_path.write_text(str(pid))
+        except OSError:
+            # The publication lock still excludes any successor here.
+            TerminalMaintenance.retire(self._paths.dir)
+            if self._paths.read_port() == port:
+                self._remove_port_file()
+            raise
+        logger.info("Wrote port file: %s (port %d)", port_path, port)
+        self._published_port = port
         self._published_pid = pid
         return pid
 
@@ -101,16 +132,22 @@ class HubLifespan:
 
     @asynccontextmanager
     async def _workers(self) -> AsyncGenerator[None]:
+        remote = self._remote_display
+        if remote is not None:
+            display_clients.use_remote(remote.scene_dialer("lux-mcp"))
+        tunnel = TerminalTunnel.for_hub(
+            self._paths, None if remote is None else remote.terminal_dialer()
+        )
         self._start_name_lookup()
         peripherals.start()
-        expiry = ExpirySweep(hub_display.frames, display_workers.replicator)
+        expiry = display_workers.expiry(hub_display.frames)
         lease_reap = LeaseReapSweep(hub_lifecycle)
         try:
             # Both sweeps are cancelled and awaited on exit, before the
             # replicator stops; the lease reap has no dependency on it, so
             # the two nest in either order.
             async with (
-                TerminalRelay.for_hub(self._paths).running(),
+                tunnel.running(),
                 _periodic_sweep_running(expiry, name="frame-expiry"),
                 _periodic_sweep_running(lease_reap, name="lease-reap"),
             ):
@@ -141,15 +178,26 @@ class HubLifespan:
             logger.exception("machine name lookup failed at Hub start")
 
     def _remove_runtime_files(self) -> None:
-        if self._published_port and self._paths.read_port() == self._published_port:
-            self._remove_port_file()
-        if (
-            self._published_pid
-            and self._paths.pid_file.recorded_pid() == self._published_pid
-        ):
-            self._paths.pid_path.unlink(missing_ok=True)
+        if not self._published_pid:
+            return
+        try:
+            with TerminalMaintenance.publication(self._paths.dir):
+                self._retire_publication()
+        except FileNotFoundError:
+            pass  # The runtime directory has already gone away.
         self._published_port = 0
         self._published_pid = 0
+
+    def _retire_publication(self) -> None:
+        # A successor can bind the same port before this Hub finishes stopping.
+        if (
+            self._paths.pid_file.recorded_pid() != self._published_pid
+            or self._paths.read_port() != self._published_port
+        ):
+            return
+        TerminalMaintenance.retire(self._paths.dir)
+        self._remove_port_file()
+        self._paths.pid_path.unlink(missing_ok=True)
 
     def _remove_port_file(self) -> None:
         port_path = self._paths.port_path

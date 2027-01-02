@@ -20,6 +20,7 @@ import pytest
 
 from punt_lux.hub import bounded_ask, socket_line
 from punt_lux.hub.connection_closed import UnresponsiveError
+from punt_lux.hub.dial_ref import UNNAMED, DisplayProcess
 from punt_lux.hub.display_connection import DisplayConnection
 from punt_lux.hub.display_link import DisplayLink
 from punt_lux.hub.drain_result import Drained
@@ -125,7 +126,7 @@ def test_a_frame_goes_each_way_over_the_tls_dial(tls: _TlsDisplay) -> None:
         generation.send(PingMessage(ts=1.0))
         assert tls.peer.read(1) == [PingMessage(ts=1.0)]
 
-        tls.peer.send(QueryResponse(method="m", result={"n": 1}))
+        tls.peer.send(QueryResponse(id=1, method="m", result={"n": 1}))
         chunk = None
         for _ in range(30):  # a poll that finds only post-handshake records is None
             chunk = generation.poll_chunk(0.2)
@@ -134,7 +135,7 @@ def test_a_frame_goes_each_way_over_the_tls_dial(tls: _TlsDisplay) -> None:
 
         assert chunk is not None
         assert list(generation.messages(chunk)) == [
-            QueryResponse(method="m", result={"n": 1})
+            QueryResponse(id=1, method="m", result={"n": 1})
         ]
     finally:
         connection.close()
@@ -145,7 +146,8 @@ def test_a_reply_larger_than_one_tls_record_is_read_whole_inline(
 ) -> None:
     link = DisplayLink(tls, recv_timeout=5.0)
     link.connect()
-    big = QueryResponse(method="m", result={"blob": "x" * 200_000})
+    # The link numbers its queries from one, and this is its first.
+    big = QueryResponse(id=1, method="m", result={"blob": "x" * 200_000})
     querying = Call(lambda: link.desk.asks().query("m", timeout=5.0))
     assert isinstance(tls.peer.read(1)[0], QueryRequest)
 
@@ -226,7 +228,7 @@ def test_retiring_a_dial_releases_a_sender_wedged_on_a_tls_socket(
     connection = bare_connection(tls, 5.0)
     connection.open()
     generation = connection.require()
-    blob = QueryRequest(method="x", params={"blob": "x" * (15 * 1024 * 1024)})
+    blob = QueryRequest(id=1, method="x", params={"blob": "x" * (15 * 1024 * 1024)})
     outcome: list[BaseException] = []
 
     def wedge() -> None:
@@ -303,6 +305,16 @@ def _a_tls_peer_that_trickles(generation: DialGeneration, every: float) -> None:
 
 _BOUND = SEND_TIMEOUT_CEILING_SECONDS + bounded_ask.SETTLE_BOUND  # the settle's bound
 
+# A direct link's patience, shortened: longer than ``D`` and inside ``_BOUND``.
+_PATIENCE = SCENE_WRITE_DEADLINE_SECONDS + 1.5
+
+
+@pytest.fixture
+def short_patience(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "punt_lux.kernel.connection_timing._DIRECT_PATIENCE_SECONDS", _PATIENCE
+    )
+
 
 def _ends_within(limit: float, action: Callable[[], object]) -> tuple[float, object]:
     """Run ``action`` on its own thread; how long it took, and what it raised.
@@ -316,13 +328,14 @@ def _ends_within(limit: float, action: Callable[[], object]) -> tuple[float, obj
 
 
 class TestABoundedWrite:
-    """Every write ends within D on either transport, by one user-space deadline.
+    """Every write ends by one user-space deadline: a TLS dial's is its patience.
 
     The dial's end is recorded at the deadline and the dial is settled within the
     settle's bound: the settle's own drain never waits.
     """
 
-    def test_p25_a_tls_peer_that_never_reads_ends_the_write_within_the_deadline(
+    @pytest.mark.usefixtures("short_patience")
+    def test_p25_a_tls_peer_that_never_reads_ends_the_write_within_its_patience(
         self, tls: _TlsDisplay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         records = count_end_records(monkeypatch)
@@ -333,7 +346,7 @@ class TestABoundedWrite:
         took, error = _ends_within(_BOUND, lambda: generation.send(_big_scene()))
 
         assert isinstance(error, UnresponsiveError)
-        assert took < SCENE_WRITE_DEADLINE_SECONDS + _MARGIN
+        assert SCENE_WRITE_DEADLINE_SECONDS + 1 < took < _PATIENCE + _MARGIN
         assert generation.ended == "unresponsive"
         assert until(lambda: generation.is_settled, _BOUND)
         assert records.count(True) == 1  # the cause is recorded once
@@ -361,6 +374,7 @@ class TestABoundedWrite:
         assert generation.unaccepted == 1  # the scene is in the ledger
         connection.close()
 
+    @pytest.mark.usefixtures("short_patience")
     def test_p27_a_keepalive_ping_that_is_the_first_write_to_stall_ends_the_dial(
         self, tls: _TlsDisplay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -373,7 +387,7 @@ class TestABoundedWrite:
         took, error = _ends_within(_BOUND, lambda: generation.send_ping(1.0))
 
         assert isinstance(error, UnresponsiveError)
-        assert took < SCENE_WRITE_DEADLINE_SECONDS + _MARGIN
+        assert took < _PATIENCE + _MARGIN
         assert generation.ended == "unresponsive"
         assert until(lambda: generation.is_settled, _BOUND)
         assert records.count(True) == 1
@@ -381,6 +395,7 @@ class TestABoundedWrite:
         with line.draining(1.0) as free:
             assert free, "the lock was kept"
 
+    @pytest.mark.usefixtures("short_patience")
     def test_p27_a_query_that_is_the_first_write_to_stall_ends_the_dial(
         self, tls: _TlsDisplay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -391,11 +406,11 @@ class TestABoundedWrite:
         _a_tls_peer_that_never_reads(generation)
 
         took, error = _ends_within(
-            _BOUND, lambda: generation.send_query(QueryRequest(method="m"))
+            _BOUND, lambda: generation.send_query(QueryRequest(id=1, method="m"))
         )
 
         assert isinstance(error, UnresponsiveError)
-        assert took < SCENE_WRITE_DEADLINE_SECONDS + _MARGIN
+        assert took < _PATIENCE + _MARGIN
         assert generation.ended == "unresponsive"
         assert until(lambda: generation.is_settled, _BOUND)
         assert records.count(True) == 1
@@ -544,3 +559,11 @@ def _wants_to_write(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ssl.SSLWantWriteError("the read needs to write first")
 
     monkeypatch.setattr(ssl.SSLSocket, "recv", recv)
+
+
+def test_a_dial_over_tcp_names_no_process() -> None:
+    with (
+        socket.create_server(("127.0.0.1", 0)) as server,
+        socket.create_connection(server.getsockname()) as client,
+    ):
+        assert DisplayProcess.behind(client) == UNNAMED

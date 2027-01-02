@@ -1,0 +1,46 @@
+results:
+    - mission: m-2026-12-25-012
+      round: 1
+      created_at: "2026-12-25T11:23:32Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.75
+      files_changed:
+        - path: docs/adr/0009-terminal-theme.md
+          added: 0
+          removed: 0
+      evidence:
+        - name: ghostty_probe.py, snapshot_probe.py, encode_probe.py run under uv; output quoted in the ADR
+          status: pass
+        - name: private tmux 3.4 (tmux -L lux-theme-probe) attach, detach, re-attach and unasked-report runs; output quoted in the ADR
+          status: pass
+        - name: 'markdownlint-cli2 on the ADR before a two-cell wording edit: 0 issues'
+          status: pass
+        - name: 'OpenCode run: denied by auto mode, not done'
+          status: skip
+        - name: 'download of upstream OpenTUI source: denied, not done'
+          status: skip
+      open_questions:
+        - Should a theme change also refresh an attached tmux (needs the daemon to recognise tmux)? Recommend yes.
+        - May OpenCode be run in an empty private home with no prompt, to see what it asks? Recommend yes.
+    - mission: m-2026-12-25-012
+      round: 2
+      created_at: "2026-12-25T14:46:57Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/adr/0009-terminal-theme.md
+          added: 0
+          removed: 0
+      evidence:
+        - name: ghostty, snapshot, encode and selection probes; output quoted in the ADR
+          status: pass
+        - name: 'private tmux 3.4 runs: attach, detach, re-attach, unasked BEL reports, foreground check across detach, suspend, wait-for and server death'
+          status: pass
+        - name: OpenCode 2.6.4 run by the leader with operator approval; log quoted in the ADR
+          status: pass
+        - name: 'markdownlint-cli2 on the ADR after the last edit: 0 issues'
+          status: pass
+        - name: 'macOS behaviour of the tmux check: not run'
+          status: skip

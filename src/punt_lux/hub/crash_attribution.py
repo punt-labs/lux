@@ -48,15 +48,16 @@ __all__ = [
 ATTRIBUTION_THRESHOLD = 2
 
 # Scopes "repeated" so two deaths separated by hours are not fused into a false
-# attribution; comfortably longer than the observed crash-respawn period so a
-# real poison scene reaches the threshold well inside one window.
-ATTRIBUTION_WINDOW = 60.0
+# attribution. It must hold two kills of a Display that is waited out first: a
+# scene that hangs one is killed only after the late-Display grace and the pause
+# before the reap, so its two deaths are over a minute apart.
+ATTRIBUTION_WINDOW = 180.0
 
 # The isolation-exit interval, tied to (and at least) ATTRIBUTION_WINDOW: an
 # innocent scene's lone batched increment always ages out of the window before
 # a second batched increment could land, which is what makes an innocent scene
 # never being quarantined provable rather than merely likely.
-STABLE_INTERVAL = 60.0
+STABLE_INTERVAL = 180.0
 
 
 @runtime_checkable

@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.dial_ref import DialRef
     from punt_lux.hub.display_dialer import DisplayDialer
     from punt_lux.hub.event_port import EventPort
+    from punt_lux.hub.mesh.roster_handoff import RosterSession
     from punt_lux.wire.model.ids import SceneId
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ class DisplayLink:
     _connection: DisplayConnection
     _listener: DisplayListener
     _desk: RequestDesk
+    _connected: Callable[[str], None]
 
     def __new__(
         cls,
@@ -57,6 +59,7 @@ class DisplayLink:
         *,
         connect_timeout: float = 5.0,
         recv_timeout: float = _RECV_TIMEOUT,
+        connected: Callable[[str], None] = lambda _dial: None,
     ) -> Self:
         self = super().__new__(cls)
         self._connection = DisplayConnection(
@@ -71,6 +74,7 @@ class DisplayLink:
         )
         self._listener = DisplayListener(self._connection, recv_timeout)
         self._desk = RequestDesk(self._connection, self._listener, recv_timeout)
+        self._connected = connected
         return self
 
     @classmethod
@@ -171,6 +175,7 @@ class DisplayLink:
         if dialed is None:
             self._listener.start()  # connected already: a reader, if it lacks one
             return ()
+        self._connected(dialed.connection_id)
         self._listener.start_on(dialed)
         scene_ids = tuple(manifest())
         try:
@@ -184,6 +189,10 @@ class DisplayLink:
         """Close the connection to the display server."""
         self._listener.stop()
         self._connection.close()
+
+    def announce_mesh(self, session: RosterSession, name: str) -> None:
+        """Send one updated consent over this link's existing TLS dial."""
+        self._connection.require().announce_mesh(session, name)
 
     def take_deaths(self) -> DeathQueue:
         """Drain the queue of display deaths not yet reported."""

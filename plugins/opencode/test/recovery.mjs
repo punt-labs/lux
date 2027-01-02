@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { withHost } from './host/open-code.mjs'
 import { Lux } from '../src/rpc.ts'
+import { origin } from './host/room.mjs'
 
 const root = await mkdtemp('/tmp/lux-recover-')
 const repo = resolve(import.meta.dirname, '../../..')
@@ -18,6 +19,7 @@ const topic = { topic: 'form.reconnect' }
 /** @type {import('node:child_process').ChildProcess | undefined} */
 let child
 let port = 0
+let transportFailure = false
 
 /** @param {() => Promise<boolean>} probe @param {string} label */
 async function until(probe, label) {
@@ -38,6 +40,7 @@ async function start(home, seconds) {
   await mkdir(run, { recursive: true, mode: 0o700 })
   const bootstrap = `
 from pathlib import Path
+from tests.placed_terminal import placed_terminal
 from punt_lux.hub import mcp_transport, luxd, session_lease
 from punt_lux.hub.inbox_queue import WaitCall
 mcp_transport.SESSION_IDLE_TIMEOUT_SECONDS = ${seconds}
@@ -52,17 +55,30 @@ async def observe(self, timeout):
         if timeout == 60:
             Path('released').touch()
 WaitCall.run = observe
-luxd.main()`
+with placed_terminal(lease_ttl=1800):
+    luxd.main()`
   const hub = spawn(join(repo, '.venv/bin/python'), ['-c', bootstrap, '--port', String(port)], {
     cwd: home,
     env: {
       HOME: home,
+      PYTHONPATH: repo,
       XDG_RUNTIME_DIR: run,
       LUX_SOCKET: join(run, 'isolated.sock'),
       PUNT_TELEMETRY: 'off',
       PATH: process.env.PATH,
     },
-    stdio: ['ignore', 'ignore', 'inherit'],
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  let tail = ''
+  hub.stderr.setEncoding('utf8').on('data', (/** @type {string} */ chunk) => {
+    process.stderr.write(chunk)
+    const output = tail + chunk
+    if (
+      /anyio\.ClosedResourceError|Unexpected ASGI message|Error handling POST request/.test(output)
+    ) {
+      transportFailure = true
+    }
+    tail = output.slice(-80)
   })
   child = hub
   await until(async () => {
@@ -103,7 +119,10 @@ async function exercise({ session, client, location, crash }) {
   const reconnect = () =>
     client
       .rpc(Lux)
-      .connect({ ...request, automatic: true }, { location, signal: AbortSignal.timeout(10000) })
+      .connect(
+        { ...request, origin, automatic: true },
+        { location, signal: AbortSignal.timeout(10000) },
+      )
   await client.rpc(Lux).connect(request, { location })
   /** @param {boolean} [enabled] */
   const wake = async (enabled) =>
@@ -147,12 +166,14 @@ async function exercise({ session, client, location, crash }) {
   await assert.rejects(client.rpc(Lux).connect(lateRequest, { location }))
   await start(join(root, 'replacement'), 5)
   assert.notEqual(
-    (await client.rpc(Lux).connect({ ...lateRequest, automatic: true }, { location })).status,
+    (await client.rpc(Lux).connect({ ...lateRequest, origin, automatic: true }, { location }))
+      .status,
     'disconnected',
   )
   await client.rpc(Lux).disconnect(lateRequest, { location })
   assert.equal(
-    (await client.rpc(Lux).connect({ ...lateRequest, automatic: true }, { location })).status,
+    (await client.rpc(Lux).connect({ ...lateRequest, origin, automatic: true }, { location }))
+      .status,
     'disconnected',
   )
   console.log(
@@ -183,7 +204,8 @@ async function exercise({ session, client, location, crash }) {
   )
   assert.notEqual((await reconnect()).status, 'disconnected')
   assert.equal(
-    (await client.rpc(Lux).connect({ ...lateRequest, automatic: true }, { location })).status,
+    (await client.rpc(Lux).connect({ ...lateRequest, origin, automatic: true }, { location }))
+      .status,
     'disconnected',
   )
   assert.equal(await wake(), true)
@@ -193,7 +215,7 @@ async function exercise({ session, client, location, crash }) {
   assert.match(await a.call('topic_recv'), /event:form.reconnect/)
   assert.match(await a.call('topic_unsubscribe', topic), /unsubscribed/)
   await client.rpc(Lux).disconnect(request, { location })
-  await client.rpc(Lux).connect(request, { location })
+  await client.rpc(Lux).connect({ ...request, origin }, { location })
   assert.equal(await wake(), false)
   assert.equal(await a.call('topic_publish', topic), 'delivered:0')
   console.log(
@@ -224,3 +246,4 @@ try {
   await stop()
   await rm(root, { recursive: true, force: true })
 }
+assert.equal(transportFailure, false, 'MCP transport failed during recovery')

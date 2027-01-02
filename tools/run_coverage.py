@@ -30,7 +30,7 @@ def run_coverage() -> None:
         [
             cov,
             "run",
-            "--source=src/punt_lux,packages/punt-lux-client/src/punt_lux,packages/punt-service/src/punt_service",
+            "--source=src/punt_lux,packages/punt-lux-client/src/punt_lux,packages/punt-lux-files/src/punt_lux_files,packages/punt-service/src/punt_service",
             "-m",
             "pytest",
             "--ignore=tests/test_display_partition.py",

@@ -120,7 +120,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-101 | The Client Door Is a Lifecycle Callers Hold, Not a Store They Ask | ACCEPTED |
 | DES-102 | A Display Dial Is a Generation | PARTLY SUPERSEDED by DES-123 (receipt rules) |
 | DES-103 | Three Navigation Views Over One Menu Model, Minimize and End Instead of Close | ACCEPTED |
-| DES-104 | In-Process Screenshot Works | SHIPPED |
+| DES-104 | In-Process Screenshot Works | SHIPPED; amended by DES-163 |
 | DES-105 | Typed Hub Peripheral Registry, Display Semantics Stay Local | ACCEPTED |
 | DES-106 | A Terminal Daemon Holds Many Sessions, Created by `new` and Resumed by `attach` | ACCEPTED |
 | DES-107 | The Hub Relays a Typed Request to a Provider Client and Returns Its Reply | SHIPPED |
@@ -144,10 +144,68 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-125 | The Markdown Element Renders Through `rich_md` | ACCEPTED, amended by DES-127 |
 | DES-126 | The Markdown Element Exposes What `rich_md` Exposes | ACCEPTED |
 | DES-127 | One Typeface and Size for the Interface and the Markdown Body | ACCEPTED |
+| DES-128 | One Lux owner per OpenCode conversation | SHIPPED; implementation and proof are recorded in the entry |
+| DES-129 | The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard | ACCEPTED |
+| DES-130 | A Frame May Declare Itself Floating by Default | ACCEPTED |
+| DES-131 | A Keymap File Changes Any Display Shortcut; Defaults Differ by Operating System | ACCEPTED |
+| DES-132 | A Floating Frame Opens at the Size Its Content Needs | ACCEPTED |
+| DES-133 | Services Lists Each Host, Then Each Daemon Under the Name It Declares; Terminals Moves Under It | ACCEPTED |
+| DES-134 | A Tile Names Itself in Its Top Border; Frame Names Is a Switch Under Lux > Settings | ACCEPTED |
+| DES-135 | The Keys Panel Lists Every Shortcut; Keys Leave the Windows Menu | ACCEPTED |
+| DES-136 | One Noun for the Box on Screen: A Frame; the Windows Menu Becomes Frames | ACCEPTED |
+| DES-137 | A Frame Name Uses the Friendly Name Its Owner Declares | ACCEPTED |
+| DES-138 | Two Themes, and Terminals Are Part of the Theme | ACCEPTED |
+| DES-139 | Terminal Launchers: the Daemon Owns One List, Runs Each Through the User's Shell and Holds a Failed Frame | ACCEPTED |
+| DES-140 | Light and Dark, Lux's Own Themes | ACCEPTED |
+| DES-141 | The Display Keeps the Person's Settings in One File | ACCEPTED |
+| DES-142 | A Panel Starts a Terminal on a Chosen Host | ACCEPTED |
+| DES-143 | Two Keys Dock a Frame and Bring the Last One Back | ACCEPTED |
+| DES-144 | Rooms | ACCEPTED |
+| DES-145 | The layout survives a Display restart | ACCEPTED |
+| DES-146 | Rooms can be named | ACCEPTED |
+| DES-147 | An agent's frames open in its Room, and Move to Room is Alt+Shift | ACCEPTED |
+| DES-148 | A terminal's name follows the program in it | ACCEPTED |
+| DES-149 | A floating frame docks by the same dash as a tile | ACCEPTED |
+| DES-150 | A terminal is renamed where its name is shown | ACCEPTED |
+| DES-151 | More ratchet scores are judged only against their limit | ACCEPTED |
+| DES-152 | A Fonts menu chooses the interface's face and size | ACCEPTED |
+| DES-153 | Selecting copies, and programs may write the clipboard but not read it | ACCEPTED |
+| DES-154 | A picture opens in a viewer | ACCEPTED |
+| DES-155 | Size a button or select a region on a canvas | ACCEPTED |
+| DES-156 | Typing goes to the frame that takes it, after a click too | ACCEPTED |
+| DES-157 | A launcher's frame closes when its program succeeds | ACCEPTED |
+| DES-158 | A Click on a Menu Entry Asks for Its Frame | ACCEPTED |
+| DES-159 | A Hub Remembers Its Machine's Name | ACCEPTED |
+| DES-160 | An Earlier `font_scale` Sets the Interface Size | SHIPPED; amends DES-152 |
+| DES-161 | Panes Side by Side, and a Tree That Finds | ACCEPTED |
+| DES-162 | A Click Wakes the Claude Code Session That Showed It | ACCEPTED |
+| DES-163 | A Screenshot Is the Picture, Not a Path | ACCEPTED |
+| DES-164 | Each Hub Opens Its Own Terminal Stream to the Display | ACCEPTED; transport amended by DES-169 and DES-179 |
+| DES-165 | A Drawing's Column Is as Wide as the Drawing | ACCEPTED |
+| DES-166 | A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys | ACCEPTED; input handling amended by DES-171 and transport by DES-179 |
+| DES-167 | A Drawing Remembers Its Pick, and an Agent's Window Tells It When Closed | ACCEPTED |
+| DES-168 | Open Any File or Folder, and a Dot Instead of a Raised Window | ACCEPTED |
+| DES-169 | A Hub on Another Machine Connects Straight to the Display | ACCEPTED; amended by DES-179 and DES-180 |
+| DES-170 | On macOS the Display Runs as Lux.app | ACCEPTED |
+| DES-171 | A Terminal That May Hold Part of a Line Pauses Until the User Resumes It | SHIPPED in [#895](https://github.com/punt-labs/lux/pull/895); entry records the proposal |
+| DES-172 | A Failed TLS Call Clears Its Error Before the Thread Serves Another Link | ACCEPTED |
+| DES-173 | A Slow Display Is Waited Out, and One on Another Machine Is Never Blamed for Being Slow | ACCEPTED; direct-link timing amended by DES-176 |
+| DES-174 | Standalone Go Enrollment CLI (lux-trust) as a Companion to Python Trust | ACCEPTED; enrollment and packaging amended by DES-180 |
+| DES-175 | Each Key Press Is Read With the Modifiers It Was Struck With | SHIPPED in [#908](https://github.com/punt-labs/lux/pull/908); entry records the proposal |
+| DES-176 | A Direct Link Outlasts a Pause in the Network | ACCEPTED |
+| DES-177 | A Query That Times Out Costs Its Caller, Not the Connection | ACCEPTED |
+| DES-178 | What a Terminal Prints Can Be Opened With Ctrl+Click | ACCEPTED |
+| DES-179 | The Hub and Display Use Direct mTLS Even on One Host | ACCEPTED |
+| DES-180 | One Enrollment Tool for Local and Remote Lux Hosts | ACCEPTED |
+| DES-181 | New Daemons, Logical Rooms, and Shared-Service Reachability | ACCEPTED |
 
 ---
 
 ## System Architecture
+
+> Historical diagram: this shows the original Unix-socket Hub–Display path.
+> See [DES-179](#des-179-the-hub-and-display-use-direct-mtls-even-on-one-host)
+> for the current transport decision and compatibility paths.
 
 ```text
 Claude Code plugin -- MCP streamable HTTP /mcp --+
@@ -7801,8 +7859,8 @@ session's listed entries (below), and a second take of the write surface is a
 
 ## DES-102: A Display Dial Is a Generation — Replies Reach Only the Dial That Asked
 
-**Status:** PARTLY SUPERSEDED by DES-123 (the per-scene receipt rules);
-otherwise ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
+**Status:** PARTLY SUPERSEDED by DES-123 (the per-scene receipt rules) and
+DES-177 (a query timeout no longer retires a dial); otherwise ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
 mission m-2026-10-23-024 for `docs/specs/listener_lifecycle.tex`, mission
 m-2026-10-24-010 for `docs/specs/listener_locks.tex`). Implementation mission
 m-2026-10-24-009 (worker rmh, evaluator gvr). Bead `lux-ghhf`. Builds on
@@ -8433,7 +8491,8 @@ Two further problems surfaced in the same discussion.
      against those routes it holds: none of them can make a launcher
      permanent or register one where the owner has not allowed it.
 
-10. **A person's gesture takes focus; an agent's never does.** A frame opened
+10. **A person's gesture takes focus; an agent's never does.** (Replaced by
+    DES-168 decision 5.) A frame opened
     or raised by the user — a menu item, a dock pill, a Windows-menu entry,
     a New terminal — comes to the front and takes keyboard focus, so the user
     can type into what they just asked for. A frame that appears through an
@@ -8529,7 +8588,10 @@ Two further problems surfaced in the same discussion.
 
 ## DES-104: In-Process Screenshot Works — DES-028 Mis-Diagnosed a Scale Bug as Render-Loop Timing
 
-**Status:** SHIPPED
+**Status:** SHIPPED. DES-163 amends points 2, 3 and 4 and the scope: the
+reply carries the picture, and the Display writes no file. DES-177 amends
+point 3: a reply is matched by its number, and a second request from the same
+connection replaces the first.
 **Date:** 2026-11-22
 **Topic:** Why `lux display screenshot` never produced an image, and the one-line
 cause; the `screenshot` query answered a frame late instead of a dedicated
@@ -10140,7 +10202,9 @@ went in #692 and the applet still shipped.
    console script, the `lux beads` CLI verb, the board-ordering specs
    (`docs/board_ordering*.tex` and their coverage notes), and their tests.
 2. The session-start hook no longer launches an applet. It deploys the `/lux`
-   command and cleans up older command copies, and nothing else. The
+   command and cleans up older command copies, and lists the checkout it starts
+   in for the file browser when Lux is enabled there
+   (`docs/architecture/repo-files.md`). The
    repo-enabled check no longer accepts `lux-beads` as proof that Lux is
    installed.
 3. The launch diagnostics that existed only for the applet go too: the hidden
@@ -10330,7 +10394,9 @@ owes a frame. Vox's model of its own window found fifteen of them.
    handshake completes; one it refuses retryably stays buffered, is retried on
    the next reconnect, and the handshake completes. The application writes no
    code for this.
-7. A Hub restart restores no owned frame.
+7. A Hub restart restores no owned frame. An owner may show its frame again
+   when it reconnects if the person left the frame open; the file browser does
+   (`docs/architecture/repo-files.md`).
 
 **Alternatives rejected.** An application-held generation counter (vox's
 `voxdGen`): it needs the Hub's number to continue and cannot see owed ends. A
@@ -10444,7 +10510,10 @@ agent can use; the element looks like the library's tour.
    .hpp .glsl .vert .frag .js .mjs`) and a 2 MB cap; symlinks out of the root,
    `..` and absolute paths are refused. Agents are trusted with the choice of root (the image element already
    reads any path an agent gives); markdown text alone can neither set nor widen
-   it, and `/` and the home directory themselves are refused as a root. With no
+   it, and `/` and the home directory themselves are refused as a root.
+   `sources.hidden` set to false also refuses any name under the root that starts
+   with `.`; it is on by default, so agents still embed pictures from `.tmp/`.
+   `sources.base` is a folder below the root that names resolve from. With no
    `files_root`, `![[file]]` stays literal text: `rich_md` reads nothing from the
    Display's working directory (checked on the demo stack, in a list item too). `sources.image_urls` turns on image
    downloads: `http` and `https` only, public addresses only, 8 MB, 10 s. The
@@ -10540,7 +10609,7 @@ the system.
 1. Interface text and markdown body use Inter, bundled in four faces (Regular,
    Bold, Italic, Bold Italic), under the SIL Open Font License with its licence
    file beside them, subset to Latin, Greek, Cyrillic and common symbols
-   (`scripts/subset-markdown-fonts.sh`). Bold and italic are real faces.
+   (`scripts/fonts/subset-markdown-fonts.sh`). Bold and italic are real faces.
 2. The size is 10.5 pt: 14 px on Linux (96 per inch), 13 on macOS (72 per inch,
    points drawn as pixels). `FontLoader.BODY_SIZES` holds both.
 3. The default `font_scale` is 1.0. The terminal keeps its pixel size: its font
@@ -10628,8 +10697,8 @@ operator wants the Display to behave the same way. Mouse use stays.
 3. Tiling and keyboard shortcuts are Display features, not Hub features.
 4. A new theme makes Lux as minimal as Omarchy.
 5. DES-103 decision 10 (a user-opened frame takes focus, an agent-opened frame
-   never does) is **withdrawn as a rule and is an open question**. Until the
-   operator answers it, every new frame takes focus.
+   never does) is **withdrawn as a rule**. The operator answered the question
+   it left open on 2026-12-28: DES-168 decision 5.
 6. Focus is not a security topic.
 7. A frame with no keyboard input need not take input focus, even with buttons.
 8. Mouse navigation is kept.
@@ -10757,28 +10826,27 @@ Responsibilities, stated by question:
   open. A stationary pointer never reclaims focus after a key moved it, as in
   Hyprland. A click selects too; today's click-to-focus in the terminal view
   stays.
-- *Interim rule for agent-opened frames (decision 10 withdrawn).* Every new frame
+- *Interim rule for agent-opened frames (decision 10 withdrawn), replaced by
+  DES-168 decision 5.* Every new frame
   takes selection focus, whichever path it arrived on. In full screen a new frame
   first leaves full screen. This replaces `FocusRequest`'s "only a user gesture
   ever makes one" (DES-065 R8's focus clause); DES-065's other clause stands,
   because an agent push still never shows, raises or focuses the Display
   *window*. This is a frame-level focus change inside the window the user has
-  open. **Open question for the operator:** whether an agent-opened frame
-  should take focus. The recommendation, which stands until the operator
-  answers: keep Omarchy's behaviour, where every new window takes focus
-  (`focus_on_activate true`).
+  open. The operator has since ruled that a new window takes focus only where
+  the pointer is (DES-168).
 
 **5. Behaviour.**
 
 | Action | Omarchy | Lux | Test that proves it |
 |---|---|---|---|
-| Open | `exec` terminal; new window splits the focused one, lands right/below, takes focus | Same; the key fires the Hub's `Terminals ▸ New ▸ shell` item through its `shortcut`; the frame arrives from the Hub like any frame and `TileLayout.sync` inserts it. Every new frame, terminal or agent's, takes focus (ruling 5) | `tests/display/tiling/test_split_tree.py::test_insert_splits_focused_right_or_below`; `test_tile_layout.py::test_new_frame_takes_focus` |
+| Open | `exec` terminal; new window splits the focused one, lands right/below, takes focus | Same; the key fires the Hub's `Terminals ▸ New ▸ shell` item through its `shortcut`; the frame arrives from the Hub like any frame and `TileLayout.sync` inserts it. Which new frames take focus: DES-168 decision 5 | `tests/display/tiling/test_split_tree.py::test_insert_splits_focused_right_or_below`; `tests/display/test_new_window_keys_real_imgui.py` |
 | Split shape | Side by side when the focused window is wider than tall, else stacked | Same, by the focused tile's rect | `test_split_tree.py::test_split_orientation_follows_tile_aspect` |
 | Close | `killactive`; sibling takes the space | `Ctrl+Shift+W` takes exactly the path × takes: the focused frame's end action through `Frame.end_request()` (DES-109), with whatever confirmation DES-109 gives ×. DES-109 decision 2 gives none ("There is no confirm step"; its alternatives reject a confirm), so on a terminal with a running process the key ends it at once: the Hub relays the end to the terminal helper, which kills the shell. A frame whose end action is `none` docks instead. The tile leaves the tree and the sibling takes the space. Omarchy has no "dock"; Lux has one (DES-103) | `test_split_tree.py::test_remove_gives_space_to_sibling`; `test_tile_layout.py::test_close_runs_end_action_else_docks` |
 | Move focus | `movefocus l/r/u/d`; nothing at an edge | `Ctrl+Shift+arrow` selects the nearest tile in that direction among tiles overlapping the selected one on the other axis; ties go to the most recently selected. Nothing at an edge. Hyprland's own tie-break is internal; this one is pinned by test | `test_split_tree.py::test_neighbour_*`; `test_focus_ring.py::test_tie_goes_to_most_recent` |
 | Swap | `swapwindow l/r/u/d`; the moved window keeps focus | `Ctrl+Shift+Home/End/PageUp/PageDown` (left/right/up/down) swaps the selected leaf with its neighbour; selection stays on the moved frame. The chord differs from Omarchy's (Super+Shift+arrows) because Shift is already in the modifier, and GNOME takes the Alt form (`Ctrl+Shift+Alt+arrows`) on the operator's desktop so it never reaches Lux | `test_split_tree.py::test_swap_exchanges_leaves`; `test_tile_layout.py::test_swap_keeps_selection` |
 | Toggle split | `layoutmsg togglesplit`; flips the parent node | `Ctrl+Shift+J` flips the orientation of the selected tile's parent node; no-op for a single tile | `test_split_tree.py::test_toggle_split_flips_parent_only` |
-| Full screen | `fullscreen, 0`; again restores | `Ctrl+Shift+F`, the chip's full-screen button, or Windows ▸ Full Screen toggles. While full, move, swap, toggle-split and float are ignored; the full-screen frame closing exits full screen. Omarchy opens a new window behind a full-screen one; Lux leaves full screen for it (ruling 5) | `test_tile_layout.py::test_fullscreen_toggle_restores_tiles`; `test_new_frame_exits_fullscreen` |
+| Full screen | `fullscreen, 0`; again restores | `Ctrl+Shift+F`, the chip's full-screen button, or Windows ▸ Full Screen toggles. While full, move, swap, toggle-split and float are ignored; the full-screen frame closing exits full screen. A new window opens behind a full-screen one, as in Omarchy, unless it takes focus (DES-168) | `test_tile_layout.py::test_fullscreen_toggle_restores_tiles`; `test_new_frame_exits_fullscreen` |
 | Float toggle | `togglefloating`; window leaves the tile tree, keeps a floating rect | `Ctrl+Shift+T`, the chip's float button, or Windows ▸ Float moves the selected frame out of the tree (sibling takes the space) and paints it floating; again re-inserts it as a new frame (splits the selected tile). Not persisted | `test_tile_layout.py::test_float_toggle_round_trip` |
 | Pointer focus | `follow_mouse 1`; focus follows pointer movement | As Omarchy, plus: not while a button is held or a popup is open (ImGui popups would otherwise lose their frame) | `test_focus_ring.py::test_pointer_moves_selection_only_on_motion`; `test_pointer_ignored_with_popup` |
 | Resize on border | `resize_on_border false` | Same: no border resize | `test_split_tree.py::test_ratio_is_fixed` |
@@ -10887,8 +10955,8 @@ persisted across Display restarts, as DES-022 said of floating layout.
 ### Replaces and reopens
 
 - **DES-103 decision 10** ("A person's gesture takes focus; an agent's never
-  does") is withdrawn as a rule and is an open question again. The interim rule
-  is decision 4 above.
+  does") is withdrawn as a rule. DES-168 decision 5 holds the rule that
+  replaced it.
 - **DES-103 decision 6** keeps – and × and their meaning (DES-109). Where they
   are drawn changes: from the title bar to `FrameChip`, and they gain keys.
 - **ADR-0006, Consequences, first bullet** ("Lux binds no global keys of its
@@ -11034,9 +11102,13 @@ markdown still tile; only the sender knows a frame is a panel.
    takes its seed. A frame that was a tile and is freed by turning tiling off
    takes the placement a new free frame gets (cascade slot, declared or content
    size), once, because ImGui kept the tile's rect.
-   While tiling is on, frame windows take no ImGui dock targets (`no_docking`
-   on every frame window), so a floating frame cannot be snapped into another
-   frame as a tab or split; with tiling off docking is unchanged.
+   A floating frame never joins another as a tab or split, with tiling on or off
+   (amended 2026-12-27, PL-2670; it could with tiling off). ImGui docking is
+   turned off, so dropping a frame on another, or on the desktop, only moves it.
+   Of frames saved docked together as tabs, which share one rect, the newest
+   returns to it and each other opens as a new frame.
+   A frame dragged down stops with its title bar just above the bottom bar, which
+   covers every frame, so it can always be dragged back.
 5. Floating frames, both kinds (floating by default and floated by key), are
    always above every tile in the front-to-back order, even when a tile was
    just clicked or selected by key or arrived after the float. Overlapping
@@ -11044,7 +11116,7 @@ markdown still tile; only the sender knows a frame is a panel.
    ImGui orders them. After every frame has begun, `WindowPlacement.raise_floats`
    lifts each float above the tiles, back to front by focus order. ImGui's
    `no_bring_to_front_on_focus` flag was tried and rejected: on a tile it
-   leaves the window behind the docking host, so a new tile is never painted.
+   leaves the window behind the desktop, so a new tile is never painted.
    A full-screen tile hides every other frame, floats included, as DES-129
    section 3 already has it. With tiling off every frame is free and nothing
    changes. Hover focus (`TileLayout` selecting the tile under the pointer) is
@@ -11765,7 +11837,7 @@ until that person changes it.
    crosses the wire and the protocol does not change. The Display takes its
    settings from the file once, at start.
 2. *What is saved.* Theme, Tile Frames, Frame Names, Always on Top, Borderless,
-   opacity and font size. Frame positions, docked frames, which frames float,
+   opacity, font size and where a split's divider was left (DES-161). Frame positions, docked frames, which frames float,
    full screen and whether the Keys panel is open are layout, not settings, and
    are not saved.
 3. *Only choices are written.* A setting nobody touched is absent, so it follows
@@ -11983,6 +12055,10 @@ unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
 
 - A layout fault can outlive a restart. Deleting `rooms.json` resets it.
 - Full screen is not saved.
+- Floating windows keep their front-to-back order the same way (2026-12-31,
+  PL-2801). A returning window takes its old level and never rises above one the
+  person has clicked, or one that opened, since. A docked window gives up its
+  level and comes back in front.
 
 ## DES-146: Rooms can be named
 
@@ -12451,8 +12527,14 @@ not be enlarged, and one larger than the graphics card's limit closed the Displa
    and fit. One with a declared size is painted at that size, without controls.
 2. *A picture shown alone floats* in a frame of its own shape. An explicit
    `floating` flag wins, so the client sends only the flags its caller set.
-3. *A picture beside other elements takes the room they leave.* This holds for one
-   placed directly in the scene; inside a container it keeps its opening size.
+3. *A picture takes the room it has* (PL-2677). Alone in a scene, a tab, a column
+   or a split pane, it fills it. With other elements stacked above or below, it
+   takes the room they leave; what stands in another column does not count. In a
+   column with something under it, its box ends where the fitted picture does, so
+   the text below stays with it. In a frame that is sizing itself, a picture alone
+   asks for a large box of its own shape, and one with other elements keeps its
+   opening size. Pictures stacked with one another keep their opening size. Logs
+   and pictures find their place through one walk, `Flow`.
 4. *The wheel scrolls* when a window around the picture can scroll. The buttons
    still zoom.
 5. *Zoom and position stay in the Display* (DES-046) and survive a re-send of the
@@ -12592,3 +12674,1141 @@ log says when the lookup and the declared name differ.
 The Display keys a Hub's frames by the name it declared, so a second name would
 be a second Hub. *Only move the lookup before the connection.* The restart still
 waited for it.
+
+## DES-155: Size a button or select a region on a canvas
+
+**Status:** ACCEPTED (operator approval 2026-12-27, PL-2644)
+
+**Date:** 2026-12-27
+
+**Context.** A label is not a layout tool. Padding a button with spaces or
+newlines makes both its size and its alignment depend on the font. A diagram
+can already draw precisely, but drawing a shape did not make it selectable.
+
+**Decision.**
+
+1. A standard button may specify either or both extents in logical pixels.
+   An omitted extent fits the label; a patch can restore that behavior with
+   `null`. Small and arrow buttons retain their native sizing. A logical
+   pixel is one pixel at scale 1. The Display multiplies button extents and the
+   whole canvas (shapes, stroke widths, text positions, regions and the space it
+   takes) by the desktop scale and the interface text size.
+2. A canvas keeps drawing commands separate from optional named rectangular
+   regions. One region can cover several strokes. Adjacent regions may share
+   an edge, never an area. The upper bound of 256 limits both the widget count
+   and the cost of checking every pair for overlap. The Hub refuses regions on
+   a drawing with no click handler, at show and at update.
+3. The Display uses native invisible buttons, not a global pointer listener.
+   The Hub resolves, validates and fires under the same store write lock.
+   It accepts a selection only for the installed generation and current region
+   map revision. Replacing the regions retires all clicks already sent, even
+   when a name is reused. A press still held while the scene is shown again
+   lands if its region keeps its name and rectangle. The application gets the region name, not coordinates or
+   a Hub generation. Include an application revision in the name if an event may
+   sit in an inbox after the board changes.
+
+**Alternatives.** A board widget would couple Lux to one game. Inferring hit
+areas from strokes would make thin lines hard to pick and holes in rings dead
+space. Named regions let the author choose the entire usable area instead.
+
+**Consequences.** Existing scenes need no new fields. Hub and Display protocol
+0.13 carries `region_selected`, not a generic text change. A replacement text
+input must never receive a queued selection. The shared event log omits the
+value. The application handler still receives `value_changed`. Version 0.12
+cannot install the new handler bucket, so the handshake refuses mixed peers.
+
+## DES-160: An Earlier `font_scale` Sets the Interface Size
+
+**Amends** DES-152, point 10, which left a saved `font_scale` unconverted, so
+enlarged text shrank after an upgrade.
+
+**Decision.** With a `font_scale` and no `interface_size` in the file, the interface
+size is the default times that scale, inside the menu's range. A size chosen later
+wins. The file is not rewritten. Terminals keep their own size (ADR-0012).
+
+## DES-161: Panes Side by Side, and a Tree That Finds
+
+**Status:** ACCEPTED (operator approval of the file browser design 2026-12-27,
+PL-2378)
+
+**Date:** 2026-12-27
+
+**Builds on:** DES-111 (what crosses the wire), DES-122 (applets are separate
+programs), DES-126 (markdown), DES-141 (settings file).
+
+**Context.** The file browser needs a tree beside a document. A `columns` group
+has no divider and its tree cannot scroll. Filtering in the applet would cost a
+round trip and a whole-frame resend for each key. The browser is an applet, so
+whatever it needs from the Display has to be there for every program.
+
+**Decision.**
+
+1. *Side-by-side split.* A `group` with `split_ratio` accepts
+   `layout="columns"`. Each side scrolls by itself. The left side keeps at least
+   220 pixels and the right 260; where both do not fit, they share the room in
+   that proportion.
+2. *The divider is the person's.* Where they leave it is saved in `display.toml`
+   under the scene id and element id the program chose, not under the program's
+   connection, which can change at a restart. It beats the ratio the program
+   sends. It is written when the divider is let go, not while it moves.
+3. *A tree can filter itself.* `filter` puts a box above the tree. Typed words
+   replace the tree with a flat list of the leaves whose path holds every word;
+   the name comes first and the folder is dimmed. Enter selects the first one.
+   Escape empties the box, from the box or from the rows. With none found it says
+   "No matches." The typed text survives a new version of the scene. Where a
+   frame sizes itself to its content, the rows ask for at most 20 lines.
+4. *A tree follows its selection.* A newly selected row that is out of view is
+   scrolled to, up or down only. A row the person clicked is not, because it is
+   under their pointer. A row that cannot be shown within 6 frames, because its
+   folder is shut, is given up, so opening that folder later does not jump.
+5. *Tree rows touch.* A click anywhere on a row's height selects it.
+6. *Long text can keep its end.* `elide` shortens one line from its start and
+   shows the whole text on hover.
+7. *Markdown fills and stays inside.* `fill` gives a single code listing the
+   height left. `sources.hidden` set to false refuses pictures and embeds from
+   names that start with a dot. `sources.base` is the folder names resolve from.
+8. *Embeds are bounded.* One block expands at most 256 embeds and 2,000,000
+   characters of them, counted before any is expanded. Past either, all stay as
+   written. Embeds are expanded in the painting thread, so a few small files that
+   embed each other could otherwise freeze the window for minutes.
+
+**Alternatives.** *Two tiled frames*: always half and half. *A file browser
+element in the Display*: the Display may be on another machine than the files.
+*Saving the divider by connection*: it would be lost at every restart.
+
+**Consequences.** Hub and Display protocol 0.14. A 0.13 Display refuses fields it
+does not know, so the handshake refuses mixed versions. The design of the file
+browser itself is in `docs/architecture/repo-files.md`.
+
+## DES-162: A Click Wakes the Claude Code Session That Showed It
+
+**Status:** ACCEPTED (operator direction 2026-12-27, PL-2401)
+
+**Date:** 2026-12-28
+
+**Amends:** DES-063, point 1 (no per-session process) for notices only. **Builds
+on:** DES-109 (owned frames), DES-128 (OpenCode's paired listener), DES-057 and
+DES-094 (one trusted local user).
+
+**Context.** An idle Claude Code session did not learn of a click until it called
+`topic_recv`. Claude Code can wake a session, but only for a channel: a stdio
+server it started itself. The operator set two limits: work as Biff's wake does,
+and make nothing in Lux slower.
+
+**Decision.**
+
+1. *Two connections.* Tools stay on direct HTTP. A second server, `lux-notices`,
+   runs `mcp-proxy` to the Hub's `/wake` socket and carries only notices. Sending
+   the tools through `mcp-proxy` measured 1.0 ms slower on a small call and 3.9 ms
+   on a 500-row table.
+2. *Paired by process.* Both connections name the Claude Code process as
+   `claude-<plugin>.<pid>.<start>`, and that is the tool session's connection id.
+   A session id is wrong after `/clear`, and after `--resume` two running
+   sessions can report the same one. The plugin name keeps two Lux plugins in one
+   process apart.
+3. *A notice has no content.* It is one fixed line that names `topic_recv`. A
+   burst gives one. Any read answers it, so the next click sends at once. An
+   unread one repeats after 60 s, doubling to 10 minutes, and never gives up.
+4. *An open notice connection keeps its session.* An idle session makes no calls,
+   and its lease would lapse after 30 minutes and take the inbox with it.
+5. *The user turns it on* by starting Claude Code with the channel. Claude Code
+   does not tell the Hub, so `lux doctor` prints the flag.
+6. *Wake never costs the tools.* If the pairing script or `mcp-proxy` is missing or
+   fails, the tools work without wake.
+
+**Alternatives.** *All traffic through `mcp-proxy`*, as Biff does: slower tools.
+*Lux events in Biff's channel*: silent where Biff is off. *Pairing in a tool
+hook*: a request added to every call.
+
+**Consequences.** One small process per session. A Hub restart loses waiting
+input, because the inbox is in memory. If the Hub is down when Claude Code starts,
+the user reconnects with `/mcp`. Biff, Lux and Vox are to merge; the notice text
+names its product so that one channel can carry all three.
+
+## DES-163: A Screenshot Is the Picture, Not a Path
+
+**Status:** ACCEPTED (operator request, PL-2700)
+
+**Date:** 2026-12-28
+
+**Amends:** DES-104, points 2, 3 and 4 and its scope. **Builds on:** DES-102 (one query in flight),
+DES-111 (JSON on the wire).
+
+**Context.** A screenshot was written on the Display's machine and the caller got
+its path. An agent on another machine could not open that file, so it could not
+see Lux.
+
+**Decision.**
+
+1. *The reply carries the picture.* The `screenshot` query answers with the PNG as
+   base64, its size and the screen's size. The protocol version is 0.15.
+2. *The Display writes no file.* It still reads the pixels before the swap and
+   encodes them on a separate worker, so painting never waits. It uses the
+   fastest PNG compression: the default took over 7 s for a 5120 x 2880 screen
+   full of photos, and the Hub waits 5 s.
+3. *At most 5 MiB of base64*, which is what model providers accept for one picture.
+   A larger screen is scaled down whole, never cropped, and the caller is told both
+   sizes.
+4. *Each client uses it in its own way.* The MCP tool returns an image and one line
+   of text. REST returns the JSON. `lux display screenshot` saves the PNG where the
+   command runs, in a private folder that is refused if another user owns it.
+5. *The caller must still say who it is*, because the picture shows everything on
+   screen.
+
+**Alternatives.** *Keep the path and add a second call to fetch the file*: two
+calls, and files nobody removes. *Save a copy on the agent's machine*: the Hub
+cannot reach that machine's disk, and Claude Code keeps the original itself.
+
+**Consequences.** One capture took 83 ms where the file took 105 ms (demo stack,
+20 captures). Encoding an ordinary screen takes 0.1 s at 1920 x 1080 and 0.5 s at
+5120 x 2880; one full of photos takes about 2 s at that size. The Hub and
+Display must be updated together. A picture costs the agent more context than a
+path did.
+
+## DES-164: Each Hub Opens Its Own Terminal Stream to the Display
+
+**Status:** ACCEPTED (PL-2728)
+
+**Problem.** The Display reached terminals only through the local Hub's relay, so
+a session owned by another Hub was asked of the wrong daemon and failed as
+"unknown session".
+
+**Decision.** Every Hub, local or remote, dials the Display a second time with a
+`terminal` connect through the same socket and identity gates as its content, and
+pipes that stream to its own `luxd-pty`. The Display keeps one link and one
+replica pool per Hub. There is no other terminal path and no fallback.
+`terminal-relay.sock` is removed. Terminal bytes stay off the scene connection,
+and `/ws` viewers never see a stream. Protocol 0.16. A Hub's link and pool are
+dropped once it holds no connection and no scene shows its terminals.
+
+**Alternatives.** *Forward each Hub's relay socket over SSH*: a second forward per
+host and a second path to choose between. *A direct Display-to-`luxd-pty`
+connection*: bypasses the Hub. *Wire the mutual-TLS dialer first*: separate work;
+this path uses whatever carries the Hub's content.
+
+**Consequences.** A remote Hub still depends on the SSH-forwarded Display socket.
+A same-user client that claims a Hub's identity can replace that Hub's terminal
+stream, the trust a content connection already has. Renaming stays limited to the
+Display's own machine. `docs/specs/terminal_tunnel_lifecycle.tex` models the
+tunnel's lifecycle and `terminal_hub_retirement.tex` the dropping of a departed
+Hub's state; `terminal_relay_lifecycle` describes the retired relay.
+
+## DES-165: A Drawing's Column Is as Wide as the Drawing
+
+**Status.** ACCEPTED 2026-12-28 (PL-2747). Builds on DES-132 (a floating frame
+opens at the size its content needs) and DES-155 (clickable drawings).
+
+**Problem.** In a frame that sizes itself, each column of a `columns` group asked
+for 16 text lines of width, whatever it held. A row of three 120-wide drawings
+opened with gaps as wide as the drawings. A fixed `frame_size` avoided the gaps,
+but drawings grow with the interface text size and the frame does not, so larger
+text pushed the last rows out of view.
+
+**Decision.** A drawing asks for its own painted width. Each table row of a
+`columns` group (`ColumnRow`) divides its width by one rule:
+
+1. *The frame is sizing itself:* the row is as wide as its columns' needs.
+2. *The frame is too narrow for every need:* the columns share it as if a
+   drawing had no width of its own, so one wide drawing cannot squeeze a table
+   to nothing.
+3. *There is room, and a drawing sits beside something that stretches:* the
+   drawing keeps its painted width and the others take the rest.
+4. *There is room, and nothing stretches:* the drawings share it equally when
+   each then fits, else in proportion to their widths.
+
+A tile's width comes from the layout, so a tiled frame always follows rules 2 to
+4, whatever its `auto_resize` flag says.
+
+**Alternatives rejected.** *Weight the spare width by need alone:* a wide drawing
+then takes spare width it does not paint, and the table beside it shrinks. *Fit
+the column to the drawing always:* rows of drawings would pack to the left of a
+wide frame, and `align: center` would have no room to centre in.
+
+## DES-166: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
+
+**Status:** ACCEPTED
+
+**Tracker:** PL-2734, PL-2729
+
+**Builds on:** DES-143 (decision 6, the next frame takes the focus), DES-145 (a
+place outlives its frame). It narrows both for terminals.
+
+**Context.** When a Hub restarted, another Hub's manifest swept its terminal
+frame. The space went to the neighbouring tile, and DES-143 gave that tile the
+keyboard if the lost one had it. Typing then reached a shell on another machine
+with no click. DES-145 kept the lost frame's place, but a place takes no space
+and does not hold the selection.
+
+**Decision.**
+
+1. *Unavailable, not gone.* A terminal scene whose Hub is not connected stays in
+   its frame from the moment its connection ends. The frame says "*host* went
+   quiet. Saving your spot, not your keystrokes." It keeps its space, its
+   selection and the keyboard.
+2. *Input is discarded.* Nothing is painted that could read a key, so nothing is
+   sent, held or replayed. Typing moves only when the user selects another frame.
+3. *Removal needs a word from someone.* A live Hub that pushes the scene empty,
+   or leaves it out of its own manifest, has removed it, and the frame goes as
+   before. So does a frame the user closes; no Hub is asked.
+4. *A return replaces it in place.* The same Hub process pushing the scene
+   recovers the frame. A restarted Hub has a new identity, and several Hubs may
+   run on one host with the same frame ids, so neither host nor frame id says
+   which Hub returned. Each Hub keeps a random *persistent instance ID* in its
+   state directory (`hub-instance-id`) and declares it on `connect` as
+   `hub_instance_id`. A terminal frame is replaced only by a Hub on the same
+   host, with the same instance ID, showing the same frame id; it takes the old
+   one's place, its selection if it had it, and its turn for the keys. A Hub
+   that declares no ID replaces nothing.
+5. *The ID is not a credential.* It grants nothing and is no substitute for
+   authenticated ownership. The connect gates still decide who is admitted (the
+   same user on the local socket; a verified hostname over TLS), and the ID is
+   compared only among admitted peers, to say which lost frame a new one
+   replaces. It does not prove which process sent it: a peer already admitted
+   for that host could declare another Hub's ID.
+
+**Consequences.**
+
+- A shell that ends while its Hub is away cannot be told apart from one not yet
+  shown again. After a Hub restart such a frame stays until the user closes it.
+- Frames with no terminal are swept as before.
+- A Hub that declares no ID (an older Hub, or a state directory it cannot
+  write) leaves its lost terminal unavailable; the one it shows after a restart
+  is a new frame.
+- `connect` gains an optional `hub_instance_id` field, omitted when empty.
+- Two Hubs running on one state directory would share an instance ID. The state
+  directory belongs to one Hub.
+- The lifecycle is modelled in `docs/specs/lost_terminal.tex`.
+- The state is the Display's and is not saved: restarting the Display drops it.
+- Out of scope: input a restored shell already holds as part of a line (PL-2745),
+  and the direct Hub-to-Display link (PL-2733).
+
+**Alternatives rejected.** *Keep the space but give the keys to nothing:* the
+input owner would fall back to the last frame that reads keys, which is the
+neighbour. *A timeout:* it would move typing with no action by the user, only
+later. *Match the restart by host and frame id:* a second Hub on the host
+serving the same ids would replace the lost terminal. *Match by session id:* it
+is the daemon's, and two Hubs can show one daemon's sessions.
+
+## DES-167: A Drawing Remembers Its Pick, and an Agent's Window Tells It When Closed
+
+**Status:** ACCEPTED 2026-12-28 (operator approval, PL-2766, PL-2767)
+
+**Builds on:** D21 (the Hub runs handlers), DES-035 (element behavior is Lux's
+own), DES-040 (view logic and business logic), DES-046 (discrete selections
+belong to the Hub), DES-098 (a menu click reaches an agent's inbox), DES-162
+(wake). **Extends** DES-155 (clickable drawings). **Amends** DES-109 point 3
+(who may declare an `owner` end action).
+
+**Problem.** In three in a row the user's X appears only after the click has gone
+to the agent as a topic and the agent has replied, which takes seconds. When the
+user closes the board, the agent is not told and goes on waiting. A checkbox has
+neither problem: the Hub changes the value itself, then publishes. A drawing has
+no value to change, and an agent may not declare the end action a terminal uses.
+
+**Decision.**
+
+1. *A drawing remembers its pick.* Three optional fields:
+
+   | Field | Set by | Meaning |
+   |---|---|---|
+   | `marks` | agent | named lists of draw commands, placed from a region's top-left corner |
+   | `marked` | agent | which regions show which mark, such as `{"4": "x", "0": "o"}` |
+   | `pick_mark` | agent | the mark a click leaves; without it a click only publishes, as before |
+
+   and one the Hub sets: `picked`, the region the user chose.
+2. *A click is handled in the Hub.* The drawing's built-in handler sets `picked`,
+   as a checkbox's sets `value`. The declared publish then runs. The scene is
+   resent whether or not an agent is listening. The Display paints the result and
+   runs no handler.
+3. *One pick at a time.* While `picked` is set the drawing takes no more clicks,
+   and a region in `marked` never takes one. The Hub refuses a click already on
+   its way. Setting `marked` clears `picked` in the same step, so the agent's
+   reply names both moves and reopens the board. `picked` shows in
+   `scene_inspect`, so an agent that lost the event can still find the move.
+   An agent may clear `picked` but not name one. New `regions` keep the pick only
+   while the chosen region keeps its id and place. Showing the scene again starts
+   a new drawing with no pick.
+4. *An agent's window may ask its owner.* A session with an inbox may declare
+   `frame_lifetime: owned` and `frame_end_action: owner`, as the terminals and the
+   file browser do. The refusal stays for a client with neither an inbox nor a
+   listen leg.
+5. *× does not wait for an agent.* The Hub removes the window at once and owes the
+   owner the end, as it does today for an owner with no listen leg. It puts that
+   end in the session's inbox as a reserved `lux.frame` event naming the frame.
+   `topic_recv` returns it with no subscription, and it wakes the agent when wake
+   is on. The agent then ends the game and unsubscribes from its topic. The
+   end stops being owed when `topic_recv` returns it. An end still owed when a
+   session comes back is put in its new inbox.
+6. *Nothing changes by default.* A window that declares nothing is still removed
+   without a word, so closing a chart costs no agent turn.
+7. *An owned agent window follows its session.* It goes 5 minutes after the
+   session ends, the period DES-109 set. The session's own departure starts
+   that period, not the loss of a leg that only accompanies its inbox. A session
+   that gets its inbox again within the period keeps the window.
+
+**Alternatives rejected.** *A general "on click, apply these patches" handler:*
+agents would describe behavior, which DES-035 decided against. *Painting the mark
+in the Display first:* the Display would hold state the Hub had not accepted.
+*Nine separate drawings:* none knows another was picked, so a quick second click
+leaves an extra X. *A topic for the close:* a second way to say what `owner`
+already says. *Keeping the window until the agent closes it:* it would stay for
+seconds, or for good when the agent is gone.
+
+**Consequences.** The new drawing fields raise the Hub and Display protocol to
+0.17, so both must be updated together. If the agent never answers, the board
+takes no more moves; the user can still close it. A drawing without `pick_mark`
+and a window without `owner` behave as before. Opening the board, each reply and
+painting are timed before and after, and a slowdown blocks the merge.
+
+## DES-168: Open Any File or Folder, and a Dot Instead of a Raised Window
+
+**Status:** ACCEPTED 2026-12-28 (operator approval, PL-2748)
+
+**Builds on:** DES-065 and DES-088 (the person owns what is visible), DES-107 (a
+relayed request with a reply), DES-126 (markdown documents), DES-137 (frame
+names), DES-145 and DES-147 (Rooms and their dot), and
+`docs/architecture/repo-files.md`. **Replaces** DES-103 decision 10 and the
+interim focus rule of DES-129.
+
+**Problem.** Files opens only from the menu and only for a repository where Lux is
+enabled. An agent that wants the person to read a file has to build a window by
+hand. If that file is already open somewhere, nothing says so. And every new
+window takes the keyboard, so an agent's window can receive what the person is
+typing into another.
+
+**Decision.**
+
+1. *One request opens a path.* `lux-files open <path>` and the MCP tool
+   `files_open` ask Files, over the DES-107 relay, to show a file or a folder of
+   its own machine. A path in a git checkout opens the whole checkout with that
+   file or folder selected. Any other folder opens alone. So does a folder the
+   checkout's tree does not list, because git ignores it, it is hidden or it is
+   empty. The reply says what was shown, or one sentence says why not.
+2. *An agent may open any path the person can read, without a prompt.* It is told
+   what was shown and never gets the file's text. The home folder and files
+   directly in it are refused, because its tree would be the whole account. A
+   window stays bound to its folder, as a repository's does. Nothing is written
+   there. A folder outside git lists at most 5,000 files, leaves out hidden ones,
+   and says when it stops.
+3. *An opened folder joins the Files menu* until the person chooses **Remove from
+   menu** in its window. Closing the window does not remove it.
+4. *What an agent does lands in its Room.* The Hub adds the asking terminal to
+   every relayed request, overwriting anything the caller sent, and a provider
+   shows its window with that origin. With no known terminal it lands in the Room
+   on screen. The origin chooses a Room and grants nothing.
+5. *A new window leaves the keyboard alone.* In the Room on screen it takes the
+   keyboard only if it holds a terminal, if the Room was empty, or if it opens
+   under the pointer. Otherwise the selected window keeps the keyboard, and full
+   screen stays. The Display cannot tell who opened a terminal, but only a person
+   opens one today. A program that shows a terminal element for a running session
+   is the exception, and is accepted.
+6. *A dot says "look here"; nothing moves.* A show may set `worth_a_look`. The dot
+   goes on the Room's number, on the name in the dock, or on the window's name,
+   wherever the window is. A new window that did not take the keyboard gets one
+   too. While a window is full screen, the current Room's number carries the dot
+   for a window hidden behind it. The dot goes when the person visits the Room,
+   undocks the window, or clicks or types in it. It is an event, so a scene sent
+   again after a reconnect does not light it, and an ordinary show never sets it.
+7. *A document can start at a heading.* A markdown document takes `start_at`, a
+   heading's slug. The heading is at the top when the document appears; after
+   that the person scrolls freely. A slug that matches nothing opens the top.
+
+**Alternatives rejected.** *Raising or undocking the window that is already
+open:* agents do not control the Display (DES-065, DES-088). *A token carried
+from the menu click to the new window, to prove who opened a terminal:* it crosses
+three processes to guard a case that does not occur. *A new launch path beside
+the relay:* the relay already has the reply, the deadline and the refusals.
+*Asking before each path:* the agent can already read these files, and showing
+one to its own user reveals nothing.
+
+**Consequences.** `worth_a_look` and `start_at` raise the Hub and Display protocol
+to 0.18, so both must be updated together. A session must call
+`session_identify` before `files_open`, as for every relayed request. The pointer
+may rest where a new window opens, and that window then takes the keyboard; that
+is the operator's rule. Files on another machine, and paths clicked in a terminal
+(PL-2769), are not covered.
+
+## DES-169: A Hub on Another Machine Connects Straight to the Display
+
+**Status:** ACCEPTED 2026-12-28 (operator direction, PL-2628)
+
+**Builds on:** DES-090 (mutual TLS 1.3, personal certificate authority, and the
+certificate's name checked against the Hub's), DES-164 (each Hub's own terminal
+stream), DES-166 (a lost Hub's terminals keep their place). DES-090 chose the
+transport; this entry wires it in.
+
+**Problem.** The parts of DES-090 existed, but no program used them. A Hub on
+another machine reached the Display only through a socket forwarded by SSH. That
+forward dropped often, needed a third program kept running, and took the Hub's
+windows and terminals with it each time.
+
+**Decision.**
+
+1. *The same five settings on both programs.* `luxd-display` and `luxd-hub` each
+   take a host, a port, a CA, a certificate and a key, as `--display-tls-*` flags
+   or `LUX_DISPLAY_TLS_*` environment variables. All five or none: a partial set
+   stops the start and names what is wrong. With none, nothing listens and nothing
+   is dialled. An address the machine does not have yet, or a busy port, is not a
+   wrong setting: the window opens for local work and keeps trying to listen.
+2. *The Display listens beside its local socket, on a private address only.* It
+   refuses a wildcard or a public address, logs the address and port it bound, and
+   warns when that address is loopback, which no other machine can reach.
+3. *A Hub has one Display.* With the settings present, the Hub dials that Display
+   for scenes and for terminals, and does not use the local socket.
+4. *A peer that vanishes is noticed on both ends.* A machine that loses power sends
+   nothing more, so both sockets carry TCP keepalive and a limit on unacknowledged
+   data. The settings are 10 seconds idle, then 4 probes 5 seconds apart: about 30
+   seconds in all. The link then ends as any other does, and DES-166 decides what
+   stays on screen.
+5. *A private key other users can open is refused at start.* The message names the
+   file and the `chmod` that fixes it.
+
+**Alternatives rejected.** *Keeping SSH as the only way:* it stays supported, but it
+is a second program to supervise, and its failures were the problem. *Falling back
+to the local socket when the remote Display cannot be reached:* the Hub's windows
+would appear on another machine's screen without anyone asking. *A heartbeat
+message of our own:* the kernel already does this, with no protocol change.
+
+**Consequences.** The protocol version does not change. Certificates are made by
+hand, as [the guide](docs/guide-remote-display.md) shows, until Lux has a command
+for it (PL-2629). An expired or withdrawn certificate does not end a link that is
+already open (PL-2630). A service keeps the settings through an upgrade only when
+they are set in the service's environment, not by editing its command line.
+
+## DES-170: On macOS the Display Runs as Lux.app
+
+**Status.** ACCEPTED 2026-12-28 (PL-647). Builds on DES-023 (display extras),
+DES-093 (the Hub never starts a Display), DES-103 and the ruling on DES-066 (a
+normal Dock app, no menu bar app).
+
+**Problem.** The Dock and Cmd-Tab call the Display "python" with a generic icon.
+macOS takes both from the bundle around the running executable, and today that is
+a bare Python: `LSDisplayName` is "python" and the bundle id is empty. Renaming
+the app at run time once froze the Display (PL-1692, PL-1907), so the name must
+be right from the start.
+
+**Decision.**
+
+1. *A small compiled launcher.* `Lux.app/Contents/MacOS/Lux` is a C program that
+   loads Python into its own process and runs the Display. launchd's `Program` is
+   the launcher; `ProgramArguments` is the tool environment's `python` then
+   `luxd-display`. The process title is still set once, at start.
+2. *No config file.* At each start the launcher follows the `python` link and
+   loads the library beside it: `../lib/libpython3.*.dylib` for uv, `../Python`
+   for Homebrew's Python. A Python upgrade needs no change to the app.
+3. *The app ships ready-made.* The wheel carries the signed `Contents` folder,
+   not named `.app`, so nothing finds a second Lux there. The user's Mac needs no
+   compiler. The signature is ad hoc: no Apple account, no notarization.
+4. *It lives at `~/Applications/Lux.app`*, one per user, where Spotlight looks.
+   Its id is `com.punt-labs.luxd-display`, the launchd label.
+5. *The icon is the approved `Lux.icns`, unchanged.*
+6. *Linux: nothing changes.*
+
+**Who installs and replaces it.** `DisplayServiceManager`, through a new `LuxApp`
+class, on macOS only.
+
+- `lux display install` copies the app to a hidden folder in `~/Applications`,
+  compares it with the packaged files and renames it into place. If the installed
+  files already match, it leaves them alone. `Info.plist` carries no Lux version,
+  so most releases change nothing. It then writes and loads the plist.
+- `lux display start` and `restart` do the same first, and kickstart the job only
+  when nothing had changed. They put back an app the user threw away.
+- `lux display stop` unloads the job and keeps the app and plist.
+- `lux display uninstall` deletes the plist, unloads the job, then deletes the app.
+  Deleting the plist first stops a click from loading the job again.
+- A `Lux.app` with a different bundle id is someone else's program. Lux never
+  replaces it, and runs without the app.
+
+**Clicking the icon.** If Lux is running, macOS brings it forward. Otherwise the
+launcher starts with no arguments and only talks to launchd: it kickstarts the
+job, or loads it from the plist if the user had stopped Lux. The click is the
+newer choice. With no plist it starts nothing, and an alert says to run
+`lux display install`. If launchd refuses, the alert says `lux display restart`.
+
+**When something is missing.**
+
+| Failure | Result | Recorded |
+|---|---|---|
+| The app cannot be put in place | The installer writes today's plist; Lux opens as "python" | WARNING in `lux.log`, and a line from the command |
+| The launcher cannot load the Python library | It runs `python luxd-display` directly; Lux opens as "python" | macOS system log |
+| Python itself is gone | An alert, then exit 0, so launchd does not retry | macOS system log |
+
+The last case is what `uv tool uninstall punt-lux` leaves behind: the plist and
+app remain, so the alert returns at each login. It says: "Lux cannot find its
+Python. Reinstall Lux, or move Lux to the Trash to remove it." Trashing the app
+does stop it. In a test, launchd recorded error 78 and showed nothing. The small
+leftover plist does no harm, but putting the app back starts it again.
+
+**An existing user's first upgrade.** The window closes and reopens once. When a
+Display is running on macOS, `install.sh` calls only `display restart`, which loads
+the new plist and the new code together. If that fails, it runs `display install`
+and then `display restart`, which also covers a Display running without a plist.
+Linux always runs both, because only `display install` rewrites the systemd unit.
+With no Display running it calls `display install`, as today. An old "python" icon kept
+in the Dock must be removed by hand. Whether macOS shows a "background items
+added" notice is not known. The Homebrew formula gets the app once
+`lux display install` works there, which is a separate issue.
+
+**The launcher's build.** `tools/build_macos_app.py` compiles both architectures
+for macOS 14.0 with `-Wl,-platform_version,macos,14.0,15.0`, then signs. The last
+number records SDK 15.0, as uv's Python 3.13 and 3.14 do (both read with `vtool`).
+AppKit can choose window behaviour by it, and an unpinned build recorded 27.3.
+Homebrew's Python 3.14 records 26.5, so its users may see a change.
+
+Different compilers give different bytes, so CI does not compare bytes. The build
+embeds the SHA-256 of `launcher.c` and of the build script in the launcher, and a
+test fails when they no longer match. The macOS job also compiles the source and
+checks the committed app's signature, architectures, macOS 14.0 and SDK 15.0. This
+catches a forgotten rebuild, not a deliberate forgery.
+
+**Evidence** (throwaway code, macOS 26.6.2, Apple silicon, 2026-12-28).
+
+| Question | Result |
+|---|---|
+| Name, id, icon and `pgrep` title under launchd | Correct with uv 3.13 and 3.14 and Homebrew 3.14 |
+| The real `luxd-display` in the app | Painted; one name in 90 samples over 187 s |
+| In the real Dock and Cmd-Tab | Jim saw that same run, a test copy named "LuxSpike" with the approved icon and the unpinned launcher: "its good" |
+| Simulated upgrades, 3.14.10 to 3.14.11 and 3.14 to 3.13 | Followed with the app unchanged |
+| Click, imitated with `open` | Running: same process, one entry. Stopped or not loaded: started, one entry. No plist: alert |
+| App swapped by rename while running | Process survived; name and icon right after restart |
+| Signed app through a wheel, then copied | Identical, and the signature verifies |
+| Library missing; Python missing | Ran as "python3.14"; one run in 14 s with no retry |
+| Size | Launcher 51 KB, icon 282 KB, in a 5.7 MB wheel that stays `py3-none-any` |
+
+Not seen on screen: the "launchd refuses" and Python-missing alerts. Not tested: a
+real Dock click, writing to the system log, macOS 14 and 15, and Intel.
+
+**Rejected.** *A script that hands over to Python:* the Dock still said "python".
+*A symlink to Python:* `codesign` refuses it. *A copy of Python:* after a patch
+upgrade it ran 3.14.10 on the 3.14.11 library; after a minor one it died at start.
+*A config file for the launcher:* it went stale and silently ran the old
+environment. *Compiling at install:* fails without Apple's command line tools.
+*Building at release:* that job runs on Linux, and the file rarely changes.
+
+**Tests to write first.** (1) The plist names the launcher and both arguments; the
+Hub's plist is byte for byte today's. (2) Uninstall deletes the plist before
+unloading. (3) `LuxApp`: first copy, unchanged, changed, bad copy, foreign app,
+unwritable folder; the last three give today's plist. (4) `restart` loads a changed
+plist once with no kickstart, and restores a missing app. (5) On macOS `install.sh`
+restarts a running Display once. (6) The committed launcher: source hash, signature,
+architectures, versions, and executable bit in the wheel. (7) The launcher run
+directly: finds the environment, leaks no `PYTHON*` variable, falls back.
+
+**Checks on a real Mac, after.** Upgrade from 0.41.0 and note any notice; click a
+kept icon while running, stopped and uninstalled, and after an upgrade that
+replaces the app; both unseen alerts; one Lux in Spotlight; login with "Reopen
+windows"; a day's use with no name change.
+
+**Files.** New: `macos/launcher.c`, `macos/Info.plist`, `macos/Lux.icns`,
+`tools/build_macos_app.py`, `tools/build_app_icon.py`,
+`src/punt_lux/macos_app/Contents/` (built), `src/punt_lux/service/lux_app.py`,
+`tests/service/test_lux_app.py`, `tests/test_macos_launcher.py`. Changed:
+`service_spec.py` (an optional launcher path) and `_backend_launchd.py` in
+`punt_service`; `service/__init__.py` and `service/display_restart.py` in
+`punt_lux`; `install.sh`, `.github/workflows/test.yml`, `README.md`,
+`CHANGELOG.md`; and the tests `test_service_spec.py`, `test_backend_launchd.py`,
+`test_display_restart.py` and `tests/e2e/test_install_sh.py`.
+
+## DES-171: A Terminal That May Hold Part of a Line Pauses Until the User Resumes It
+
+**Status:** PROPOSED
+
+**Tracker:** PL-2745
+
+**Builds on:** DES-164, DES-166 (decision 2, input to a lost terminal is
+discarded).
+
+**Context.** Keys typed while a terminal was reattaching were dropped, and the
+rest of the same typing reached the shell once it was ready: a command without
+its beginning, followed by Enter. A Display process that starts again cannot
+even know whether keys were typed while it was not running.
+
+**Decision.**
+
+1. A key discarded because a terminal on screen cannot take it pauses input to
+   every terminal of the Display. So does a lost connection with input that no
+   output followed. A key the Display takes for its own chord, the terminal
+   picker reads, or that is the Escape shutting another focused panel, is not
+   discarded typing, its repeats and release included.
+2. A terminal that was already running when the Display process started is
+   paused at its first attach. The owning terminal daemon stamps each session
+   with its start on a clock that counts sleep, and reports the session's age
+   in the attach reply. The Display compares it with how long it had run when
+   it sent the request; an age at least that long, or no age, pauses. Only ages
+   cross machines, never clock readings. Later attaches judge nothing.
+3. A terminal is its owning Hub's, told by host and persistent instance ID
+   (DES-166). A restarted Hub keeps each terminal's pause or resume and is not
+   judged again. The same session id under another instance is judged and paused
+   separately, and a Hub that declares no ID matches no other process.
+4. A newly ready screen takes no keys for its first two frames.
+5. Each pause is one terminal's. Only Ctrl+Shift+Space resumes it, while it has
+   the keyboard and is ready, and only once every key is up. It never resumes
+   another terminal. Nothing is buffered or replayed.
+6. A screen being sent again on the same stream stays up and takes input.
+
+The model is `docs/specs/terminal_input_hold.tex`.
+
+**Alternatives rejected.** *A timed quiet period:* a pause in typing is not a new
+command. *Resume on Enter:* Enter is what must not get through. *Pause only the
+terminal that lost the key:* typing can move to another shell mid-command.
+*One chord for every paused terminal:* it releases a line the user has not
+looked at; a two-pane lab run delivered Enter to the second shell that way.
+*A resume button:* Space or Enter on a focused button would resume by accident.
+*Pause after a restart only if a key is seen:* keys pressed while no window
+exists are never seen. *Key pauses by Hub process:* a Hub restart re-judges every terminal older than
+the Display, pausing idle shells, and forgets the pause on one opened after the
+Display. *A record on the Display of the terminals it showed:* a
+new machine, a new profile, the first start after an upgrade or an unreadable or
+full record admits input. *Ask whether a session ever had a viewer:* a second
+Display would pause a new terminal, and one never viewed would not pause.
+
+**Consequences.** A new terminal typed into before it is ready also pauses.
+Unrelated output can hide an in-flight loss. Every Display restart costs one
+chord for each existing terminal, even when nothing was typed. A terminal daemon
+from before this change reports no age, so all its terminals start paused, new
+ones included, until it is restarted on new code; sessions it carries over stay
+of unknown age. A terminal opened within one network round trip of the Display
+starting may be taken for an older one.
+
+## DES-172: A Failed TLS Call Clears Its Error Before the Thread Serves Another Link
+
+**Status:** ACCEPTED (PL-2795, 2026-12-29). Builds on DES-090 and DES-169. Code:
+`kernel/tls_residue.py`.
+
+**Problem.** OpenSSL keeps errors in one queue per thread. When a TLS write fails
+because the peer has gone, CPython raises the error but leaves it in the queue.
+Every other TLS socket on that thread that is only waiting for data then raises the
+old error instead of asking to wait. On 2026-12-28 one broken link between two
+machines ended every later terminal link, each 5 to 7 seconds after it opened, until
+the Hub was restarted. The Hub dials on another thread, so nothing on its event loop
+ever emptied the queue.
+
+**Decision.** Every handshake, read and write of a TLS socket on a thread that
+serves other links runs inside `with TLS_CALL:`. When the call raises a real error,
+the guard starts a handshake over memory buffers, which empties the queue, and lets
+the error go on unchanged. Asking to wait is not an error. New code that touches a
+TLS socket on such a thread must use the guard too.
+
+**Cost.** About 120 ns for a call that succeeds and 0.1 ms for one that fails, on
+connection threads and never on the paint path.
+
+**In the log.** `FirstReport` says a condition when it is new and again every ten
+minutes, so a link that has failed for hours still shows. Failures are news again only
+once a link has lasted 60 seconds; one that connects just to fail would otherwise warn
+at every attempt. A condition not seen for ten minutes gives up its place to a new one.
+A link that will not open is a warning. The end of a terminal link in use is one line
+of information that names the side and the cause: closing a window while its program
+prints resets the link, and the Hub cannot tell that from a fault. A Display that is
+not connected is information too, since it may be switched off on purpose.
+
+**Closing.** The Hub shuts down the plain socket under a TLS link, not the TLS one.
+Python's `SSLSocket.shutdown` drops the encryption before the connection ends, so a
+send on another thread in between would leave unencrypted.
+
+**Rejected.** *Restarting the link's thread:* it drops the healthy links as well. *A
+thread per link:* more threads, and the next shared use brings the fault back.
+*Calling OpenSSL's own clear function:* Python does not expose it, and loading the
+right library by hand differs by platform.
+
+## DES-174: Standalone Go Enrollment CLI (lux-trust) as a Companion to Python Trust
+
+**Status:** ACCEPTED (2026-12-29). Builds on DES-090
+([PL-2823](https://linear.app/punt-labs/issue/PL-2823)).
+
+**Decision.** Ship `lux-trust` as a standalone Go companion CLI
+(`packages/lux-trust/go.mod`, `packages/lux-trust/cmd/lux-trust`). With initial SSH
+or AWS Systems Manager (SSM) shell access to the Hub, the operator runs four offline enrollment
+steps: `init` on the Display, `request` on the Hub, `approve` on the Display, and
+`install` on the Hub. `version` reports the CLI build. Only the CSR and signed
+certificate bundle travel between machines; the private keys stay where they
+were generated. The CLI does not replace `src/punt_lux/trust/`: Python still loads
+the PEM credentials and enforces mTLS in `luxd-hub` and `luxd-display`.
+
+**Compatibility.** The default credential directory is
+`~/.punt-labs/lux/direct` (`0700`). The CLI writes P-256 ECDSA private keys in
+PKCS#8 PEM (`0600`) and X.509 PEM certificates (`ca.pem`, `display.pem`, and
+`hub.pem`). Hub leaves carry exactly one DNS SAN. `approve` verifies the
+SHA-256 fingerprint of the CSR's DER bytes; `install` verifies the SHA-256
+fingerprint of the CA certificate's DER bytes. Lux's Python
+`punt_lux.trust.display_tls_settings.DisplayTlsSettings` loaded both machines'
+Go-generated credentials into TLS 1.3 contexts with `CERT_REQUIRED`.
+
+**Out of scope.** Pairing codes, automatic renewal, live revocation, deployment,
+and integration with the root Makefile, CI, packaging, or the installer.
+
+## DES-173: A Slow Display Is Waited Out, and One on Another Machine Is Never Blamed for Being Slow
+
+**Status:** ACCEPTED (PL-2780, 2026-12-29). Amends DES-085:
+`ATTRIBUTION_WINDOW` and `STABLE_INTERVAL` are 180 s, not 60 s. Code:
+`hub/late_display_grace.py`, `hub/death_queue.py`, `hub/suspect_book.py`. Model:
+`docs/specs/late_display_grace.tex`.
+
+**Problem.** The Hub ends a connection to a Display that reads nothing for about
+two seconds. Three such endings in a row could come within ten seconds. The Hub
+then stopped the window and counted a crash against everything in it. Two of
+those blocked scenes that had done nothing wrong.
+
+**Decision.**
+
+| What the Display does | On the Hub's own machine | On another machine |
+|---|---|---|
+| Is slow, then answers | Left running, nothing counted | Same |
+| Answers new connections but takes no update | Stopped after three tries and 60 s; one death counted | Connection dropped, nothing counted |
+| Answers nothing for 60 s | Stopped; one death counted | Connection dropped, nothing counted |
+| Crashes, ending the connection itself | One death counted | Same |
+
+Any scene or menu the Display has accepted since it was last found late shows that
+it has moved on, and the count starts again. A buffered write or a new connection
+does not. When a stop is declined or fails, the Display still runs with every scene
+in it, so nothing is counted.
+
+The count is about one Display process, named by its process id. A Display that was
+restarted starts a new count and is not stopped for what the old one did. Where the
+operating system names no process, 180 s without a late verdict starts a new count.
+In that case nothing shows that the window was restarted, so the one running is
+stopped as usual.
+Until it accepts something, what it is sent is not blamed either.
+
+One stop is one death, however many connections ended with that process. A scene
+sent after the Display had already stopped reading is not blamed for that stop, even
+when all it had failed to take until then was a menu.
+
+The attribution window is 180 s because a hanging local Display now takes at least
+a minute to stop. In a 60 s window its second death would always come too late to
+block the scene that hangs it.
+
+**Why another machine differs.** The Hub cannot stop a process there. Counting a
+death would block scenes and leave the window as slow as before.
+
+**Accepted limits.** A Display on another machine that first falls silent and then
+crashes is not blamed on any scene, because the Hub had already ended the
+connection. If its supervisor restarts it and the same scene does it again, this
+repeats. In a test with a stand-in Display that went silent for 15 s and then died,
+nothing was blocked and it crashed 6 times in about 170 s. Before this change all
+three scenes were blocked, two of them innocent. It needs the whole process to stop
+answering, its connection thread included, as when memory runs out. A crash without
+a silence first is still counted.
+
+About one second of silence before the crash is enough for this. With a 1 s silence,
+the guilty scene was blocked in one run of three. An ordinary crash of an 80 MB
+program closed its connection in 0.22 to 0.30 s, so it is still counted.
+
+A Display found not running when it was to be stopped can leave two deaths.
+
+A window that accepts content between hung frames may never be stopped. Replacing
+the scene recovers it. No scene we could send does this: a 100,000-row table, a
+500,000-point plot, 0.6 MB of markdown and a 300,000-point drawing all kept
+answering.
+
+**Rejected.** *Counting a silent remote Display as a death:* it blocked innocent
+scenes whenever a window was busy. *Waiting 60 s before dropping a remote
+Display:* the outcome is the same, only later. DES-176 replaces this rejection for
+a direct link: there the wait is 31 s, because the network may be what stopped.
+
+## DES-175: Each Key Press Is Read With the Modifiers It Was Struck With
+
+**Status:** PROPOSED
+
+**Tracker:** PL-2761
+
+**Builds on:** DES-171 (decision 5, the resume chord).
+
+**Context.** ImGui reads the modifiers as they stand when a frame is drawn, and
+divides its queued input between frames only when one key changes twice. A chord
+let go within a frame therefore read as its bare key: Ctrl+Shift+Return or
+Ctrl+Shift with an arrow reached the shell as Return or the arrow. Space pressed
+before Ctrl and Shift, all in one frame, read as the resume chord.
+
+**Decision.** `KeyOrder` watches GLFW's key events ahead of ImGui's backend.
+Before the first modifier change that follows a key press, it queues the press
+and release of a key with no meaning, so ImGui takes the change in a later
+frame. Chords, the resume chord and the terminal all keep reading ImGui's state.
+
+**Rejected.** *Counting modifiers released in the press's frame:* a frame does
+not say whether Shift rose before or after Space, and it does nothing for Return
+or the arrows. *Reading chords from GLFW directly:* a second reading of the
+keyboard beside ImGui's, which every consumer would have to agree with.
+
+**Accepted limits.** Only the main window's keys are watched. A frame in which
+the watcher splits input delivers the modifier change one frame or more later.
+
+## DES-176: A Direct Link Outlasts a Pause in the Network
+
+**Status:** ACCEPTED (PL-2825, 2026-12-29). Builds on DES-169. Replaces DES-173's
+rejection of a longer wait before dropping a remote Display. Code:
+`kernel/connection_timing.py` (`LinkPatience`), `hub/socket_line.py`,
+`hub/dial_writer.py`, `display/connection/client_writer.py`.
+
+**Problem.** The Hub ended a direct (TLS) link to a Display after two unanswered 1 s
+pings. A Wi-Fi pause of 2.5 s was enough, and it closed every terminal and window
+from the other machine. The link to the terminals beside it had only the operating
+system's limits and survived 6 s.
+
+**Decision.** On a direct link, no limit of Lux's that ends it is shorter than the
+operating system's own, which is about 30 s (DES-169). `LinkPatience` holds that
+floor: 31 s for a TLS socket, nothing for any other. A link on one machine keeps
+every limit it had, because silence there means a busy or dead window and never a
+network. An SSH tunnel looks like such a link and gets the short limits.
+
+| On a direct link | Limit |
+|---|---|
+| Pings unanswered, or updates sent and nothing heard | 31 s without an incoming byte |
+| Sending a scene or a menu | 31 s without progress |
+| The Display's replies to a Hub that is not reading | 31 s without progress |
+| A caller's ping or query that cannot be sent yet | 2.5 s, then refused as busy; the link is kept |
+
+A write that lands in the system's buffer says nothing about the far end, so only
+incoming bytes count as life on a direct link. The wait for one starts at the later of
+the last incoming byte and the write of the oldest unanswered frame, and while a write
+is going out only its own limit counts. An update that takes longer than 31 s to send
+is therefore delivered once, not cut off and sent again.
+
+A TLS send reports nothing until all it was given is out. Both ends hand it one
+16 KiB record at a time, so a slow link shows progress and a silent one does not.
+
+An end the operating system declares for want of an answer is recorded as
+unresponsive, never as the Display's own end, so an outage charges no scene
+(DES-085, DES-173). The Hub logs once when a direct link has been quiet for 2.5 s
+with an answer owed, and once when it is heard again.
+
+**Accepted limits.** A remote Display that has really hung is dropped after about
+31 s, not 2 s, and scenes sent meanwhile wait. Stopping the Hub does not wait for it.
+A click made while the link is down is refused and undone unless the Hub is back
+within 6.5 s.
+
+The wait for an answer starts when a frame is in the system's send buffer, not when it
+has crossed the network. Some megabytes on a link slower than about 65 KB/s can take
+longer than 31 s to cross, and then the link is made again and the update sent again.
+A smaller buffer would avoid that and slow every link with a long round trip.
+
+If the Display's machine gives up first and its close reaches the Hub, that is a close
+like any other and counts against the scenes it had not answered (DES-173).
+
+**Rejected.** *A longer limit for every link:* a dead local window would take 31 s to
+notice. *A setting:* no user can know the right number. *No limit of Lux's at all:*
+a Display whose program hangs keeps its kernel answering, so the operating system
+never ends that link.
+
+## DES-177: A Query That Times Out Costs Its Caller, Not the Connection
+
+**Status:** ACCEPTED (PL-2770, operator-ruled 2026-12-29). Replaces one rule of
+DES-102, that a query timeout retires its dial, and that entry's rejected
+alternative (b), a request id on the wire. Amends point 3 of DES-104. Builds on
+DES-163 and DES-176.
+
+**Problem.** A response named only its method, so the Hub could not tell a late
+answer from the next query's. DES-102 ended the dial on a timeout to be safe. A
+screenshot of a covered window, which paints once a second or less on a busy
+machine, then closed the connection every terminal and scene was using.
+
+**Decision.**
+
+- Each query carries a number, `id`, and its response echoes it. Numbers rise for
+  as long as the Hub runs and are drawn under the query lock. Protocol 0.19.
+- A query that times out ends nothing. Its caller gets the timeout. The late
+  response is dropped when it comes.
+- A response numbered for a query the dial never sent is still skew and ends the
+  dial. The Hub keeps the first and last number sent on the dial, not a list.
+- One query is still in flight at a time, so a second screenshot from the same
+  connection means the first was given up on. It takes the first one's place. A
+  screenshot from another connection is refused at once, as before.
+
+A Display that has stopped answering is still dropped by the liveness checks, within
+the same limits (DES-102, DES-176).
+
+**Accepted limits.** `docs/specs/listener_lifecycle.tex` and
+`docs/specs/listener_locks.tex` still model the earlier rule and were not checked
+again. The coverage note of the first says so.
+
+**Rejected.** *A longer wait for a screenshot:* any limit can be passed on a busy
+machine, and the connection would still pay. *Matching by method:* two screenshots
+in a row have the same method.
+
+## DES-178: What a Terminal Prints Can Be Opened With Ctrl+Click
+
+**Status:** ACCEPTED (PL-2769, operator-ruled 2026-12-30). Builds on DES-107,
+DES-155 and DES-168.
+
+**Problem.** Programs and agents print paths and addresses all day. Opening one
+meant selecting it, copying it and typing a command.
+
+**Decision.**
+
+- **The gesture.** Hold Ctrl (Cmd on macOS) to underline the link under the pointer,
+  and click to open it. It works inside programs that take the mouse. A Ctrl+click
+  that is not on a link still reaches the program, and a plain click still selects.
+- **What is a link.** A web address, a link the program marks itself (OSC 8), and
+  text that looks like a path, with or without a line number. Lux underlines a path
+  before it knows whether the file exists; a wrong guess says so in a short message.
+- **A web address** goes from the Display to the desktop's browser, as a web link in
+  a document does. Only `http` and `https` do.
+- **A path** goes to the Hub, whose handler asks Files on the terminal's own machine
+  to open it. A short path starts from the folder of the running program. The window
+  lands in the terminal's Room, at the line when one was given.
+- **A line.** Files takes `path:12`, `path:12:5` and `path:12:`. It sends a code
+  listing with a `start_line`; the Display brings that line into view and paints a
+  band behind it. A formatted document has no lines on screen, so it opens at the
+  heading on or above the line. Protocol 0.20.
+
+The band is the editor's own line marker. It lives with the listing: Back and a
+change of theme keep it, and opening the file without a line, or closing the window,
+ends it.
+
+**Accepted limits.** Inside tmux only full paths work, because Lux sees tmux and not
+the program in it. A path printed over ssh is looked up on the machine that runs the
+terminal. An address a program breaks with its own newline opens its first row only.
+After a Display restart a listing opened at a line returns to that line.
+
+**Rejected.** *A plain click:* it already selects text. *Looking the file up before
+underlining:* every pointer move would ask another process, perhaps on another
+machine. *Colouring the marked line's number too:* the editor offers no colour for
+one number, and painting over it leaked outside the listing.
+
+## DES-179: The Hub and Display Use Direct mTLS Even on One Host
+
+**Status:** ACCEPTED. Amends DES-002, DES-089, DES-090, DES-164, DES-166 and
+DES-169 where they describe Hub–Display transport and trust.
+
+**Context.** Lux is distributed even when its processes run on one host.
+Keeping separate local and remote trust models makes placement change the
+security boundary and leaves two paths to maintain.
+
+**Decision.** The target is the same direct, mutually authenticated TLS path
+from Hub to Display on loopback and across hosts. Co-location does not make
+them one trust boundary. Many processes can use one Hub and a host can run
+many Hubs. One Display can show shells from local and remote Hubs side by
+side. Each Hub dials it for scenes and for a separate terminal stream. Remote
+terminal traffic still goes through the owning Hub, not straight to the
+terminal daemon. The local Hub-to-`luxd-pty` leg may still use Unix IPC.
+
+**Implementation on `main`.** [#916](https://github.com/punt-labs/lux/pull/916)
+provisions loopback mTLS on first install with `lux-trust local`.
+`DisplayTlsSettings.from_args` reads complete explicit flags or environment
+settings first; without those it can load saved enrollment for the daemon's
+role. The legacy Unix path remains for setups without direct TLS configuration.
+An enrolled Hub does not switch to a local socket when its configured Display
+is unreachable. The Display's machine, paired without loopback enrollment,
+holds `display.key` and no `hub.key`; its Hub was never enrolled and uses the
+local socket, because `display.json` there is the Display's listening address.
+
+**Published compatibility.** The pinned published installer documented in
+the [LAN setup guide](docs/setup-lan-ssh.md) still supports SSH forwarding of
+the Display's Unix socket. It is a compatibility path, not part of direct
+enrollment or the target. See DES-180 for the setup distinction.
+
+**Alternative rejected.** Trust the local Hub solely because it shares the
+Display's host. Using mTLS in both cases keeps one target trust model.
+
+## DES-180: One Enrollment Tool for Local and Remote Lux Hosts
+
+**Status:** ACCEPTED. Supersedes DES-169's manual-only certificate setup and
+DES-174's offline-only workflow and exclusion of release integration.
+
+**Decision.** Keep the standalone Go CLI `lux-trust`; defer moving these
+verbs to `lux-admin trust`. New CLI names use the `lux-` prefix.
+The first host can be enrolled automatically with `local`. To add a host,
+start `accept` on the Display host and run `join` on the Hub host, or let
+`accept --ssh` run enrollment over existing SSH access. SSM or a console can
+provide the shell for a manual `join`. The SSH route installs Lux on the
+other host only when explicitly asked with `--install`. Keep the offline
+`init`, `request`, `approve`, and `install` flow as a manual fallback.
+
+SSH and SSM run setup commands; they do not carry ongoing Lux traffic on
+this path. After enrollment the Hub dials the Display directly over mTLS.
+Tailscale, when needed to make the endpoint reachable, is independent of
+enrollment. Keys stay on the machines where they were generated.
+
+**What landed on `main`.** [#904](https://github.com/punt-labs/lux/pull/904)
+integrated Go checks, release assets and installer verification;
+[#916](https://github.com/punt-labs/lux/pull/916) automated loopback enrollment;
+[#917](https://github.com/punt-labs/lux/pull/917) added `accept` and `join`;
+[#924](https://github.com/punt-labs/lux/pull/924) added SSH assistance;
+[#926](https://github.com/punt-labs/lux/pull/926) made enrolled services
+shell-ready; [#928](https://github.com/punt-labs/lux/pull/928) added explicit
+installation during SSH pairing. The Python daemons still enforce mTLS.
+
+**Setup evidence.** Count the user's steps to a working shell on the first
+host, on each added host, and when returning. Keep the scenarios separate:
+
+- **One host:** [published setup guide](docs/setup-one-host.md); the
+  [loopback acceptance test](tests/trust/test_loopback_mtls_acceptance.py)
+  covers first-install mTLS on `main`.
+- **LAN:** [published tunnel and direct enrollment guide](docs/setup-lan-ssh.md);
+  the [direct enrollment test](tests/trust/test_remote_host_acceptance.py)
+  covers reconnect after restart, and the
+  [SSH enrollment test](tests/trust/test_ssh_remote_host_acceptance.py)
+  covers subsequent direct mTLS.
+- **Tailnet:** [SSH and console/SSM setup guide](docs/setup-tailscale.md).
+  These instructions depend on an already reachable private network. The
+  [spike findings](docs/architecture/spikes.md#what-remains-unproven) record
+  what the lab runs did not prove about WAN connectivity.
+
+**Alternatives rejected.** Requiring hand-carried credentials for every
+host, or keeping SSH open to carry the enrolled connection. Keep the manual
+flow for setups where assisted enrollment is not available.
+
+## DES-181: New Daemons, Logical Rooms, and Shared-Service Reachability
+
+**Status:** ACCEPTED. Builds on DES-089 and DES-144 through DES-147.
+
+**Decision.**
+
+- Write new Lux daemons in Go or Rust, not Python. This is not a decision
+  to rewrite existing Python daemons. The Go `lux-trust` executable is an
+  enrollment CLI, not a daemon.
+- Rooms are logical workspaces, not network nodes or trust boundaries. The
+  current Rooms belong to the Display, as recorded in DES-144 through
+  DES-147 and [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
+  [PR #927](https://github.com/punt-labs/lux/pull/927) /
+  [PL-2889](https://linear.app/punt-labs/issue/PL-2889) is a separate future
+  Room-sharing spec; it does not describe current behavior.
+- Do not call a network role a “Seat.” This does not change the Hub's
+  internal `WriteSeat` in `src/punt_lux/hub/display_writer.py`, which
+  controls writers on a link rather than naming a topology role.
+- A required shared service must be reachable by all parties that use it.
+  Choosing a technology is separate from deciding where it runs. The
+  [NATS and JetStream spikes](docs/architecture/network-connectivity-spikes.md#2-nats-leaf-nodes-and-jetstream)
+  do not select either technology as a Lux requirement or settle placement.
+
+**Alternatives not adopted.** Tying Rooms to machines, treating a prototype
+broker as a required dependency, or moving existing daemons solely to follow
+the policy for new ones.
+
+## DES-182: Hubs share Room notes directly after the Display introduces them
+
+**Status:** ACCEPTED direction, 2026-12-31. Room transport (PL-2882).
+Target design; implementation and runtime verification remain pending.
+
+**Jim's decision.** Jim approved direct Hub gossip. He suggested that the
+Display include the list of enrolled Hubs in its responses to each Hub.
+
+**Implementation choice.** Adopt that suggestion for discovery. Each Hub
+instance serves exactly one persistent mesh store through its own private
+opt-in listener. One host can run several such instances, each with a
+distinct store ID, state directory and endpoint. Each pair of Hub instances
+uses one direct, mutually authenticated TLS 1.3 connection, even on the
+same DNS host. The lower store ID dials. Each Hub periodically compares
+its own notes with each peer's copies and supplies missing rows. The
+Display introduces peers; closing it interrupts neither repair nor reads.
+The [Room mesh contract](docs/architecture/target/room-mesh.md) specifies
+consent, identity, recovery, limits and tests. These details are design
+choices, not additional operator rulings.
+
+**Trust and cost.** Participation shares every Room's notes in one layout
+with every participating Hub. The enrolled host vouches for each instance's
+pinned store ID. Each instance enforces local membership. Each pair needs direct
+reachability. A disconnected origin delays repair even when another Hub
+has a copy. A cached roster cannot convey an unseen removal.
+
+**Alternatives.** Display forwarding (DES-107 §5) stops when the Display
+closes. A broker adds another required service. Manual peer lists duplicate
+the Display's enrollment knowledge. Random gossip through intermediaries
+would require verification of third-party authorship and a different test
+for complete repair. Direct comparison costs one link per pair but makes
+each missing origin visible.
+
+**Scope.** Extends DES-090's listener policy only for Room peers. Retains
+DES-089 addressing, DES-164 terminal ownership and DES-179/180 transport
+and enrollment. Builds on DES-181's logical Rooms. Shared placement amends
+the Display-only assumptions of DES-144/147 while retaining DES-145/146
+layout and naming. No new daemon, approval dialog or general operation log.

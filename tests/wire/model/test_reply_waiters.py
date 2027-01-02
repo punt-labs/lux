@@ -21,7 +21,7 @@ from punt_lux.hub.reply_waiters import ReplyOutOfOrderError, ReplyWaiters
 from punt_lux.wire.model import AcceptedMessage, PongMessage, QueryResponse
 from punt_lux.wire.model.ids import SceneId
 
-_STRANGER: Pending[None, QueryResponse] = Pending(None, QueryResponse)
+_STRANGER: Pending[int, QueryResponse] = Pending(1, QueryResponse)
 
 _SOURCE = (
     Path(__file__).resolve().parents[3]
@@ -61,8 +61,8 @@ class _Rig:
             self.waiters.fail_all_locked()
 
 
-def _response() -> QueryResponse:
-    return QueryResponse(method="m")
+def _response(number: int = 1) -> QueryResponse:
+    return QueryResponse(id=number, method="m")
 
 
 class TestThePing:
@@ -91,38 +91,52 @@ class TestThePing:
 
 
 class TestTheQuery:
-    def test_the_next_response_answers_the_query(self) -> None:
+    def test_the_response_echoing_its_number_answers_the_query(self) -> None:
         rig = _Rig()
-        query = rig.waiters.expect_query()
+        query = rig.waiters.expect_query(1)
 
         rig.response(_response())
 
         assert rig.waiters.await_reply(query, 0.0) == _response()
 
-    def test_a_response_with_no_query_in_flight_is_a_skewed_stream(self) -> None:
+    @pytest.mark.parametrize("number", [0, 1])
+    def test_a_response_to_a_query_never_sent_is_a_skewed_stream(
+        self, number: int
+    ) -> None:
         rig = _Rig()
 
-        with pytest.raises(ReplyOutOfOrderError, match="none in flight"):
-            rig.response(_response())
+        with pytest.raises(ReplyOutOfOrderError, match="never sent"):
+            rig.response(_response(number))
+
+    @pytest.mark.parametrize("number", [0, 4, 7])
+    def test_a_number_outside_those_sent_is_a_skewed_stream(self, number: int) -> None:
+        rig = _Rig()
+        rig.waiters.expect_query(5)
+
+        with pytest.raises(ReplyOutOfOrderError, match="never sent"):
+            rig.response(_response(number))
 
     def test_a_second_query_in_flight_is_refused(self) -> None:
         rig = _Rig()
-        rig.waiters.expect_query()
+        rig.waiters.expect_query(1)
 
         with pytest.raises(RuntimeError, match="a query is already in flight"):
-            rig.waiters.expect_query()
+            rig.waiters.expect_query(2)
 
-    def test_an_abandoned_query_keeps_no_late_answer(self) -> None:
+    def test_a_late_answer_is_dropped_and_the_next_query_gets_its_own(self) -> None:
         rig = _Rig()
-        query = rig.waiters.expect_query()
-        rig.waiters.abandon(query)
+        rig.waiters.abandon(rig.waiters.expect_query(1))
+        query = rig.waiters.expect_query(2)
 
-        with pytest.raises(ReplyOutOfOrderError):
-            rig.response(_response())
+        rig.response(_response(1))
+
+        assert rig.waiters.answered(query) is False
+        rig.response(_response(2))
+        assert rig.waiters.await_reply(query, 0.0) == _response(2)
 
     def test_an_answered_ticket_is_reported_until_it_is_taken(self) -> None:
         rig = _Rig()
-        query = rig.waiters.expect_query()
+        query = rig.waiters.expect_query(1)
         rig.response(_response())
 
         assert rig.waiters.answered(query) is True
@@ -172,7 +186,7 @@ class TestTheEnd:
         rig.end.ask_hub()
 
         with pytest.raises(ConnectionClosedError):
-            rig.waiters.expect_query()
+            rig.waiters.expect_query(1)
 
     def test_a_drained_wait_on_an_ending_dial_is_refused(self) -> None:
         rig = _Rig()
@@ -183,7 +197,7 @@ class TestTheEnd:
 
     def test_a_waiting_caller_is_failed_the_moment_the_waiters_fail(self) -> None:
         rig = _Rig()
-        query = rig.waiters.expect_query()
+        query = rig.waiters.expect_query(1)
         outcome: list[BaseException] = []
 
         def wait() -> None:
@@ -205,7 +219,7 @@ _Call = Callable[[_Rig], object]
 # The calls that take the sink's lock themselves.
 _LOCKING: dict[str, _Call] = {
     "expect_pong": lambda rig: rig.waiters.expect_pong(1.0),
-    "expect_query": lambda rig: rig.waiters.expect_query(),
+    "expect_query": lambda rig: rig.waiters.expect_query(1),
     "await_reply": lambda rig: rig.waiters.await_reply(_STRANGER, 0.0),
     "answered": lambda rig: rig.waiters.answered(_STRANGER),
     "abandon": lambda rig: rig.waiters.abandon(_STRANGER),
@@ -215,7 +229,7 @@ _LOCKING: dict[str, _Call] = {
 def _in_flight(rig: _Rig) -> None:
     """A ping, a query and a drained wait, all in flight and all waited on."""
     rig.waiters.expect_pong(1.0)
-    rig.waiters.expect_query()
+    rig.waiters.expect_query(1)
     rig.drained(owed=True)
 
 
@@ -379,7 +393,7 @@ class TestThroughTheSink:
         self, how: str, what: str
     ) -> None:
         sink = ReplySink()
-        pending = sink.expect_query() if what == "query" else sink.expect_pong(1.0)
+        pending = sink.expect_query(1) if what == "query" else sink.expect_pong(1.0)
         outcome: list[BaseException] = []
 
         def wait() -> None:

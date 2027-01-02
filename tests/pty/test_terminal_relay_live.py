@@ -15,12 +15,18 @@ import pytest
 pytest.importorskip("pyghostty")
 
 from punt_lux.hub.hub_composition import HubComposition
+from punt_lux.hub.hub_store_factory import hub_lifecycle
+from punt_lux.hub.service_registry import ServiceKey
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.kernel.local_host import LocalHost
+from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.operations.service_requests import RelayRequest
 from punt_lux.wire.operations.service_results import RelayReply
 from tests.live_luxd import running_luxd, until
+from tests.pty.private_account import private_account
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -58,10 +64,17 @@ def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
     home = Path(tempfile.mkdtemp(prefix="lux-"))
     with running_luxd() as port:
         state = home / ".punt-labs/lux"
-        state.mkdir(parents=True)
+        state.mkdir(mode=0o700, parents=True)
+        TerminalMaintenance.publish(state)
         (state / "hub.port").write_text(str(port))
         path = home / "p.sock"
-        env = {**os.environ, "HOME": str(home)}
+        env = {
+            **os.environ,
+            **private_account(home),
+            "XDG_RUNTIME_DIR": str(home),
+            "LUX_SOCKET": str(home / "display.sock"),
+            "LUX_PTY_SOCKET": str(path),
+        }
         env.pop("LUX_PTY_NO_MENU", None)
         process = subprocess.Popen(
             [sys.executable, "-m", "punt_lux.pty", "--socket", str(path)],
@@ -81,6 +94,13 @@ def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
                     for entry in ops.list_services(scope=_CALLER).services
                 ),
                 timeout=10,
+            )
+            provider = ClientIdentity.terminal_daemon(30, socket=str(path.resolve()))
+            key = ServiceKey("terminal", LocalHost.name())
+            assert dict(hub_lifecycle.services())[key] == provider.connection_id
+            assert (
+                ops.identity_of(scope=Scope.in_process(provider.connection_id))
+                == provider
             )
 
             assert _reply(ops, "ls") == {"sessions": []}

@@ -26,7 +26,7 @@ class TestReadyHandshake:
         with client, display:
             send_message(display, ReadyMessage())
             ready = ReadyHandshake.receive(client, "current-display", 1)
-            assert ready.version == "0.12"
+            assert ready.version == "0.21"
             assert client.fileno() != -1
 
     def test_an_empty_handshake_closes_the_socket(self) -> None:
@@ -75,14 +75,14 @@ class TestTheRefusalNamesTheOlderSide:
     def _refused_version(self, version: object) -> str:
         return self._refusal({"type": "ready", "version": version})
 
-    @pytest.mark.parametrize("version", ["0.9", "0.10", "0.2"])
+    @pytest.mark.parametrize("version", ["0.9", "0.10", "0.2", "0.12"])
     def test_an_older_display_is_the_one_to_restart(self, version: str) -> None:
         assert self._refused_version(version) == (
             f"{_DISPLAY} The Display speaks protocol {version}; "
             f"the Hub speaks {PROTOCOL_VERSION}."
         )
 
-    @pytest.mark.parametrize("version", ["0.13", "0.100", "1.0"])
+    @pytest.mark.parametrize("version", ["0.99", "0.100", "1.0"])
     def test_an_older_hub_is_the_one_to_restart(self, version: str) -> None:
         assert self._refused_version(version) == (
             f"{_HUB} The Display speaks protocol {version}; "

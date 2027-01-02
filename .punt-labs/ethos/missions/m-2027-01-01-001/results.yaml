@@ -1,0 +1,71 @@
+results:
+    - mission: m-2027-01-01-001
+      round: 1
+      created_at: "2027-01-01T02:22:53Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.91
+      files_changed:
+        - path: docs/specs/room_link.tex
+          added: 80
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/mesh/framing.py
+          added: 35
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/mesh/hello.py
+          added: 95
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/__init__.py
+          added: 227
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/admission.py
+          added: 106
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/channel.py
+          added: 110
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/identity.py
+          added: 152
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/runtime.py
+          added: 129
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/session.py
+          added: 127
+          removed: 0
+        - path: tests/hub/mesh/link/check_model.py
+          added: 56
+          removed: 0
+        - path: tests/hub/mesh/link/test_admission.py
+          added: 16
+          removed: 0
+        - path: tests/hub/mesh/link/test_channel.py
+          added: 24
+          removed: 0
+        - path: tests/hub/mesh/link/test_identity.py
+          added: 11
+          removed: 0
+        - path: tests/hub/mesh/link/test_mesh.py
+          added: 268
+          removed: 0
+        - path: tests/hub/mesh/link/test_runtime.py
+          added: 81
+          removed: 0
+        - path: tests/hub/mesh/link/test_session.py
+          added: 75
+          removed: 0
+        - path: tests/hub/mesh/link/test_wire.py
+          added: 34
+          removed: 0
+      evidence:
+        - name: Private TLS 1.3 pair and three-node exchange through RoomMesh on loopback
+          status: pass
+        - name: 'Focused pytest tests/hub/mesh/link including integration: 19 passed; ruff, mypy and pyright passed'
+          status: pass
+        - name: 'Runtime adapter: stop stale sends on withdrawal, rejoin in a fresh session, cancel pending reads on roster removal'
+          status: pass
+        - name: 'Three-node interop with 06310379 roster and 0c2a2ca3 presence: 18 deliveries, six disconnects'
+          status: pass
+        - name: ProB 19 states, 91 transitions; withdrawal and duplicate mutants reached forbidden goals
+          status: pass
+      prose: Link-only scope. Daemon startup and authenticated roster persistence require integration by the leader. Full gates belong to the leader.

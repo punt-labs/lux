@@ -26,7 +26,7 @@ OpErrorCode = Literal[
     "not_found",  # the named scene or resource does not exist
     "fault",  # an engine-side failure: a malformed display reply, unreadable config
     "identification_required",  # the caller must identify before this operation
-    "push_required",  # the caller must hold a listen leg before this operation
+    "push_required",  # nothing can reach the caller: it needs a listen leg or an inbox
     "provider_unavailable",  # no client serves the service on the addressed host
     "provider_lost",  # the serving client's session ended before it answered
 ]

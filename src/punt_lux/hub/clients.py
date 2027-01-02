@@ -10,6 +10,7 @@ import threading
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.display_link import DisplayLink
+from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import hub_display
 from punt_lux.hub.null_dirty_marker import NullDirtyMarker
@@ -18,14 +19,45 @@ from punt_lux.hub.reconnect_signal import ReconnectSignal
 if TYPE_CHECKING:
     from punt_lux.hub.death_queue import DeathQueue
     from punt_lux.hub.dial_ref import DialRef
+    from punt_lux.hub.display_dialer import DisplayDialer
     from punt_lux.hub.display_requests import DisplayRequests
     from punt_lux.hub.display_writer import WriteSeat
+    from punt_lux.hub.handshake_outcome import HandshakeResult
+    from punt_lux.hub.mesh.roster_handoff import RosterSession
     from punt_lux.hub.replicator_ports import DirtyMarker
 
 __all__ = ["ClientRegistry"]
 
 # What luxd calls itself on the one socket connection it holds to the display.
 _DISPLAY_CLIENT_NAME = "lux-mcp"
+
+
+@final
+class _DisplayRoute:
+    """Choose the process dialer without replacing the link's reserved writer."""
+
+    _local: HandshakeConnector
+    _remote: DisplayDialer | None
+    __slots__ = ("_local", "_remote")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._local = HandshakeConnector(
+            name=_DISPLAY_CLIENT_NAME, kind="hub", auto_spawn=False
+        )
+        self._remote = None
+        return self
+
+    def use_remote(self, dialer: DisplayDialer) -> None:
+        self._remote = dialer
+
+    @property
+    def is_remote(self) -> bool:
+        return self._remote is not None
+
+    def dial(self, connect_timeout: float) -> HandshakeResult:
+        remote = self._remote
+        return (self._local if remote is None else remote).dial(connect_timeout)
 
 
 @final
@@ -43,6 +75,7 @@ class ClientRegistry:
     _lock: threading.RLock
     _marker: DirtyMarker
     _reconnects: ReconnectSignal
+    _route: _DisplayRoute
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -50,7 +83,17 @@ class ClientRegistry:
         self._lock = threading.RLock()
         self._marker = NullDirtyMarker()
         self._reconnects = ReconnectSignal()
+        self._route = _DisplayRoute()
         return self
+
+    def use_remote(self, dialer: DisplayDialer) -> None:
+        """Set the Hub's remote scene dialer before starting its workers."""
+        self._route.use_remote(dialer)
+
+    @property
+    def is_remote(self) -> bool:
+        """Return whether the Display link bypasses local socket discovery."""
+        return self._route.is_remote
 
     @property
     def is_connected(self) -> bool:
@@ -60,6 +103,14 @@ class ClientRegistry:
     def attach_replicator(self, marker: DirtyMarker) -> None:
         """Wire the replicator marked dirty after a fresh connect (DES-068)."""
         self._marker = marker
+
+    def announce_mesh(self, session: RosterSession) -> None:
+        """Send the latest consent on the current link without starting a dial."""
+        with self._lock:
+            client = self._client
+        if client is None:
+            raise ConnectionError("Display not connected")
+        client.announce_mesh(session, _DISPLAY_CLIENT_NAME)
 
     # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
     def asks(self, connect_timeout: float | None = None) -> DisplayRequests:
@@ -81,8 +132,8 @@ class ClientRegistry:
         dispatch is wired once, as the client is made.
         """
         if self._client is None:
-            self._client = DisplayLink.to_socket(
-                name=_DISPLAY_CLIENT_NAME, kind="hub", auto_spawn=False
+            self._client = DisplayLink(
+                self._route, connected=hub_display.rooms.connected
             )
             self._client.events.set_fallback_handler(HubInteractionDispatch.dispatch)
         return self._client

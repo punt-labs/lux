@@ -69,6 +69,19 @@ class ClientListing:
             hub_host=self._hub.hostname,
         )
 
+    def delivery(self, connection_id: ConnectionId) -> ClientList:
+        """Read one live connection without enumerating its scenes in other Rooms."""
+        session = self._clients.live_sessions().get(connection_id)
+        if session is None:
+            return ClientList(clients=[])
+        return ClientList(
+            clients=[
+                self._client(
+                    (connection_id, session), time.monotonic(), delivery_only=True
+                )
+            ]
+        )
+
     def named(self, connection_id: ConnectionId) -> NamedSession | None:
         """Read one connection's live session and menu name together, or ``None``."""
         return self._clients.named_sessions().named(connection_id, _UNNAMED)
@@ -79,7 +92,11 @@ class ClientListing:
         return ClientFacts(client, self._hub.hostname)
 
     def _client(
-        self, entry: tuple[ConnectionId, ClientSession], now: float
+        self,
+        entry: tuple[ConnectionId, ClientSession],
+        now: float,
+        *,
+        delivery_only: bool = False,
     ) -> HubClient:
         """Build one session's read shape from the authoritative Hub state.
 
@@ -98,7 +115,9 @@ class ClientListing:
             subscribed_topics=sorted(
                 str(topic) for topic in self._hub.topics_for(connection_id)
             ),
-            owned_scenes=sorted(
+            owned_scenes=[]
+            if delivery_only
+            else sorted(
                 {
                     SceneListing.local_id_of(s)
                     for s, _ in self._display.elements_owned_by(connection_id)

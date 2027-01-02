@@ -1,0 +1,133 @@
+mission_id: m-2026-12-30-009
+status: closed
+type: implement
+created_at: "2026-12-30T15:21:48Z"
+updated_at: "2026-12-30T15:36:56Z"
+closed_at: "2026-12-30T15:36:56Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-30T15:21:48Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2835
+write_set:
+    - src/punt_lux/display/stall_log.py
+    - src/punt_lux/display/thread_usage.py
+    - src/punt_lux/display/frame_timing.py
+    - src/punt_lux/display/frame_turn.py
+    - tests/display/test_stall_log.py
+    - tests/display/test_thread_usage.py
+    - tests/display/test_frame_timing.py
+    - tests/display/test_frame_turn.py
+    - tests/display/test_frame_meter_overhead.py
+success_criteria:
+    - A gap of more than 2 s between two buffer swaps writes exactly one log line when painting resumes, and ordinary or idle-paced frames write none
+    - The line gives the length of the gap and how much of it the render thread spent running, waiting for a processor, and otherwise, plus its major page faults
+    - A figure the platform cannot give is said to be unavailable, never shown as zero
+    - The added cost per frame is measured before and after and is too small to matter against a 16.7 ms frame
+    - Each behaviour has a test that fails without it
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 46107fb18707c214351001303fe81aef
+          round: 1
+          created_at: "2026-12-30T15:32:00Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2835. Worktree: <repo>/.claude/worktrees/slow-query, branch
+    feat/stall-log. cd there first; you start elsewhere. Read in DESIGN.md: DES-173 and DES-176, and
+    tests/test_per_frame_tracing.py.
+
+    PROBLEM, SEEN IN USE. The Lux window sometimes stops painting for 13 to 60 s and nothing in the log says
+    why. The operator wants the cause measured before anything is changed. The suspects are the window's
+    memory being in swap, too many programs wanting the processor, and Lux's own code.
+
+    WHAT IS WANTED. One INFO line per stall, written after the swap that ends it, that lets a reader tell
+    those apart. No behaviour changes, nothing new on screen, no setting.
+
+    WHAT IS KNOWN.
+    - FrameTiming.swapped runs on the render thread after every buffer swap. The idle rate is 30 fps, so a
+      gap over 2 s is never pacing.
+    - A stall can only be explained by the change in the counters across it, so a reading from before it is
+      needed. Reading them at every swap costs every frame. Refresh that reading at most about once a
+      second; the line must then say what span the figures cover, or not claim more than they show.
+    - The figures are those of the render thread, not of the process. On Linux: /proc/thread-self/schedstat
+      gives nanoseconds running and nanoseconds waiting for a processor; resource.getrusage with
+      RUSAGE_THREAD gives major faults. Check these against the running kernel, not from memory. macOS has
+      neither, so look at what the Python standard library offers there and mark the rest unavailable.
+    - What is left after running and waiting is time blocked: on disk for swapped memory, on the graphics
+      driver, or on a lock. Many major faults point to the first. The line gives numbers and does not name
+      a cause it has not measured.
+    - A window the compositor has hidden may also block in the swap. Say in your report whether you could
+      tell that from a stall, and do not guess.
+
+    HOW. Write the failing tests first and save their output. Clock and counters are injected, so no unit
+    test waits. Then prove it on a private window: from the worktree run the demo stack, stop that stack's
+    own Display process with SIGSTOP for 5 s, let it go, and read the line in that stack's log. The script
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/starve_demo.py shows how
+    to find that process safely; signal no other process. If the write set lacks a file you need, submit
+    verdict escalate and name it. First commit within 30 minutes. Write your report to
+    .tmp/report-stall-log.md as your last act.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

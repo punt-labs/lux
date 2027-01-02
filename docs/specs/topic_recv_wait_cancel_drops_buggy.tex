@@ -5,7 +5,7 @@
 % back (a result set on a future whose task was cancelled before it resumed).
 % Violates I1.
 % The negation of the named invariant must be reachable here (see
-% scripts/verify_topic_recv_wait_model.sh).
+% scripts/models/verify_topic_recv_wait_model.sh).
 %
 % A Z specification of the Agent Subscribe inbox's parked waits: what a
 % bounded topic_recv wait owns while it is parked, and what each of publish,
@@ -29,7 +29,7 @@
 % drain_inbox, ensure_writer), operations/pubsub.py (receive).
 %
 % Type-check:  fuzz docs/specs/topic_recv_wait.tex
-% Model-check: scripts/verify_topic_recv_wait_model.sh
+% Model-check: scripts/models/verify_topic_recv_wait_model.sh
 %
 \documentclass[a4paper,10pt]{article}
 \usepackage[margin=1in]{geometry}
@@ -438,7 +438,7 @@ selfLost' = selfLost \land fired' = fired
 
 \begin{verbatim}
   fuzz docs/specs/topic_recv_wait.tex
-  scripts/verify_topic_recv_wait_model.sh
+  scripts/models/verify_topic_recv_wait_model.sh
 \end{verbatim}
 
 \end{document}

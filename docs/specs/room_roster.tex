@@ -1,0 +1,66 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage{fuzz}
+\usepackage[margin=1in]{geometry}
+\begin{document}
+\title{Room introductions: withdrawal and replay}
+\author{Lux}
+\date{}
+\maketitle
+One authenticated store in one layout makes three successive choices:
+join, withdraw, then explicitly rejoin. The Display commits one choice
+at a time. A second Hub remembers the latest complete list it received.
+A missing connection only stops delivery. A delayed declaration or list
+may arrive after a later one. Version zero means no introduction.
+The Display issues a list only when it accepts a newer declaration.
+If registration skips a version, that list cannot be delivered later.
+\begin{zed}
+  LINK ::= online | offline
+\end{zed}
+\begin{schema}{Directory}
+ choice, accepted, cached : 0 \upto 3 \\
+ issued : \power (1 \upto 3) \\
+ link : LINK \\
+ bad : 0 \upto 1
+\end{schema}
+\begin{schema}{Init}
+ Directory'
+\where
+ choice'=0 \land accepted'=0 \land cached'=0 \land link'=online \land bad'=0 \\
+ issued'=\emptyset
+\end{schema}
+\begin{schema}{Choose}
+ \Delta Directory
+\where
+ choice < 3 \land choice'=choice+1 \\
+ issued'=issued \\
+ accepted'=accepted \land cached'=cached \land link'=link \land bad'=bad
+\end{schema}
+\begin{schema}{Reconnect}
+ \Delta Directory \\ l? : LINK
+\where
+ choice'=choice \land accepted'=accepted \land cached'=cached \\
+ link'=l? \land bad'=bad \land issued'=issued
+\end{schema}
+\begin{schema}{Register}
+ \Delta Directory \\ v? : 1 \upto 3
+\where
+ link=online \land v? \leq choice \\
+ accepted' = \IF v? > accepted \THEN v? \ELSE accepted \\
+ issued' = \IF accepted' > accepted \THEN issued \cup \{v?\} \ELSE issued \\
+ choice'=choice \land cached'=cached \land link'=link \\
+ bad'=\IF accepted' < accepted \THEN 1 \ELSE bad
+\end{schema}
+\begin{schema}{Introduce}
+ \Delta Directory \\ v? : 1 \upto 3
+\where
+ link=online \land v? \in issued \land issued'=issued \\
+ cached' = \IF v? > cached \THEN v? \ELSE cached \\
+ choice'=choice \land accepted'=accepted \land link'=link \\
+ bad'=\IF cached' < cached \THEN 1 \ELSE bad
+\end{schema}
+The verifier checks for deadlock, rollback and delivery of unissued lists.
+Replacing either comparison with \verb|v? > 0| permits version one to
+restore access after version two. For the cache fault the Display must
+first accept both registrations in order. The model assumes atomic file
+replacement, an authenticated sender and the correct layout.
+\end{document}

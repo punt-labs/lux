@@ -1,0 +1,41 @@
+results:
+    - mission: m-2026-12-27-046
+      round: 1
+      created_at: "2026-12-28T00:08:41Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/tree.py
+          added: 17
+          removed: 12
+        - path: src/punt_lux/display/renderers/imgui/tree_rows.py
+          added: 32
+          removed: 0
+        - path: tests/render/test_imgui_tree_renderer.py
+          added: 3
+          removed: 1
+        - path: tests/render/test_imgui_tree_rows_touch_real.py
+          added: 225
+          removed: 0
+      evidence:
+        - name: 'new real-ImGui test on unfixed code: 5 failed (every-pixel clicks and arrow), 8 passed (pitch and height pins)'
+          status: pass
+        - name: 'after fix: 13 passed; 90 passed across the seven tree test files'
+          status: pass
+        - name: tests/render, tests/display, tests/files exit 0
+          status: pass
+        - name: make lint type exit 0 (.tmp/gap-lint.log)
+          status: pass
+        - name: screenshots read, Dark and Light, hover, selection, filtered list; a click on the row boundary selected a row
+          status: pass
+        - name: check-oo fails on flow_room.py complexity_excess (in the staged merge, not this change) and on an out-of-date baseline for tree.py and tree_rows.py (.tmp/ratchet.log)
+          status: fail
+      open_questions:
+        - Guide lines between a folder and its children are not visible on the demo stack, before or after this change. Separate theme defect?
+      prose: |
+        RowLook.touching() moves a tree node up by half the item spacing and pads its
+        frame over the spacing (frame_padding flag). Text, row pitch and content
+        height are unchanged. Selectables (flat leaves, filter matches) already
+        touched. The mocked renderer tests stub touching(): no ImGui context.
+        Docs: CHANGELOG needs a Fixed entry; nothing becomes false.

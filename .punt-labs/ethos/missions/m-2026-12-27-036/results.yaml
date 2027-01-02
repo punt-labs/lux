@@ -1,0 +1,141 @@
+results:
+    - mission: m-2026-12-27-036
+      round: 1
+      created_at: "2026-12-27T18:01:51Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: Makefile
+          added: 8
+          removed: 0
+        - path: pyproject.toml
+          added: 23
+          removed: 4
+        - path: packages/punt-lux-files/pyproject.toml
+          added: 18
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/__init__.py
+          added: 21
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_state.py
+          added: 135
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/checkout_view.py
+          added: 51
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/folder_tree.py
+          added: 114
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/git_listing.py
+          added: 84
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/history.py
+          added: 68
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/link_target.py
+          added: 44
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/open_refused.py
+          added: 21
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 166
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/py.typed
+          added: 0
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/screen_text.py
+          added: 24
+          removed: 0
+        - path: tests/files/__init__.py
+          added: 1
+          removed: 0
+        - path: tests/files/conftest.py
+          added: 34
+          removed: 0
+        - path: tests/files/test_browser_state.py
+          added: 82
+          removed: 0
+        - path: tests/files/test_folder_tree.py
+          added: 115
+          removed: 0
+        - path: tests/files/test_history.py
+          added: 45
+          removed: 0
+        - path: tests/files/test_package.py
+          added: 68
+          removed: 0
+        - path: tests/files/test_page.py
+          added: 133
+          removed: 0
+        - path: tests/test_workspace.py
+          added: 16
+          removed: 4
+        - path: tools/run_coverage.py
+          added: 1
+          removed: 1
+        - path: tools/workspace_version.py
+          added: 15
+          removed: 11
+      evidence:
+        - name: 'failing first: tests/files before the package existed, 4 collection errors, ModuleNotFoundError punt_lux_files'
+          status: fail
+        - name: 'failing first: link into a locked folder raised PermissionError'
+          status: fail
+        - name: pytest tests/files tests/test_workspace.py tests/test_headless_closure.py tests/oo_coupling (.tmp/tests.log)
+          status: pass
+        - name: make check-oo check-coupling check-suppressions check-layers lint type (.tmp/gates.log)
+          status: pass
+      open_questions:
+        - 'uv.lock is modified and NOT committed: the installed uv rewrites revision 5 to 3 and changes environment markers. Re-lock with a newer uv; until then a clean checkout of HEAD fails uv sync --locked.'
+        - 'Not checked: release.yml and tools/prove_workspace_wheels.py with a fourth wheel from uv build --all-packages.'
+      prose: |
+        Behaviour choices beyond the design:
+        - A binary file over 16 MB says "too large to show", not "Binary file", because
+          RootedFile has no way to read only the head (kernel is outside the write set).
+        - A git time-out says "Cannot list files: git took too long."
+        - A folder with nothing under it has a trailing slash in its label.
+        - A followed link resolves symlinks, so History holds the real path.
+        - File names that are not UTF-8 are left out of the tree.
+        Still needed later: fill=True on the MarkdownElement built in Page._source, and
+        filter=True on the TreeElement that RepositoryBrowser builds from FolderTree.nodes.
+        Page has no fill for pictures; that is a Display change.
+    - mission: m-2026-12-27-036
+      round: 2
+      created_at: "2026-12-27T18:13:31Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_state.py
+          added: 39
+          removed: 15
+        - path: packages/punt-lux-files/src/punt_lux_files/folder_tree.py
+          added: 11
+          removed: 3
+        - path: packages/punt-lux-files/src/punt_lux_files/git_listing.py
+          added: 2
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/link_target.py
+          added: 20
+          removed: 3
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 9
+          removed: 3
+        - path: tests/files/test_browser_state.py
+          added: 44
+          removed: 1
+        - path: tests/files/test_folder_tree.py
+          added: 76
+          removed: 0
+        - path: tests/files/test_page.py
+          added: 46
+          removed: 2
+      evidence:
+        - name: 'failing first: 14 tests in tests/files failed before the fixes (.tmp/round2-before.log)'
+          status: fail
+        - name: pytest tests/files after the fixes (.tmp/round2-after.log)
+          status: pass
+        - name: make check-oo check-coupling check-suppressions check-layers lint type (.tmp/gates.log)
+          status: pass
