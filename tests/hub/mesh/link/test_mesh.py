@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import socket
 import ssl
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -172,16 +173,23 @@ def test_wrong_peer(tmp_path: Path) -> None:
     async def reject(session: RoomSession) -> None:
         calls.append(session)
 
-    async def probe(context: ssl.SSLContext, hello: RoomHello) -> None:
+    async def probe(
+        context: ssl.SSLContext,
+        hello: RoomHello,
+        *,
+        rejection_errors: tuple[type[OSError], ...] = (),
+    ) -> None:
         reader, writer = await asyncio.open_connection(
             b.host, b.port, ssl=context, server_hostname=b.hostname
         )
         try:
             writer.write(RoomFrame(hello.encode()).encode())
-            assert await reader.read(1) == b""
+            with suppress(*rejection_errors):
+                assert await reader.read(1) == b""
         finally:
             writer.close()
-            await writer.wait_closed()
+            with suppress(*rejection_errors):
+                await writer.wait_closed()
 
     async def run() -> None:
         hub = RoomMesh(b, server, reject)
@@ -196,7 +204,11 @@ def test_wrong_peer(tmp_path: Path) -> None:
             foreign, _ = wrong.load(impostor, outbound=True)
             await probe(foreign, hello)
             context.set_alpn_protocols(["unrelated/1"])
-            await probe(context, hello)
+            await probe(
+                context,
+                hello,
+                rejection_errors=(ConnectionResetError, BrokenPipeError, ssl.SSLError),
+            )
             assert not calls
         finally:
             await hub.close()

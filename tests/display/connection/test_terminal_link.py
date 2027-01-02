@@ -418,10 +418,10 @@ def test_a_spare_that_fails_says_why_and_delays_nothing(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     links = TlsLinks(tmp_path)
-    dead, _ = links.pair()
+    dead, peer = links.pair()
     link, _arrivals = _link()
     link.offer(dead)
-    socket.socket.shutdown(dead, socket.SHUT_RDWR)
+    links.reset_peer(dead, peer)
 
     link.serve()
 
