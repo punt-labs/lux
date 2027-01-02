@@ -106,7 +106,7 @@ class _HubRooms:
 
     def _place_client(self, client: InventoryClient, room: str) -> None:
         shown = self._shown.get(client.key)
-        if not shown or (room and room not in shown):
+        if not shown or room not in shown:
             self._contents[room].add_client(client, owns_frames=bool(shown))
 
     def rows(self) -> tuple[BrowserRoom, ...]:

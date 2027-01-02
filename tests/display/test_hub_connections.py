@@ -49,7 +49,8 @@ def test_unknown_placement_is_never_the_visible_room() -> None:
     ]
     build, review, unplaced = hub.rooms
     assert {item.title for item in review.items} == {"Writer", "Listener"}
-    assert [item.title for item in unplaced.items] == ["No window"]
+    assert sorted(item.title for item in unplaced.items) == ["No window", "Terminal"]
+    assert any("Terminal" in item.detail for item in build.items)
     assert any("Writer" in item.detail for item in build.items)
     assert layout.selected == before and layout.rooms.current is second
     desk.go(1)
