@@ -6,13 +6,16 @@ import os
 import shutil
 import subprocess
 import sys
+from json import loads
 from pathlib import Path
 
 import pytest
 
 from punt_lux.kernel.claude_process import ClaudeProcess
 
-_HOOKS = Path(__file__).resolve().parents[2] / "plugin" / "hooks"
+_PLUGIN = Path(__file__).resolve().parents[2] / "plugin"
+_HOOKS = _PLUGIN / "hooks"
+_PLUGIN_NAME = loads((_PLUGIN / ".claude-plugin" / "plugin.json").read_text())["name"]
 
 
 def test_a_well_formed_value_is_the_connection_id() -> None:
@@ -49,13 +52,13 @@ def test_the_scripts_name_the_first_parent_that_is_not_a_shell() -> None:
     nested = _run("sh", "-c", 'sh "$0"; true', script)
 
     assert direct == nested
-    assert direct.startswith(f"claude-lux-dev.{os.getpid()}.")
+    assert direct.startswith(f"claude-{_PLUGIN_NAME}.{os.getpid()}.")
     ClaudeProcess(direct)
 
 
 def test_the_header_helper_prints_the_header() -> None:
     printed = _run("sh", str(_HOOKS / "lux-headers.sh"))
-    assert printed.startswith(f'{{"{ClaudeProcess.HEADER}": "claude-lux-dev.')
+    assert printed.startswith(f'{{"{ClaudeProcess.HEADER}": "claude-{_PLUGIN_NAME}.')
 
 
 def test_a_one_line_manifest_with_no_final_newline_names_the_plugin(
