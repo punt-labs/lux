@@ -1594,7 +1594,7 @@ wheels = [
 
 [[package]]
 name = "punt-lux"
-version = "0.41.0"
+version = "0.42.0"
 source = { editable = "." }
 dependencies = [
     { name = "authlib" },
@@ -1718,7 +1718,7 @@ docs = [
 
 [[package]]
 name = "punt-lux-client"
-version = "0.41.0"
+version = "0.42.0"
 source = { editable = "packages/punt-lux-client" }
 dependencies = [
     { name = "punt-observe" },
@@ -1737,7 +1737,7 @@ requires-dist = [
 
 [[package]]
 name = "punt-lux-files"
-version = "0.41.0"
+version = "0.42.0"
 source = { editable = "packages/punt-lux-files" }
 dependencies = [
     { name = "punt-lux-client" },
@@ -1752,7 +1752,7 @@ requires-dist = [
 
 [[package]]
 name = "punt-lux-test"
-version = "0.41.0"
+version = "0.42.0"
 source = { editable = "packages/punt-lux-test" }
 dependencies = [
     { name = "punt-lux-client" },
@@ -1797,7 +1797,7 @@ wheels = [
 
 [[package]]
 name = "punt-service"
-version = "0.41.0"
+version = "0.42.0"
 source = { editable = "packages/punt-service" }
 
 [[package]]
