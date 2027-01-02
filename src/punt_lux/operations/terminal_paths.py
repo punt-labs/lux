@@ -88,12 +88,18 @@ class TerminalPathOpening:
 
     def open(self, click: PathClick) -> None:
         """Open what the click names, waiting on the providers it needs."""
+        if not click.current:
+            return
         self._notices.clear(click)
         try:
             # As the element's owner, and from its terminal: Files opens its
             # window in that terminal's Room.
-            scope = Scope.on_behalf_of(self._notices.owner(click)).from_terminal(
-                TerminalOrigin(click.session)
+            scope = (
+                click.bound.scope
+                if click.bound
+                else Scope.on_behalf_of(self._notices.owner(click)).from_terminal(
+                    TerminalOrigin(click.session)
+                )
             )
         except LookupError:
             # Its owner has gone, or the terminal has: the latter shows nothing.
@@ -112,6 +118,8 @@ class TerminalPathOpening:
             path = self._full(click, scope)
         except _NoFolderError as refusal:
             return str(refusal)
+        if not click.current:
+            return ""
         outcome = self._services.open_files(OpenFilesRequest.parse(path), scope=scope)
         if not isinstance(outcome, OpError):
             return ""

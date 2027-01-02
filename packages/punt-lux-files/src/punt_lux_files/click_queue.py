@@ -7,6 +7,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Self, final
 
+from punt_lux.client.window_launch import WindowLaunch
 from punt_lux.kernel.logging_config import failure_details
 from punt_lux.kernel.programmer_error import ProgrammerError
 
@@ -27,7 +28,7 @@ class ClickQueue:
     job waits for its turn.
     """
 
-    _jobs: asyncio.Queue[tuple[Job, asyncio.Future[None]]]
+    _jobs: asyncio.Queue[tuple[Job, asyncio.Future[None], WindowLaunch]]
     __slots__ = ("_jobs",)
 
     def __new__(cls) -> Self:
@@ -39,7 +40,7 @@ class ClickQueue:
     def put(self, job: Job) -> asyncio.Future[None]:
         """Queue ``job``; the future resolves once it has run."""
         done: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-        self._jobs.put_nowait((job, done))
+        self._jobs.put_nowait((job, done, WindowLaunch.current()))
         return done
 
     async def serve(self) -> None:
@@ -49,9 +50,10 @@ class ClickQueue:
             ProgrammerError: a job ran into a bug.
         """
         while True:
-            job, done = await self._jobs.get()
+            job, done, launch = await self._jobs.get()
             try:
-                await job()
+                with launch.serving():
+                    await job()
             except ProgrammerError:
                 raise
             except OpenRefusedError as refusal:  # the asker's answer, no fault

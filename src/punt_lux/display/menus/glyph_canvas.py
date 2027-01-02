@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 from punt_lux.display.menus.open_popup import OpenFrame
 from punt_lux.display.menus.popup_cover import PopupCover
+from punt_lux.display.theme.source_mark import NO_SOURCE, SourceMark
 from punt_lux.display.title_bar_slots import TitleBarSlots
 
 if TYPE_CHECKING:
@@ -31,10 +32,11 @@ class GlyphCanvas:
     frame: OpenFrame
     popup: PopupCover
     slots: TitleBarSlots = field(default_factory=TitleBarSlots)
+    source: SourceMark = NO_SOURCE
 
     @classmethod
     def over(cls, imgui: Any, popup: FrameInfoPopup, frame: Frame) -> Self:
         """Return the canvas of ``frame``'s glyph, with ``popup`` as it stands."""
         key = OpenFrame(frame.frame_id, frame.hub)
         cover = PopupCover(popup.window_id, is_for_frame=popup.is_open_for(key))
-        return cls(imgui, key, cover, TitleBarSlots.of(frame))
+        return cls(imgui, key, cover, TitleBarSlots.of(frame), SourceMark.of(frame))

@@ -27,6 +27,12 @@ class _RecordingFrameOps:
     ended: list[tuple[str, Scope]]
     asked: list[tuple[ShowRequestId, Scope]]
 
+    def list_frames(self, *, scope: Scope) -> OpError:
+        raise AssertionError(scope)
+
+    def inspect_frame(self, frame_id: str, *, scope: Scope) -> OpError:
+        raise AssertionError((frame_id, scope))
+
     def __new__(cls) -> _RecordingFrameOps:
         self = super().__new__(cls)
         self.removed = []

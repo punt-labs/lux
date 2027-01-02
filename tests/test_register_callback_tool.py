@@ -144,6 +144,7 @@ def _isolated_ops(*, listening: bool = True) -> Generator[tuple[Operations, _Rig
         OperationsDeps(
             display,
             _StubReplicator(),
+            rooms="pre_cutover",
             lifecycle=lifecycle,
             clients=clients,
             hub=hub,
@@ -201,7 +202,9 @@ def test_an_identified_session_registers_and_the_menu_shows_its_entry() -> None:
         # The Hub-authoritative bar the display renders: the one Clients menu is
         # appended after any agent menus, with this session under it named for
         # the repository it works in.
-        menus = ops.list_menus().menus
+        listing = ops.list_menus()
+        assert listing.kind == "ok"
+        menus = listing.menus
     assert [menu.label for menu in menus] == ["Projects"]
     client = menus[0].items[0]
     assert isinstance(client, Menu)

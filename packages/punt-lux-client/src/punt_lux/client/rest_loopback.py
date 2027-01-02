@@ -10,7 +10,8 @@ import http.client
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.client.rest_loopback_failure import LoopbackFailure
-from punt_lux.client.rest_transport import HttpResponse
+from punt_lux.client.rest_transport import HttpResponse, HubUnavailableError
+from punt_lux.kernel.hub_paths import HubPaths
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -51,6 +52,17 @@ class LoopbackTransport:
         self._published = published
         self._timeout = timeout
         return self
+
+    @classmethod
+    def published(cls, timeout: float) -> Self:
+        """Follow the port the local Hub publishes across restarts."""
+        paths = HubPaths()
+        port = paths.read_port()
+        if port is None:
+            raise HubUnavailableError(
+                "luxd is not running. Run 'lux hub install' to register the service."
+            )
+        return cls(port, timeout, paths.read_port)
 
     def request(self, call: HttpCall) -> HttpResponse:
         """Send a request to the loopback Hub and read the response."""

@@ -36,6 +36,8 @@ from punt_lux.wire.operations.window import WindowSettings
 
 if TYPE_CHECKING:
     from punt_lux.operations.display_port import DisplayPort
+    from punt_lux.operations.room_requests import RoomAccess
+    from punt_lux.wire.model.scope import Scope
 
 __all__ = ["DisplayControlOperations"]
 
@@ -47,11 +49,13 @@ class DisplayControlOperations:
     """Read and write display-process facts over luxd's one connection."""
 
     _port: DisplayPort
-    __slots__ = ("_port",)
+    _rooms: RoomAccess | None
+    __slots__ = ("_port", "_rooms")
 
-    def __new__(cls, port: DisplayPort) -> Self:
+    def __new__(cls, port: DisplayPort, rooms: RoomAccess | None = None) -> Self:
         self = super().__new__(cls)
         self._port = port
+        self._rooms = rooms
         return self
 
     # -- getters: typed records --------------------------------------------
@@ -80,14 +84,32 @@ class DisplayControlOperations:
         data = self._port.query("get_window_settings", {}).resolve()
         return data if isinstance(data, OpError) else WindowSettings.from_payload(data)
 
-    def screenshot(self) -> Screenshot | OpError:
+    def screenshot(self, scope: Scope | None = None) -> Screenshot | OpError:
         """Capture the display's next painted frame as a PNG.
 
         The display answers this query one frame late, after the swap that paints
         it, so a bounded reply is the frame as presented. The picture itself comes
         back, so a caller on another machine can see it.
         """
-        payload = self._port.query("screenshot", {}).resolve()
+        if self._rooms is None:
+            return self._picture(self._port.query("screenshot", {}).resolve())
+        ticket = self._rooms.begin(scope)
+        if isinstance(ticket, OpError):
+            return ticket
+        # DisplayRequests correlates the numbered query. An older Display may
+        # ignore params and return the desktop; only Room captures carry a label.
+        payload = self._port.query("screenshot", {"room_id": ticket.room}).resolve()
+        if (
+            isinstance(payload, OpError)
+            or not isinstance(payload.get("room_number"), int)
+            or not isinstance(payload.get("room_name"), str)
+        ):
+            ticket.cancel(ticket.request_id)
+            return OpError(code="rejected", reason="Room capture unavailable")
+        return ticket.commit(ticket.request_id, lambda: self._picture(payload))
+
+    @staticmethod
+    def _picture(payload: object) -> Screenshot | OpError:
         if isinstance(payload, OpError):
             return payload
         try:
@@ -134,7 +156,7 @@ class DisplayControlOperations:
             return OpError(code="fault", reason=reason)
         return Ok()
 
-    def list_frames(self) -> FrameStates | OpError:
+    def list_frames(self, scope: Scope | None = None) -> FrameStates | OpError:
         """Return every frame the display holds and where it is showing each one.
 
         The read that makes a closed frame observable from outside the display.
@@ -147,5 +169,28 @@ class DisplayControlOperations:
         Hub has. Here it sits beside :meth:`set_frame_state`, the other
         operation over the same state.
         """
+        rooms = self._rooms
+        if rooms is not None:
+            ticket = rooms.begin(scope)
+            if isinstance(ticket, OpError):
+                return ticket
+            result = self._frames()
+
+            def select() -> FrameStates | OpError:
+                if isinstance(result, OpError) or scope is None:
+                    return OpError(code="rejected", reason="Room frames unavailable")
+                return FrameStates(
+                    frames=[
+                        frame
+                        for frame in result.frames
+                        if rooms.contains(scope, frame.frame_id)
+                        and all(rooms.readable(scope, sid) for sid in frame.scene_ids)
+                    ]
+                )
+
+            return ticket.commit(ticket.request_id, select)
+        return self._frames()
+
+    def _frames(self) -> FrameStates | OpError:
         data = self._port.query("list_scenes", {}).resolve()
         return data if isinstance(data, OpError) else FrameStates.from_payload(data)

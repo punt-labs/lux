@@ -1,0 +1,63 @@
+name: Room capture
+
+on:
+  push:
+    branches: [feat/rooms-capture]
+  pull_request:
+    paths:
+      - src/punt_lux/display/**
+      - packages/**
+      - pyproject.toml
+      - uv.lock
+      - tests/display/**
+      - tests/conftest.py
+      - .github/workflows/room-capture.yml
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also test whether the hosted Mac can create an OpenGL window
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  room-capture:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        # Hosted Macs have refused NSGL pixel formats before the first frame.
+        # Keep the diagnostic opt-in; test.yml runs the headless macOS suites.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.macos && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+      - run: uv sync --locked --no-build --extra display
+      - if: runner.os == 'macOS'
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - if: runner.os == 'macOS'
+        run: make install
+      - if: runner.os == 'macOS'
+        run: make test-e2e
+      - name: Capture from isolated terminal replicas with no Hub or daemon
+        run: uv run --no-sync pytest -m gui tests/display/test_room_capture.py --basetemp="$RUNNER_TEMP/room-proof"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: room-capture-${{ matrix.os }}
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/room-proof/**/*.png
+            ${{ runner.temp }}/room-proof/**/timing.json

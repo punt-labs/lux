@@ -592,6 +592,18 @@ SERVICE_SCENARIOS: tuple[Scenario, ...] = (
         },
     ),
     Scenario(
+        name="board-read-unplaced",
+        tool="board_read",
+        inputs={},
+        setup={"display_running": False, "session_key": "corpus-board-read"},
+    ),
+    Scenario(
+        name="board-append-unplaced",
+        tool="board_append",
+        inputs={"post": {"request_id": "one", "kind": "note", "payload": {}}},
+        setup={"display_running": False, "session_key": "corpus-board-append"},
+    ),
+    Scenario(
         name="files-open-unidentified",
         tool="files_open",
         inputs={"path": "/srv/project/notes.md"},

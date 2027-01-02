@@ -76,6 +76,11 @@ class KeptLayout:
         if self._saved.is_open and not is_dragging:
             self._saved.hold(self._content())
 
+    def save_arrival(self) -> None:
+        """Persist a new inherited assignment without bypassing failed-save backoff."""
+        if self._saved.layout_id:
+            self.save()
+
     def save(self) -> None:
         """Save the arrangement as it stands, as the Display stops."""
         if self._saved.is_open:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import time
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 import anyio
 import uvicorn
+from anyio._backends._asyncio import WorkerThread
 
 from punt_lux.hub.hub_store_factory import hub_display
 from punt_lux.hub.luxd import build_app
@@ -27,7 +29,14 @@ def running_luxd() -> Generator[int]:
     scenes_before = set(hub_display.live_scene_ids())
     config = uvicorn.Config(build_app(), host="127.0.0.1", port=0, log_level="warning")
     server = uvicorn.Server(config)
-    thread = threading.Thread(target=lambda: anyio.run(server.serve), daemon=True)
+    loop: asyncio.AbstractEventLoop | None = None
+
+    async def serve() -> None:
+        nonlocal loop
+        loop = asyncio.get_running_loop()
+        await server.serve()
+
+    thread = threading.Thread(target=lambda: anyio.run(serve), daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + 10
@@ -40,9 +49,23 @@ def running_luxd() -> Generator[int]:
     finally:
         server.should_exit = True
         thread.join(timeout=10)
+        if thread.is_alive():
+            raise RuntimeError("private Hub failed to stop within 10s")
+        _join_workers(loop)
         for scene in set(hub_display.live_scene_ids()) - scenes_before:
             frame = hub_display.frames.presentation_for(scene).frame_id
             hub_display.frames.remove_frame(frame)
+
+
+def _join_workers(loop: asyncio.AbstractEventLoop | None) -> None:
+    # AnyIO signals workers at loop shutdown but does not join them. Only
+    # wait for this server's workers, leaving concurrent test clients alone.
+    deadline = time.monotonic() + 5
+    for worker in threading.enumerate():
+        if isinstance(worker, WorkerThread) and worker.loop is loop:
+            worker.join(timeout=max(0.0, deadline - time.monotonic()))
+            if worker.is_alive():
+                raise RuntimeError("private Hub request worker failed to stop")
 
 
 def http_get(port: int, path: str) -> str:

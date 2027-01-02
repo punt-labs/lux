@@ -23,16 +23,15 @@ from punt_lux.display.point_size import PointSize
 from punt_lux.hub import hub, hub_display, hub_lifecycle
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
-from punt_lux.hub.inbox import bind_inbox, drop_session, ensure_writer, inbox_depth_for
-from punt_lux.kernel.client_host import UNOBSERVED
+from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.display_port import DisplayPort
 from punt_lux.operations.ports import HubPorts
 from punt_lux.operations.pubsub import PubSubOperations
+from punt_lux.operations.room_requests import RoomAccess
 from punt_lux.operations.scene_deps import SceneOperationsDeps
 from punt_lux.operations.scenes import SceneOperations
 from punt_lux.tools import write_tools
-from punt_lux.tools.server import bind_session
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements import DrawElement
 from punt_lux.wire.model.ids import ElementId, SceneId
@@ -44,6 +43,7 @@ from punt_lux.wire.operations import OpError, RenderRequest
 from punt_lux.wire.operations.pubsub import BusEvent, Received
 from punt_lux.wire.operations.recv_wait import RecvWait
 from punt_lux.wire.operations.scene_results import SceneShown
+from tests.placed_caller import placed_caller
 
 _NAME = "scene-three-in-a-row"
 _SKILL = Path(__file__).parents[2] / "plugin" / "skills" / _NAME / "SKILL.md"
@@ -101,14 +101,16 @@ class _Game:
             inbox_depth=inbox_depth_for,
             display_port=cast("DisplayPort", object()),
         )
-        self._bus = PubSubOperations(hub, hub_lifecycle, ports)
+        rooms = RoomAccess(hub_display, hub_display.rooms)
+        self._bus = PubSubOperations(hub, hub_lifecycle, ports, rooms)
         self._scenes = SceneOperations(
-            SceneOperationsDeps(hub_display, _Marker(), hub_element_factory, hub)
+            SceneOperationsDeps(hub_display, _Marker(), hub_element_factory, hub), rooms
         )
         return self
 
     def open(self, call: dict[str, object]) -> None:
-        self._bus.subscribe(_TOPIC, scope=self._scope)
+        subscribed = self._bus.subscribe(_TOPIC, scope=self._scope)
+        assert not isinstance(subscribed, OpError), subscribed
         request = RenderRequest.parse(
             {
                 "scene_id": call["scene_id"],
@@ -133,11 +135,7 @@ class _Game:
     def update(self, call: dict[str, object]) -> None:
         """Send the call through the ``scene_update`` tool, as this session."""
         patches = cast("list[dict[str, Any]]", call["patches"])
-        binding = bind_session(str(self._scope.connection_id), UNOBSERVED)
-        try:
-            write_tools.update(_SCENE, patches)
-        finally:
-            binding.release()
+        write_tools.update(_SCENE, patches)
 
     def element(self, element_id: str) -> DrawElement:
         element = hub_display.resolve(self._scene(), ElementId(element_id))
@@ -205,13 +203,13 @@ def skill() -> str:
 
 @pytest.fixture
 def game(skill: str) -> Iterator[_Game]:
-    connection = ConnectionId("anchor-three-in-a-row")
-    playing = _Game(Scope.in_process(connection))
-    playing.open(_block(skill, "Open the board"))
-    yield playing
-    playing.close()
-    hub.on_disconnect(connection)
-    drop_session(connection)
+    with placed_caller("anchor-three-in-a-row") as key:
+        playing = _Game(Scope.in_process(ConnectionId(key)))
+        playing.open(_block(skill, "Open the board"))
+        try:
+            yield playing
+        finally:
+            playing.close()
 
 
 def test_a_click_shows_the_x_at_once_and_reaches_the_agent(game: _Game) -> None:

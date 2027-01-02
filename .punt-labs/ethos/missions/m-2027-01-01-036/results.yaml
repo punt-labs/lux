@@ -1,0 +1,49 @@
+results:
+    - mission: m-2027-01-01-036
+      round: 1
+      created_at: "2027-01-01T02:46:26Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: src/punt_lux/hub/cross_host_link.py
+          added: 24
+          removed: 3
+        - path: src/punt_lux/hub/hub_command.py
+          added: 1
+          removed: 8
+        - path: src/punt_lux/hub/mesh/dispatch.py
+          added: 213
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/identity.py
+          added: 15
+          removed: 0
+        - path: src/punt_lux/hub/mesh/link/runtime.py
+          added: 17
+          removed: 1
+        - path: src/punt_lux/hub/mesh/mesh_admin.py
+          added: 59
+          removed: 6
+        - path: src/punt_lux/hub/mesh/mesh_control.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/trust/display_tls_credentials.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/trust/display_tls_settings.py
+          added: 5
+          removed: 0
+        - path: tests/hub/mesh/link/test_runtime.py
+          added: 2
+          removed: 0
+        - path: tests/hub/mesh/test_production.py
+          added: 169
+          removed: 0
+      evidence:
+        - name: First commit 1550deb2, imported link and presence sources plus tests. 58 tests passed.
+          status: pass
+        - name: 119 focused tests passed, including three private Hub processes, two same-name hosts, CLI, authenticated introductions, rotation and offline restart.
+          status: pass
+        - name: Focused Ruff, mypy and Pyright passed. Normal commit hooks and regenerated ratchets.
+          status: pass
+      prose: Integration at b669899b. The dispatch test has its own accounting under m-2027-01-01-045. Board and placement implementations are supplied by the integration caller through MeshDispatch. No push or merge.

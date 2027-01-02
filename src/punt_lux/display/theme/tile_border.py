@@ -8,11 +8,13 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from punt_lux.display.theme.look_dot import LookDot
 from punt_lux.display.theme.scale import Scale
+from punt_lux.display.theme.source_mark import NO_SOURCE, SourceMark
 from punt_lux.display.theme.tile_name import TileName
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
+    from punt_lux.display.replica.frame import Frame
     from punt_lux.display.theme.lux_theme import LuxTheme
 
 __all__ = ["TileBorder"]
@@ -105,14 +107,18 @@ class TileBorder:
         finally:
             imgui.pop_clip_rect()
 
-    def paint_name(self, title: str) -> None:
+    def paint_frame_name(self, title: str, frame: Frame) -> None:
+        """Set the name and its current attribution into the same border."""
+        self.paint_name(title, SourceMark.of(frame))
+
+    def paint_name(self, title: str, source: SourceMark = NO_SOURCE) -> None:
         """Set ``title`` into the top border line. Call inside the tile's window."""
         TileName(
             self._imgui,
             self._theme,
             is_selected=self._is_selected,
             is_marked=self._is_marked,
-        ).paint(title)
+        ).paint(title, source)
 
     def paint_dot(self) -> None:
         """Break the border before the name and dot it. Call inside the tile."""

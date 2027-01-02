@@ -11,7 +11,11 @@ from punt_lux.commands import Ctx as CommandCtx
 from punt_lux.commands.files_open import files_open
 from punt_lux.rest.identity import CallerIdentity, OwningScope
 from punt_lux.wire.operations.files_requests import OpenFilesRequest
-from punt_lux.wire.operations.files_results import FilesOpened
+from punt_lux.wire.operations.files_results import (
+    FilesCheckouts,
+    FilesOpened,
+    FilesScenes,
+)
 
 if TYPE_CHECKING:
     from punt_lux.operations import Operations
@@ -38,6 +42,8 @@ class FilesRoutes:
         router.add_api_route(
             "/files/open", self.open_files, methods=["POST"], name="open_files"
         )
+        router.add_api_route("/files/scenes", self.files_scenes, methods=["GET"])
+        router.add_api_route("/files/checkouts", self.files_checkouts, methods=["GET"])
         self._router = router
         return self
 
@@ -45,6 +51,14 @@ class FilesRoutes:
     def router(self) -> APIRouter:
         """The router to mount on the app."""
         return self._router
+
+    def files_scenes(self, scope: OwningScope) -> FilesScenes:
+        """Read just the registered provider's own IDs."""
+        return self._errors.respond(self._ops.files_scenes(scope=scope))
+
+    def files_checkouts(self, scope: OwningScope) -> FilesCheckouts:
+        """Read only locally enabled checkout roots."""
+        return self._errors.respond(self._ops.files_checkouts(scope=scope))
 
     def open_files(
         self,

@@ -11,9 +11,9 @@ from punt_lux.display.float_windows import FloatWindows
 from punt_lux.display.kept_layout import KeptLayout
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
+from punt_lux.display.room_capture import RoomCapture
 from punt_lux.display.tile_names import TileNames
-from punt_lux.display.tiling.tile_layout import TileLayout
-from punt_lux.display.window_placement import WindowPlacement
+from punt_lux.display.window_placement import TileTitles, WindowPlacement
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -24,11 +24,15 @@ if TYPE_CHECKING:
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.settings import Choice
     from punt_lux.display.settings.rooms_file import RoomsFile
+    from punt_lux.display.settings.split_positions import SplitPositions
+    from punt_lux.display.terminal.remote_pools import RemotePools
     from punt_lux.display.theme.lux_theme import LuxTheme
     from punt_lux.display.tiling.name_editing import NameEditing
     from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
+    from punt_lux.display.tiling.tile_layout import TileLayout
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+    from punt_lux.wire.model.geometry import Rect
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -78,7 +82,7 @@ class TiledFrames:
     ) -> Self:
         """Build the layout over ``scenes``; ``emit`` queues a frame end for the Hub."""
         self = super().__new__(cls)
-        self._layout = TileLayout(ReplicaFramePort(scenes, emit), tiling=tiling)
+        self._layout = ReplicaFramePort(scenes, emit, self._save_arrival).layout(tiling)
         self._driver = LayoutDriver(self._layout)
         self._names = TileNames(self._layout)
         self._scenes = scenes
@@ -90,6 +94,15 @@ class TiledFrames:
         self._tile_pending = False
         self._dock = DockBar(scenes, self._layout.unlooked)
         return self
+
+    def _save_arrival(self) -> None:
+        self._kept.save_arrival()
+
+    def room_projection(self, ptys: RemotePools, splits: SplitPositions) -> RoomCapture:
+        """Build the read-only view of this layout used at swap time."""
+        return RoomCapture(
+            self._layout, self._floats, self._stack, self._scenes, ptys, splits
+        )
 
     def keep(
         self,
@@ -212,20 +225,10 @@ class TiledFrames:
         # The viewport's work area is what the menu bar leaves.
         viewport = imgui.get_main_viewport()
         bounds = self._dock.area_above(viewport)
-        keys = [f.key for f in frames]
-        docked = [f.key for f in self._scenes.docked_frames()]
-        closed = self._scenes.take_closed()
         self._floats.fit(bounds)
         self._fits.note_font(bounds.y)
-        successions = self._scenes.departure.sweep.take_successions()
-        self._layout.sync(keys, bounds, docked, closed, successions)
-        for asked in self._scenes.take_asked():
-            self._layout.ask_for_a_look(asked)
-        for gone in closed:
-            self._floats.forget(gone)
-            self._fits.forget(gone)
-        for off_screen in (*closed, *docked):
-            self._stack.forget(off_screen)
+        frames = self._sync(frames, bounds)
+        keys = [f.key for f in frames]
         self._forget_departed(frames)
         if self._tile_pending:
             self._tile_pending = False
@@ -243,8 +246,9 @@ class TiledFrames:
             free=self._fits.free_window(viewport.work_size, bounds),
             placements=placements,
             frames=frames,
-            shows_names=shows_names,
-            renaming=self.editing.terminal.frame,
+            titles=TileTitles(
+                visible=shows_names, renaming=self.editing.terminal.frame
+            ),
             theme=theme,
             focus_target=self._driver.focus_for(imgui, panel_held=panel_held),
             selected=self._layout.selected,
@@ -252,6 +256,26 @@ class TiledFrames:
             revealed=quiet | self._layout.take_revealed(),
             unlooked=frozenset(self._layout.unlooked),
         )
+
+    def _sync(self, frames: Sequence[Frame], bounds: Rect) -> Sequence[Frame]:
+        """Include returning reports in this paint and preserve their float levels."""
+        closed = self._scenes.take_closed()
+        restored = self._layout.sync(
+            [f.key for f in frames],
+            bounds,
+            [f.key for f in self._scenes.docked_frames()],
+            closed,
+            self._scenes.departure.sweep.take_successions(),
+        )
+        for asked in self._scenes.take_asked():
+            self._layout.ask_for_a_look(asked)
+        for gone in closed:
+            self._floats.forget(gone)
+            self._fits.forget(gone)
+            self._stack.forget(gone)
+        for frame in self._scenes.docked_frames():
+            self._stack.forget(frame.key)
+        return self._scenes.on_screen_frames() if restored else frames
 
     def _forget_departed(self, frames: Sequence[Frame]) -> None:
         """Forget what a frame that is gone left behind; a docked frame is not gone.

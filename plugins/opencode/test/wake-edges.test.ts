@@ -69,10 +69,11 @@ async function fixture(t: TestContext, key: string | null = 'owner') {
       async close() {
         notices.close()
       },
-      async call(name, _, cancel) {
+      async call(name, args, cancel) {
         if (name !== 'session_ls') {
           return { content: [] }
         }
+        assert.deepEqual(args, { own_only: true })
         reads.push(cancel)
         await state.beforeReply()
         return {

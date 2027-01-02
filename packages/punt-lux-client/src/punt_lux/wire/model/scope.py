@@ -12,7 +12,14 @@ from punt_lux.wire.model.terminal_origin import TerminalOrigin
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-__all__ = ["Provenance", "Scope"]
+    from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.frame_generation import FrameGeneration
+    from punt_lux.wire.model.ids import ElementId, SceneId
+    from punt_lux.wire.model.messages.end_notices import OwedEnd
+
+__all__ = ["ClickedWindow", "Provenance", "Scope"]
+
+_NO_ORIGIN = TerminalOrigin.none()
 
 # Where a scope came from, which settles both what host it carries and whether
 # acting under it is the connection reaching the Hub. ``observed``: a transport
@@ -21,6 +28,18 @@ __all__ = ["Provenance", "Scope"]
 # the key a remote client names its own requests under; the Hub reads the real
 # scope from the transport.
 Provenance = Literal["observed", "in_process", "on_behalf_of", "client_side"]
+
+
+@dataclass(frozen=True, slots=True)
+class ClickedWindow:
+    """Hub-only context for an action originating in a placed terminal."""
+
+    frame: str
+    generation: FrameGeneration
+    scene: SceneId
+    element: ElementId
+    room: str
+    revision: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +63,62 @@ class Scope:
     socket_pair: tuple[int, str, int] | None = field(
         default=None, compare=False, repr=False
     )
+    launch: str = field(compare=False, repr=False, default="")
+    window_keys: tuple[str, ...] = field(compare=False, repr=False, default=())
+    files_session: str = field(compare=False, repr=False, default="")
+    clicked: ClickedWindow | None = field(compare=False, repr=False, default=None)
+    provider_room: str = field(compare=False, repr=False, default="")
+    _requester_origin: TerminalOrigin = field(
+        compare=False, repr=False, default=_NO_ORIGIN
+    )
+    reader_identity: ClientIdentity | None = field(
+        compare=False, repr=False, default=None
+    )
+    owner_end: OwedEnd | None = field(compare=False, repr=False, default=None)
+
+    def ending(self, notice: OwedEnd) -> Self:
+        """Restrict cleanup to one owner-local frame and its exact generation."""
+        return replace(self, owner_end=notice)
+
+    @classmethod
+    def reader(cls, identity: ClientIdentity, host: ClientHost) -> Self:
+        """Keep a REST read declaration separate from a registered owner."""
+        contact = cls.observed(identity.connection_id, host)
+        return replace(contact, reader_identity=identity)
+
+    def at_window(self, clicked: ClickedWindow) -> Self:
+        """Carry an internal action without turning it into client contact."""
+        return replace(self, clicked=clicked)
+
+    def for_provider(
+        self, room: str, *, requester_origin: TerminalOrigin = _NO_ORIGIN
+    ) -> Self:
+        """Keep the requester's attribution separate from the listener's identity."""
+        return replace(
+            self,
+            origin=_NO_ORIGIN,
+            provider_room=room,
+            _requester_origin=requester_origin,
+        )
+
+    @property
+    def frame_origin(self) -> TerminalOrigin:
+        """Only the Hub's permit can name a terminal for a Files window."""
+        if self.provider_room or self.files_session:
+            return self._requester_origin
+        return self.origin
+
+    def from_provider(self, token: str) -> Self:
+        """Carry proof of the particular listener serving the Files request."""
+        return replace(self, files_session=token)
+
+    def with_window_keys(self, keys: str) -> Self:
+        """Keep window credentials separate from Room identity and launch requests."""
+        return replace(self, window_keys=tuple(keys.split(",")) if keys else ())
+
+    def from_click(self, launch: str) -> Self:
+        """Carry an opaque reference to a Hub-side click, never a destination."""
+        return replace(self, launch=launch)
 
     def __post_init__(self) -> None:
         if self.provenance not in get_args(Provenance):

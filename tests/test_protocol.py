@@ -1618,6 +1618,8 @@ class TestMessageRegistry:
             "theme",
             "connect",
             "hub_manifest",
+            "mesh_roster",
+            "mesh_refused",
             "query_request",
             "query_response",
             "ready",

@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.scene_writer import HubSceneWriter
+from punt_lux.hub.window_rights import WindowRights
 from punt_lux.operations.composition_boundary import CompositionBoundary
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.ids import SceneId
@@ -58,7 +59,12 @@ class SceneClearer:
         target = self._compose(owner.connection_id, scene_id)
         if isinstance(target, OpError):
             return target
-        touched = HubSceneWriter(self._display).clear(owner, target)
+        with self._display.write_lock():
+            if owner.files_session or self._display.files.scenes(owner.connection_id):
+                return OpError(code="rejected", reason="Use Files frame removal")
+            if not WindowRights(self._display, owner).clear(target):
+                return OpError(code="not_found", reason="Window unavailable")
+            touched = HubSceneWriter(self._display).clear(owner, target)
         if target is not None and scene_id is not None and not touched:
             return self._scoped_miss(target, scene_id)
         for emptied in touched:

@@ -6,17 +6,21 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.tiling.absent_places import AbsentPlaces
+from punt_lux.display.tiling.frame_port import PlacementSink
 from punt_lux.display.tiling.layout_snapshot import AbsentPlace, LayoutSnapshot
 from punt_lux.display.tiling.place_key import PlaceKey
+from punt_lux.wire.model.publication_id import is_publication
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Container, Sequence
 
     from punt_lux.display.tiling.floating_frames import FloatingFrames
     from punt_lux.display.tiling.focus_ring import FocusRing
+    from punt_lux.display.tiling.frame_port import FramePort
     from punt_lux.display.tiling.layout_snapshot import PlaceKind, SavedRoom
     from punt_lux.display.tiling.room import Room
     from punt_lux.display.tiling.rooms import Rooms
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["PlaceMemory"]
@@ -37,6 +41,7 @@ class PlaceMemory:
     _docked: tuple[HubScopedKey, ...]  # in the dock at the last pass
     _homes: dict[PlaceKey, str]
     _manual: set[PlaceKey]
+    _generations: dict[PlaceKey, FrameGeneration]
     _confirmed: Callable[[PlaceKey, tuple[str, bool, bool]], str]
     _dock_order: list[PlaceKey]  # docked frames, here or away, left to right
     # By Room id, the absent frame that takes the selection when it returns.
@@ -48,6 +53,7 @@ class PlaceMemory:
         "_dock_order",
         "_docked",
         "_floats",
+        "_generations",
         "_homes",
         "_manual",
         "_ring",
@@ -63,6 +69,7 @@ class PlaceMemory:
         self._docked = ()
         self._homes = {}
         self._manual = set()
+        self._generations = {}
         self._confirmed = lambda _key, _assignment: ""
         self._dock_order = []
         self._awaited = {}
@@ -71,6 +78,60 @@ class PlaceMemory:
     def holds(self, frame: HubScopedKey) -> bool:
         """Return whether a place is kept for ``frame``."""
         return PlaceKey.of(frame) in self._absent
+
+    def returning(self, frame: HubScopedKey, port: FramePort) -> bool:
+        """Reject saved placement for a later showing from the same Hub boot."""
+        # A report ID already names a single durable publication across boots.
+        if is_publication(frame.local) or not isinstance(port, PlacementSink):
+            return self.holds(frame)
+        generation = port.generation(frame)
+        place = PlaceKey.of(frame)
+        previous = self._generations.get(place)
+        if previous and generation.supersedes(previous):
+            self.forget(frame)
+        self._generations[place] = generation
+        return self.holds(frame)
+
+    def destination(
+        self, frame: HubScopedKey, port: FramePort, *, undocked: bool
+    ) -> Room | None:
+        """Use the current Room for a user undock, or the Hub's initial choice."""
+        if undocked:
+            self.moved(frame)
+            return self._rooms.current
+        if isinstance(port, PlacementSink):
+            ident = port.initial_room(frame)
+            if ident is not None:
+                return next((r for r in self._rooms.all() if r.id == ident), None)
+        return self._rooms.beside(port.origin_hosts(frame))
+
+    def split_dock(
+        self, docked: Sequence[HubScopedKey], previous: frozenset[HubScopedKey]
+    ) -> tuple[Sequence[HubScopedKey], tuple[HubScopedKey, ...]]:
+        """Separate reports born docked from frames the user just minimized."""
+        if not docked or previous == frozenset(docked):
+            return docked, ()
+        departed = {PlaceKey.of(f) for f in previous.difference(docked)}
+        returning: list[HubScopedKey] = []
+        kept: list[HubScopedKey] = []
+        for frame in docked:
+            if self.holds(frame) or PlaceKey.of(frame) in departed:
+                returning.append(frame)
+            else:
+                kept.append(frame)
+        return kept, tuple(returning)
+
+    def reconcile(self, returning: tuple[HubScopedKey, ...], port: FramePort) -> bool:
+        """Restore visibility before publishing assignments to each Hub."""
+        if not isinstance(port, PlacementSink):
+            return False
+        restored = False
+        for frame in returning:
+            if frame in self._rooms:
+                port.restore(frame)
+                restored = True
+        port.reconcile(self)
+        return restored
 
     def minimize(self, frame: HubScopedKey) -> None:
         """Remember a panel's assignment before it leaves the visible tiles."""
@@ -167,6 +228,8 @@ class PlaceMemory:
         """Give up everything kept for a closed frame."""
         place = PlaceKey.of(frame)
         self._homes.pop(place, None)
+        self._docked = tuple(f for f in self._docked if f != frame)
+        self._floats.forget_shelved(frame)
         self._manual.discard(place)
         self._absent.drop(place)
         self._hold_rooms()
@@ -218,6 +281,8 @@ class PlaceMemory:
 
     def _saved_place(self, absent: AbsentPlace) -> AbsentPlace:
         """Give a docked place its position among the dock's places now."""
+        if generation := self._generations.get(absent.place):
+            absent = replace(absent, generation=generation)
         if absent.place in self._manual:
             absent = replace(absent, user_placed=True)
         if absent.kind != "docked" or absent.place not in self._dock_order:
@@ -237,6 +302,8 @@ class PlaceMemory:
         )
         self._dock_order = [p.place for p in docked]
         for place in saved.places:
+            if place.generation.boot:
+                self._generations[place.place] = place.generation
             if place.user_placed:
                 self._manual.add(place.place)
             self._keep(place)
@@ -257,6 +324,7 @@ class PlaceMemory:
 
     def _give_up(self, place: PlaceKey) -> None:
         """Take ``place`` out of the trees, the dock and the Rooms' selections."""
+        self._generations.pop(place, None)
         for room in self._rooms.all():
             room.area.give_up(place)
             if self._awaited.get(room.id) == place:

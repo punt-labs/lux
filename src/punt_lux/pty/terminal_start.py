@@ -6,6 +6,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.client.window_launch import WindowLaunch
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.pty.daemon_exchange import SessionRefusedError
 from punt_lux.pty.refusal_frame import RefusalFrame
@@ -25,11 +26,13 @@ class TerminalStart:
     """
 
     _daemon: DaemonExchange
+    _clients: TerminalClients
     _refusal: RefusalFrame
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._daemon, self._refusal = daemon, RefusalFrame(clients)
+        self._clients = clients
         return self
 
     async def start(self, launcher: str, label: str = "") -> None:
@@ -41,7 +44,11 @@ class TerminalStart:
                 launcher is gone) or answered nonsense.
         """
         try:
-            await self._ask(launcher)
+            if WindowLaunch.current():
+                with self._clients.launches.starting():
+                    self._clients.launches.started(await self._ask(launcher))
+            else:
+                await self._ask(launcher)
         except (OSError, SessionRefusedError) as failure:
             try:
                 described = label or (
@@ -52,10 +59,11 @@ class TerminalStart:
                 logger.warning("Failure not shown: %s", PeerText(str(error)).logged())
             raise failure
 
-    async def _ask(self, launcher: str) -> None:
+    async def _ask(self, launcher: str) -> str:
         request = NewRequest(2, launcher=launcher)
         reply = await asyncio.to_thread(self._daemon.ask, request)
         session = reply.result.get("session")
         if not isinstance(session, str) or not session:
             raise SessionRefusedError("luxd-pty answered new without a session")
         logger.info("Terminal %s started", session)
+        return session

@@ -72,6 +72,10 @@ class RemotePools:
         """Return the watch for keys that no terminal could take."""
         return self._pauses.keys
 
+    def existing(self, terminal: HubScopedKey) -> RemoteSession:
+        """Read a prepared terminal without starting a pool or connection."""
+        return self._pools[terminal.hub].existing(terminal.local)
+
     def get(self, terminal: HubScopedKey) -> RemoteSession:
         return self.of(terminal.hub).get(terminal.local)
 

@@ -7,10 +7,12 @@ import tempfile
 import threading
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
 from punt_lux.hub.display_link import DisplayLink
+from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model import (
     AcceptedMessage,
@@ -24,7 +26,9 @@ from punt_lux.wire.model import (
     send_message,
 )
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from punt_lux.wire.operations import ClientList, MenuList, OpError
 from tests.link_access import shown
+from tests.placed_caller import placed_caller
 
 # ---------------------------------------------------------------------------
 # Protocol round-trip tests
@@ -474,61 +478,95 @@ class TestTier1DisplayTools:
 
 
 class TestTier1ClientMenuTools:
-    """Test Tier 1 client and menu domain MCP tools."""
+    """The Hub keeps its inventory even when residents cannot enumerate it."""
 
-    def test_list_clients_reads_the_hub_not_the_display(self) -> None:
-        # list_clients now answers from the Hub session registry, so a down
-        # display does not make it fail — it returns the (possibly empty) list.
-        from unittest.mock import patch
-
+    def test_only_the_placed_callers_own_delivery_state_is_available(self) -> None:
         from punt_lux.tools import list_clients
-        from punt_lux.wire.operations import ClientList
+        from tests.placed_caller import unplaced_caller
 
+        with unplaced_caller():
+            assert isinstance(list_clients(own_only=True), OpError)
+        with placed_caller("other"), placed_caller("reader"):
+            result = list_clients(own_only=True)
+            assert isinstance(result, ClientList)
+            assert [row.connection_id for row in result.clients] == ["reader"]
+            assert result.clients[0].owned_scenes == []
+            assert isinstance(list_clients(), OpError)
+
+    @placed_caller()
+    def test_global_clients_stay_on_the_hub(self) -> None:
+        from punt_lux.hub import hub, hub_clients, hub_display
+        from punt_lux.operations.client_listing import ClientListing
+        from punt_lux.tools import list_clients
+
+        listing = ClientListing(
+            hub_display, hub_clients, hub, HubComposition.ports().inbox_depth
+        )
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_clients()
-        assert isinstance(result, ClientList)
+            result = listing.read()
+            assert isinstance(result, ClientList)
+            assert result.clients
+            assert list_clients() == OpError(
+                code="rejected", reason="Global inventory unavailable"
+            )
 
-    def test_list_menus_reads_the_hub_not_the_display(self) -> None:
-        # list_menus now answers from the Hub menu registry, so a down display
-        # does not make it fail — it returns the (possibly empty) menu bar.
-        from unittest.mock import patch
-
+    @placed_caller()
+    def test_global_menus_stay_on_the_hub(self) -> None:
+        from punt_lux.hub import hub_clients, hub_display, hub_lifecycle
+        from punt_lux.hub.replicator_instance import (
+            hub_callback_menus,
+            hub_menu_registry,
+            hub_replicator,
+        )
+        from punt_lux.operations.menu_arming_deps import MenuArmingDeps
+        from punt_lux.operations.menus import MenuOperations, MenuOperationsDeps
         from punt_lux.tools import list_menus
-        from punt_lux.wire.operations import MenuList
 
+        arming = MenuArmingDeps(
+            hub_lifecycle, hub_clients, HubComposition.ports().ensure_writer
+        )
+        menus = MenuOperations(
+            MenuOperationsDeps(
+                hub_menu_registry,
+                hub_replicator,
+                hub_callback_menus,
+                arming.arming(),
+                hub_display.write_lock,
+            )
+        )
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_menus()
-        assert isinstance(result, MenuList)
-
-
-# ---------------------------------------------------------------------------
-# Tier 1 event/error-domain MCP tool tests
-# ---------------------------------------------------------------------------
+            result = menus.list_menus()
+            assert isinstance(result, MenuList)
+            assert list_menus() == OpError(
+                code="rejected", reason="Global inventory unavailable"
+            )
 
 
 class TestTier1EventErrorTools:
-    """Test Tier 1 event and error introspection MCP tools."""
+    """A resident cannot inspect unattributed history, even with a down Display."""
 
+    @placed_caller()
     def test_list_recent_events_not_running(self) -> None:
-        # Proxied over luxd's one connection: a down display is a
-        # display_unavailable OpError, not a status string.
-        from unittest.mock import patch
-
         from punt_lux.tools import list_recent_events
-        from punt_lux.wire.operations import OpError
 
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_recent_events()
+            assert list_recent_events() == OpError(
+                code="rejected", reason="Display events lack Room attribution"
+            )
+            port = HubComposition.display_port()
+            result = port.query("list_recent_events", {"count": 50}).resolve()
         assert isinstance(result, OpError)
         assert result.code == "display_unavailable"
 
+    @placed_caller()
     def test_list_errors_not_running(self) -> None:
-        from unittest.mock import patch
-
         from punt_lux.tools import list_errors
-        from punt_lux.wire.operations import OpError
 
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = list_errors()
+            assert list_errors() == OpError(
+                code="rejected", reason="Display errors lack Room attribution"
+            )
+            port = HubComposition.display_port()
+            result = port.query("list_errors", {"count": 20}).resolve()
         assert isinstance(result, OpError)
         assert result.code == "display_unavailable"

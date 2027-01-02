@@ -13,8 +13,8 @@ import subprocess
 import threading
 import time
 import urllib.request
-from collections.abc import Generator
-from contextlib import AsyncExitStack, contextmanager
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
 import anyio
@@ -38,6 +38,7 @@ from punt_lux.hub.luxd import build_app
 from punt_lux.hub.mcp_transport import SESSION_IDLE_TIMEOUT_SECONDS, McpHttpTransport
 from punt_lux.kernel.checkout import SHARED
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
+from tests.placed_terminal import ORIGIN, ROOM, placed_terminal
 
 pytestmark = pytest.mark.integration
 
@@ -47,6 +48,8 @@ pytestmark = pytest.mark.integration
 # names the exact tool that changed rather than only a count that moved.
 _EXPECTED_TOOLS = frozenset(
     {
+        "board_append",
+        "board_read",
         "callback_pending",
         "callback_register",
         "callback_unregister",
@@ -60,6 +63,7 @@ _EXPECTED_TOOLS = frozenset(
         "frame_remove",
         "show_outcome",
         "frame_ls",
+        "frame_inspect",
         "menu_ls",
         "menu_set",
         "ping",
@@ -113,21 +117,64 @@ def _health_sessions(port: int) -> int:
         return int(json.loads(resp.read())["sessions"])
 
 
+@asynccontextmanager
+async def _terminal_client(port: int, key: str) -> AsyncGenerator[ClientSession]:
+    url = f"http://127.0.0.1:{port}/mcp?session_key={key}"
+    async with (
+        httpx2.AsyncClient(headers=ORIGIN.to_headers()) as http,
+        streamable_http_client(url, http_client=http) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        identified = await session.call_tool(
+            "session_identify", {"kind": "mcp-session", "name": key}
+        )
+        assert _tool_text(identified) == f"identified:{key}"
+        yield session
+
+
+def test_terminal_header_alone_cannot_subscribe_or_show() -> None:
+    async def _drive(port: int) -> None:
+        async with _terminal_client(port, "outside") as session:
+            room = await session.call_tool("room_status", {})
+            assert not room.is_error
+            assert room.structured_content == {
+                "room_id": None,
+                "local": [],
+                "remote": [],
+            }
+            attempts: tuple[tuple[str, dict[str, object]], ...] = (
+                ("topic_subscribe", {"topic": "private"}),
+                ("topic_publish", {"topic": "private", "payload": {"n": 1}}),
+                ("topic_recv", {}),
+                ("scene_show", {"scene_id": "denied", "elements": []}),
+            )
+            for tool, args in attempts:
+                denied = await session.call_tool(tool, args)
+                assert denied.is_error
+                assert "Room access unavailable" in _tool_text(denied)
+            assert not any(
+                sid.endswith("denied") for sid in hub_display.all_scene_ids()
+            )
+
+    with _running_luxd() as port:
+        anyio.run(_drive, port)
+
+
 def test_full_session_capabilities_over_streamable_http() -> None:
     """Initialize, list tools, read scenes, and round-trip a business event."""
 
     async def _drive(port: int) -> dict[str, object]:
-        url = f"http://127.0.0.1:{port}/mcp?session_key=itest"
-        async with (
-            streamable_http_client(url) as (read, write),
-            ClientSession(read, write) as session,
-        ):
-            await session.initialize()
+        async with _terminal_client(port, "itest") as session:
             tools = await session.list_tools()
             scenes = await session.call_tool("scene_ls", {})
             room = await session.call_tool("room_status", {})
             assert not room.is_error
-            assert room.structured_content == {"room_id": None, "local": []}
+            assert room.structured_content == {
+                "room_id": ROOM,
+                "local": ["itest"],
+                "remote": [],
+            }
             await session.call_tool("topic_subscribe", {"topic": "itest.topic"})
             await session.call_tool(
                 "topic_publish", {"topic": "itest.topic", "payload": {"n": 1}}
@@ -141,7 +188,7 @@ def test_full_session_capabilities_over_streamable_http() -> None:
                 "sessions_during": _health_sessions(port),
             }
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         result = anyio.run(_drive, port)
         # The client context has exited, so the disconnect cascade has run.
         time.sleep(0.3)
@@ -384,16 +431,7 @@ def test_identified_session_can_inspect_and_clear_its_scene() -> None:
     """A session without a query key uses one Hub scope for all its calls."""
 
     async def _drive(port: int) -> None:
-        url = f"http://127.0.0.1:{port}/mcp"
-        async with (
-            streamable_http_client(url) as (read, write),
-            ClientSession(read, write) as session,
-        ):
-            await session.initialize()
-            identified = await session.call_tool(
-                "session_identify", {"kind": "mcp-session", "name": "scene-roundtrip"}
-            )
-            assert _tool_text(identified) == "identified:scene-roundtrip"
+        async with _terminal_client(port, "scene-roundtrip") as session:
             shown = await session.call_tool(
                 "scene_show",
                 {
@@ -421,7 +459,7 @@ def test_identified_session_can_inspect_and_clear_its_scene() -> None:
                 for entry in json.loads(_tool_text(listed))["scenes"]
             )
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         anyio.run(_drive, port)
 
 
@@ -435,37 +473,20 @@ def test_two_concurrent_sessions_are_isolated() -> None:
     """
 
     async def _drive(port: int) -> tuple[int, str, str, int, bool]:
-        url_a = f"http://127.0.0.1:{port}/mcp?session_key=alpha"
-        url_b = f"http://127.0.0.1:{port}/mcp?session_key=beta"
         topic = "shared.topic"
-        async with (
-            streamable_http_client(url_b) as (read_b, write_b),
-            ClientSession(read_b, write_b) as session_b,
-        ):
-            await session_b.initialize()
-            a_scope = AsyncExitStack()
-            read_a, write_a = await a_scope.enter_async_context(
-                streamable_http_client(url_a)
-            )
-            session_a = await a_scope.enter_async_context(
-                ClientSession(read_a, write_a)
-            )
-            await session_a.initialize()
-
-            both_live = _health_sessions(port)
-
-            for session in (session_a, session_b):
-                await session.call_tool("topic_subscribe", {"topic": topic})
-            await session_a.call_tool(
-                "topic_publish", {"topic": topic, "payload": {"who": "A"}}
-            )
-            await session_b.call_tool(
-                "topic_publish", {"topic": topic, "payload": {"who": "B"}}
-            )
-            a_recv = _tool_text(await session_a.call_tool("topic_recv", {}))
-            b_recv = _tool_text(await session_b.call_tool("topic_recv", {}))
-
-            await a_scope.aclose()  # close A only; B stays live
+        async with _terminal_client(port, "beta") as session_b:
+            async with _terminal_client(port, "alpha") as session_a:
+                both_live = _health_sessions(port)
+                for session in (session_a, session_b):
+                    await session.call_tool("topic_subscribe", {"topic": topic})
+                await session_a.call_tool(
+                    "topic_publish", {"topic": topic, "payload": {"who": "A"}}
+                )
+                await session_b.call_tool(
+                    "topic_publish", {"topic": topic, "payload": {"who": "B"}}
+                )
+                a_recv = _tool_text(await session_a.call_tool("topic_recv", {}))
+                b_recv = _tool_text(await session_b.call_tool("topic_recv", {}))
 
             deadline = time.monotonic() + 8
             after_a_close = both_live
@@ -478,7 +499,7 @@ def test_two_concurrent_sessions_are_isolated() -> None:
             b_still_works = not (await session_b.call_tool("scene_ls", {})).is_error
             return both_live, a_recv, b_recv, after_a_close, b_still_works
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         both_live, a_recv, b_recv, after_a_close, b_still_works = anyio.run(
             _drive, port
         )
@@ -504,17 +525,11 @@ def test_topic_recv_wait_returns_on_publish_and_stalls_no_other_call() -> None:
     """
 
     async def _drive(port: int) -> dict[str, object]:
-        url_a = f"http://127.0.0.1:{port}/mcp?session_key=waiter"
-        url_b = f"http://127.0.0.1:{port}/mcp?session_key=bystander"
         out: dict[str, object] = {}
         async with (
-            streamable_http_client(url_a) as (read_a, write_a),
-            ClientSession(read_a, write_a) as a,
-            streamable_http_client(url_b) as (read_b, write_b),
-            ClientSession(read_b, write_b) as b,
+            _terminal_client(port, "waiter") as a,
+            _terminal_client(port, "bystander") as b,
         ):
-            await a.initialize()
-            await b.initialize()
             await a.call_tool("topic_subscribe", {"topic": "wait.topic"})
 
             async def _wait() -> None:
@@ -538,7 +553,7 @@ def test_topic_recv_wait_returns_on_publish_and_stalls_no_other_call() -> None:
             )
         return out
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         out = anyio.run(_drive, port)
 
     assert out["woke"] == 'event:wait.topic:{"go": 1}'
@@ -580,12 +595,7 @@ def test_a_cancelled_topic_recv_does_not_take_the_next_event() -> None:
     """
 
     async def _drive(port: int) -> str:
-        url = f"http://127.0.0.1:{port}/mcp?session_key=cancel-then-retry"
-        async with (
-            streamable_http_client(url) as (read, write),
-            ClientSession(read, write) as session,
-        ):
-            await session.initialize()
+        async with _terminal_client(port, "cancel-then-retry") as session:
             await session.call_tool("topic_subscribe", {"topic": "retry.topic"})
             first = anyio.CancelScope()
             retry: list[str] = []
@@ -613,7 +623,7 @@ def test_a_cancelled_topic_recv_does_not_take_the_next_event() -> None:
                 )
             return retry[0]
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == 'event:retry.topic:{"go": 1}'
 
 
@@ -627,19 +637,16 @@ def test_parked_waits_do_not_delay_other_calls() -> None:
     parked = 60
 
     async def _drive(port: int) -> float:
-        url_a = f"http://127.0.0.1:{port}/mcp?session_key=parker"
-        url_b = f"http://127.0.0.1:{port}/mcp?session_key=lister"
         async with (
-            streamable_http_client(url_a) as (read_a, write_a),
-            ClientSession(read_a, write_a) as a,
-            streamable_http_client(url_b) as (read_b, write_b),
-            ClientSession(read_b, write_b) as b,
+            _terminal_client(port, "parker") as a,
+            _terminal_client(port, "lister") as b,
         ):
-            await a.initialize()
-            await b.initialize()
+            subscribed = await a.call_tool("topic_subscribe", {"topic": "park"})
+            assert not subscribed.is_error
 
             async def _park() -> None:
-                await a.call_tool("topic_recv", {"timeout_seconds": 20})
+                result = await a.call_tool("topic_recv", {"timeout_seconds": 20})
+                pytest.fail(f"wait returned before cancellation: {result}")
 
             elapsed = float("inf")
             async with anyio.create_task_group() as tg:
@@ -653,29 +660,23 @@ def test_parked_waits_do_not_delay_other_calls() -> None:
                 tg.cancel_scope.cancel()
             return elapsed
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) < 5
 
 
 def test_the_connections_terminal_goes_with_the_frames_it_creates() -> None:
     """The terminal named at initialize reaches the scene a later tool call shows."""
-    headers = {TerminalOrigin.HEADER: "0a1b2c3d.7"}
 
     async def _drive(port: int) -> None:
-        url = f"http://127.0.0.1:{port}/mcp"
-        async with (
-            httpx2.AsyncClient(headers=headers) as http,
-            streamable_http_client(url, http_client=http) as (read, write),
-            ClientSession(read, write) as session,
-        ):
-            await session.initialize()
-            await session.call_tool(
+        async with _terminal_client(port, "from-terminal") as session:
+            result = await session.call_tool(
                 "scene_show",
                 {
                     "scene_id": "from-terminal",
                     "elements": [{"kind": "text", "id": "t", "content": "hi"}],
                 },
             )
+            assert _tool_text(result) == "shown:from-terminal"
             (scene,) = [
                 sid
                 for sid in hub_display.all_scene_ids()
@@ -685,5 +686,5 @@ def test_the_connections_terminal_goes_with_the_frames_it_creates() -> None:
             assert shown.origin == TerminalOrigin("0a1b2c3d.7")
             await session.call_tool("scene_clear", {"scene_id": "from-terminal"})
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         anyio.run(_drive, port)

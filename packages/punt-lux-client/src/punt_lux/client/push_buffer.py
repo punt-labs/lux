@@ -34,14 +34,36 @@ class PushBuffer:
     """``frame id → the latest push attempted``, each numbered when it was made."""
 
     _latest: dict[str, RenderRequest]
+    _patch_keys: dict[str, tuple[str, str]]
     _lock: threading.Lock
-    __slots__ = ("_latest", "_lock")
+    __slots__ = ("_latest", "_lock", "_patch_keys")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._latest = {}
+        self._patch_keys = {}
         self._lock = threading.Lock()
         return self
+
+    def remember_patch_key(self, frame: str, shown: SceneShown) -> None:
+        """Keep the launcher's proof with its owner, shared by its REST clients."""
+        with self._lock:
+            self._patch_keys[shown.scene_id] = (frame, shown.patch_key)
+
+    def patch_key(self, scene: str) -> str:
+        """Return this scene's credential without buffering or replaying a patch."""
+        with self._lock:
+            held = self._patch_keys.get(scene)
+            return held[1] if held else ""
+
+    def window_keys(self, frame: str | None) -> str:
+        """Select credentials for the requested frame or an owner-wide clear."""
+        with self._lock:
+            return ",".join(
+                key
+                for target, key in self._patch_keys.values()
+                if frame is None or target == frame
+            )
 
     def push(self, request: RenderRequest, send: PushSender) -> SceneShown | OpError:
         """Send ``request``; a numbered push is kept as its frame's latest first.
@@ -63,17 +85,30 @@ class PushBuffer:
         """Take over the pushes ``other`` holds for frames this buffer has none for."""
         with other._lock:
             held = dict(other._latest)
+            keys = dict(other._patch_keys)
         with self._lock:
             self._latest = held | self._latest
+            self._patch_keys = keys | self._patch_keys
+
+    def discard_pending(self, frame_id: str) -> None:
+        """Drop stale content but keep the grant needed to finish an owner close."""
+        with self._lock:
+            self._latest.pop(frame_id, None)
 
     def forget(self, frame_id: str) -> None:
         """Drop the push held for ``frame_id``: the user ended the frame."""
         with self._lock:
             self._latest.pop(frame_id, None)
+            self._patch_keys = {
+                scene: grant
+                for scene, grant in self._patch_keys.items()
+                if grant[0] != frame_id
+            }
 
     def forget_scene(self, scene_id: str) -> None:
         """Drop each held push of ``scene_id``, whatever frame it is held under."""
         with self._lock:
+            self._patch_keys.pop(scene_id, None)
             self._latest = {
                 frame: push
                 for frame, push in self._latest.items()
@@ -84,6 +119,7 @@ class PushBuffer:
         """Drop every held push: the owner removed all its scenes."""
         with self._lock:
             self._latest.clear()
+            self._patch_keys.clear()
 
     def answered(self, push: RenderRequest, result: SceneShown | OpError) -> None:
         """Clear ``push`` once the Hub gave a final answer to it.

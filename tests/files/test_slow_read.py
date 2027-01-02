@@ -10,7 +10,7 @@ import pytest
 
 from punt_lux_files import repository_browser
 from punt_lux_files.page import Page
-from tests.files.rig import FilesRig, daemon_in_this_process
+from tests.files.rig import FilesRig, FilesRoom, daemon_in_this_process
 from tests.live_luxd import running_luxd, until
 
 pytestmark = pytest.mark.integration
@@ -29,7 +29,7 @@ def test_clicks_wait_their_turn_behind_a_slow_read(
                 time.sleep(2)
             return Page.read(root, path, hidden=hidden)
 
-    with running_luxd() as port:
+    with running_luxd() as port, FilesRoom.placed():
         rig = FilesRig(tmp_path, port)
         rig.enable()
         monkeypatch.setenv("HOME", str(tmp_path))

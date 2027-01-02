@@ -24,14 +24,19 @@ class RoomUpdates:
     _scenes: SceneReplica
     _emit: Callable[[RemoteEventHandlerInvocation], None]
     _sent: dict[HubScopedKey, tuple[frozenset[int], RoomPlacement]]
-    __slots__ = ("_emit", "_scenes", "_sent")
+    _save_arrival: Callable[[], None]
+    __slots__ = ("_emit", "_save_arrival", "_scenes", "_sent")
 
     def __new__(
-        cls, scenes: SceneReplica, emit: Callable[[RemoteEventHandlerInvocation], None]
+        cls,
+        scenes: SceneReplica,
+        emit: Callable[[RemoteEventHandlerInvocation], None],
+        save_arrival: Callable[[], None],
     ) -> Self:
         self = super().__new__(cls)
         self._scenes = scenes
         self._emit = emit
+        self._save_arrival = save_arrival
         self._sent = {}
         return self
 
@@ -45,12 +50,36 @@ class RoomUpdates:
                 continue
             if ends.reconcile(frame, self._emit):
                 continue
-            key = HubScopedKey(frame.hub, frame.frame_id)
+            key = frame.key
             owners = frozenset(frame.owner_fds)
             held = self._sent.get(key)
             prior = held[1] if held and held[0] == owners else None
             live[key] = owners, self._publish(key, frame, memory, prior)
         self._sent = live
+
+    def _confirmed_layout(
+        self, frame: Frame, memory: PlaceMemory, prior: RoomPlacement | None
+    ) -> str:
+        key = frame.key
+        scene = frame.scenes[frame.scene_order[0]]
+        layout_id = memory.layout_for(key, docked=frame.is_docked)
+        if layout_id or not scene.frame_room:
+            return layout_id
+        if prior and prior.generation == scene.frame_generation:
+            return layout_id
+        # Only the first paint of an inherited panel needs an immediate save.
+        if memory.assigned(key) == scene.frame_room:
+            self._save_arrival()
+        return memory.layout_for(key, docked=frame.is_docked)
+
+    @staticmethod
+    def _reported_room(frame: Frame, memory: PlaceMemory) -> str:
+        """Withdraw docked writers while preserving ordinary panels' assignments."""
+        if frame.is_docked:
+            scene = frame.scenes[frame.scene_order[0]]
+            if scene.launch_seat or FrameContents.of(frame).holds_terminal:
+                return ""
+        return memory.assigned(frame.key)
 
     def _publish(
         self,
@@ -61,11 +90,9 @@ class RoomUpdates:
     ) -> RoomPlacement:
         scene = frame.scenes[frame.scene_order[0]]
         generation = scene.frame_generation
-        room = memory.assigned(key)
+        room = self._reported_room(frame, memory)
         manual = memory.user_placed(key)
-        layout_id = memory.layout_for(key, docked=frame.is_docked)
-        if frame.is_docked and FrameContents.of(frame).holds_terminal:
-            room = ""
+        layout_id = self._confirmed_layout(frame, memory, prior)
         if (
             prior
             and prior.layout_id == layout_id

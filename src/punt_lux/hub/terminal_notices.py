@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.ownership_error import HubOwnershipError
@@ -63,6 +64,8 @@ class TerminalNotices:
 
     def say(self, click: PathClick, words: str) -> None:
         """Show ``words`` on the clicked terminal for a few seconds."""
+        if not click.current:
+            return
         key = click.scene_id, click.element_id
         with self._lock:
             self._cancel(key)
@@ -100,8 +103,11 @@ class TerminalNotices:
         update = SetProperty(click.scene_id, click.element_id, "notice", words)
         try:
             # Anyone may write an element nobody owns, and it still shows why.
-            held = self._display.owner_of(click.scene_id, click.element_id)
-            self._display.apply(Scope.on_behalf_of(held or _UNOWNED), update)
+            with self._display.write_lock() if click.bound else nullcontext():
+                if not click.current:
+                    return False
+                held = self._display.owner_of(click.scene_id, click.element_id)
+                self._display.apply(Scope.on_behalf_of(held or _UNOWNED), update)
         except (LookupError, HubOwnershipError):
             # The terminal was closed or changed hands while its path was looked up.
             logger.debug("terminal message dropped: element %s", click.element_id)

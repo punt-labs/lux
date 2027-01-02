@@ -21,17 +21,24 @@ from punt_lux.client.facade import LuxClient
 from punt_lux.hub import hub_display
 from punt_lux.hub.element_index import UnknownElementError, UnknownSceneError
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
-from punt_lux.hub.replicator_instance import hub_callback_router
+from punt_lux.hub.hub_store_factory import hub_lifecycle
+from punt_lux.hub.replicator_instance import hub_callback_menus
 from punt_lux.kernel.checkout import PERSONAL, Checkout
+from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements.markdown import MarkdownElement
+from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.ids import ElementId, SceneId
-from punt_lux.wire.model.session_callback import CallbackInvocation
+from punt_lux.wire.model.menu_models import Menu, MenuAction
+from punt_lux.wire.model.room_placement import RoomPlacement
+from punt_lux.wire.model.scene_presentation import ScenePresentation
+from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations import OpError
 from punt_lux_files import BrowserState, CheckoutView
@@ -39,9 +46,58 @@ from punt_lux_files.files_daemon import FilesDaemon
 from punt_lux_files.history import History
 from punt_lux_files.repository_browser import RepositoryBrowser
 from tests.files.child_environment import child_environment
-from tests.live_luxd import http_get, leaf_id, running_luxd, until
+from tests.live_luxd import running_luxd, until
 
-__all__ = ["FilesRig", "daemon_in_this_process", "files_rig", "unlisted_rig"]
+__all__ = [
+    "FilesRig",
+    "FilesRoom",
+    "daemon_in_this_process",
+    "files_rig",
+    "unlisted_rig",
+]
+
+
+@final
+class FilesRoom:
+    """A terminal already shown by the helper and placed by the Display."""
+
+    __slots__ = ()
+    session = "0a1b2c3d.7"
+    room = "a" * 32
+
+    @classmethod
+    @contextmanager
+    def placed(cls) -> Generator[None]:
+        helper = ClientIdentity.terminal_daemon(300)
+        owner = helper.connection_id
+        frame = ConnectionScopedId.compose(owner, f"terminal-{cls.session}")
+        hub_lifecycle.identify(owner, helper, UNOBSERVED)
+        try:
+            hub_display.show_scene(
+                Scope.in_process(owner),
+                SceneId(frame),
+                [TerminalElement(id="shell", session=cls.session)],
+                ScenePresentation(frame_id=frame),
+            )
+            cls.place(SceneId(frame), cls.room, serial=1)
+            yield
+        finally:
+            hub_lifecycle.depart(owner)
+
+    @staticmethod
+    def place(scene: SceneId, room: str, *, serial: int) -> None:
+        """Send a Display decision for this exact showing of the frame."""
+        frame = hub_display.frames.presentation_for(scene).frame_id
+        decision = RoomPlacement(
+            layout_id="1" * 32,
+            generation=hub_display.frames.generation_of(frame),
+            serial=serial,
+            room=room,
+            minimized=False,
+            user_placed=True,
+        )
+        HubInteractionDispatch.dispatch(decision.event(frame, scene, ""))
+        assert hub_display.rooms.frame_room(frame) == room
 
 
 @final
@@ -111,7 +167,9 @@ class FilesRig:
         identity = ClientIdentity(kind="cli", name=folder.name, repo=str(folder))
         joined = threading.Event()
         loop = asyncio.new_event_loop()
-        with _Home(self._home):
+        with _Home(self._home), pytest.MonkeyPatch.context() as env:
+            env.setenv("LUX_TERM_SESSION", FilesRoom.session)
+            env.delenv("TMUX", raising=False)
             listener = LuxClient.for_identity(identity).listener(
                 on_callback=lambda _: None,
                 on_event=lambda _topic, _payload: None,
@@ -167,9 +225,22 @@ class FilesRig:
         subprocess.run(("/usr/bin/env", "git", *args), cwd=self._repo, check=True)
 
     def titles(self) -> set[str]:
-        """Return the titles of the frames the Hub holds."""
-        frames = json.loads(http_get(self._port, "/scenes"))["frames"]
-        return {frame["title"] for frame in frames}
+        """Read the frames visible to the person in this Room."""
+        listed = asyncio.run(self.person().scene.ls())
+        assert not isinstance(listed, OpError), listed
+        return {frame.title for frame in listed.frames}
+
+    def person(self) -> LuxClient:
+        """Identify the reader on this Hub and verify the terminal's live Room."""
+        identity = ClientIdentity(kind="cli", name="the person")
+        with _Home(self._home):
+            person = LuxClient.for_identity(
+                identity, origin=TerminalOrigin(FilesRoom.session)
+            )
+            status = asyncio.run(person.session.room())
+            assert not isinstance(status, OpError), status
+            assert status.room_id == FilesRoom.room
+            return person
 
     def start(self) -> None:
         env = child_environment(HOME=str(self._home))
@@ -192,21 +263,53 @@ class FilesRig:
     def log(self) -> str:
         return (self._home / "daemon.log").read_text(errors="replace")
 
-    def menus(self) -> str:
-        """Return the Hub's menus as text."""
-        return json.dumps(
-            json.loads(http_get(self._port, "/menus")), ensure_ascii=False
-        )
+    @staticmethod
+    def menus() -> str:
+        """Read the callback menus the Hub sends to the Display."""
+        return json.dumps(hub_callback_menus.callback_menu_wire(), ensure_ascii=False)
 
     def has_entry(self) -> bool:
         return '"demo-repo"' in self.menus()
 
-    def choose_entry(self, label: str = "demo-repo") -> None:
-        until(lambda: f'"{label}"' in self.menus())
-        leaf = leaf_id(self._port, label)
-        assert (
-            hub_callback_router.route(CallbackInvocation.from_menu_id(leaf)) == "routed"
-        )
+    def serves_files(self) -> bool:
+        """Check the live service independently of checkout menu registration."""
+        return any(key.service == "files" for key, _ in hub_lifecycle.services())
+
+    def wait_for_entry(self, label: str = "demo-repo") -> None:
+        """Distinguish a missing provider from a failed menu synchronization."""
+        try:
+            until(lambda: f'"{label}"' in self.menus())
+        except AssertionError as error:
+            log = self._home / ".punt-labs/lux/logs/lux.log"
+            details = log.read_text(errors="replace") if log.exists() else ""
+            raise AssertionError(
+                f"no {label!r} menu entry; Files registered={self.serves_files()}\n"
+                f"{details}"
+            ) from error
+
+    def choose_entry(
+        self, label: str = "demo-repo", *, room: str = FilesRoom.room
+    ) -> None:
+        self.wait_for_entry(label)
+        self.click_menu(label, room)
+
+    @staticmethod
+    def click_menu(label: str, room: str) -> None:
+        """Dispatch the leaf carried by the Hub's Display menu replica."""
+        pending = hub_callback_menus.callback_menus()
+        while pending:
+            for item in pending.pop().items:
+                if isinstance(item, Menu):
+                    pending.append(item)
+                elif isinstance(item, MenuAction) and item.label == label:
+                    click = RemoteEventHandlerInvocation(
+                        element_id=item.id, action="menu", value={"room": room}
+                    )
+                    HubInteractionDispatch.dispatch(
+                        RemoteEventHandlerInvocation.from_dict(click.to_dict())
+                    )
+                    return
+        raise AssertionError(f"no {label!r} menu leaf")
 
     def scene(self) -> SceneId | None:
         """Return the Files scene the Hub holds, or None when it holds none."""
@@ -245,6 +348,13 @@ class FilesRig:
         scene = self.scene_of(folder)
         assert scene is not None
         return hub_display.frames.presentation_for(scene).origin
+
+    def room_of(self, folder: str) -> str | None:
+        """Read where the Hub installed the frame, independently of its origin."""
+        scene = self.scene_of(folder)
+        assert scene is not None
+        frame = hub_display.frames.presentation_for(scene).frame_id
+        return hub_display.rooms.frame_room(frame)
 
     def take_dot(self, folder: str) -> bool:
         """Report whether a show of ``folder``'s frame asked for a look.
@@ -305,10 +415,7 @@ class FilesRig:
         scene = self.scene()
         assert scene is not None
         frame = hub_display.frames.presentation_for(scene).frame_id
-        identity = ClientIdentity(kind="cli", name="the person")
-        with _Home(self._home):
-            client = LuxClient.for_identity(identity)
-            ended = asyncio.run(client.frame.end(frame))
+        ended = asyncio.run(self.person().frame.end(frame))
         assert not isinstance(ended, OpError), ended
 
     def saved(self) -> str:
@@ -385,6 +492,7 @@ def files_rig() -> Generator[FilesRig]:
     with (
         tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as directory,
         running_luxd() as port,
+        FilesRoom.placed(),
     ):
         rig = FilesRig(Path(directory), port)
         rig.enable()
@@ -401,6 +509,7 @@ def unlisted_rig() -> Generator[FilesRig]:
     with (
         tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as directory,
         running_luxd() as port,
+        FilesRoom.placed(),
     ):
         rig = FilesRig(Path(directory), port)
         try:

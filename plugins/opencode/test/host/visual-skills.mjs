@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { inspectScene, rectangle } from './inspection.mjs'
+import { afterShow, inspectScene, rectangle } from './inspection.mjs'
 
 const table = {
   kind: 'table',
@@ -83,7 +83,7 @@ export async function visualSkills({ session }, demo, artifacts) {
     assert.ok(last, `Empty scene for ${skill}`)
     let tree
     for (let i = 0; i < 10; ++i) {
-      tree = inspectScene(await s.call('scene_inspect', { scene_id, want_geometry: true }))
+      tree = inspectScene(await afterShow(s, scene_id))
       if (tree.geometry?.elements?.[last.id]) {
         break
       }

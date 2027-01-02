@@ -20,6 +20,7 @@ ROOT_PREFIX = "lux-demo-"
 # The stack's own copy of its state, so any checkout can find and stop it.
 ROOT_STATE_NAME = "state.json"
 CLIENT_NAME = "demo-stack"
+CLIENT_WINDOW = "demo-stack-seat"
 
 
 @final
@@ -127,7 +128,7 @@ class StackState:
 
     def with_process(self, name: ProcessName, process: StackProcess) -> Self:
         """Return this state with one more child recorded."""
-        processes = {**self._processes, name: process}
+        processes: dict[ProcessName, StackProcess] = {**self._processes, name: process}
         return type(self)(self._root, self._display, self._hub_port, processes)
 
     def env(self) -> dict[str, str]:

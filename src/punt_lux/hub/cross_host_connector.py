@@ -21,7 +21,8 @@ import socket
 import ssl
 import time
 from collections.abc import Callable
-from typing import Literal, Self, final
+from dataclasses import replace
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.handshake_outcome import (
@@ -33,6 +34,9 @@ from punt_lux.kernel.send_timeout import set_send_timeout
 from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.trust.tcp_liveness import TcpLiveness
 from punt_lux.wire.model.hub_id import HubId
+
+if TYPE_CHECKING:
+    from punt_lux.hub.mesh.introduction_feedback import IntroductionFeedback
 
 __all__ = ["CrossHostConnector"]
 
@@ -119,12 +123,14 @@ class CrossHostConnector:
     _port: int
     _ssl_context: ssl.SSLContext
     _handshake: HandshakeConnector
+    _feedback: IntroductionFeedback | None
     _refusals: FirstReport
     _closes: _ImmediateCloses
     # A terminal link is redialled after every session, however short.
     _paces_redials: bool
     __slots__ = (
         "_closes",
+        "_feedback",
         "_handshake",
         "_host",
         "_paces_redials",
@@ -149,10 +155,15 @@ class CrossHostConnector:
         self._port = port
         self._ssl_context = ssl_context
         self._handshake = HandshakeConnector(name=name, kind=kind)
+        self._feedback = None
         self._refusals = FirstReport(logger)
         self._closes = _ImmediateCloses(clock)
         self._paces_redials = kind == "hub"
         return self
+
+    def report_introductions_to(self, feedback: IntroductionFeedback) -> None:
+        """Bind the scene dialer to its Display's consent publisher before use."""
+        self._feedback = feedback
 
     @staticmethod
     def _require_verifying(ssl_context: ssl.SSLContext) -> None:
@@ -200,7 +211,7 @@ class CrossHostConnector:
             raise DisplayNotConnectedError(msg) from exc
         self._refusals.recovered()
         self._closes.connected()
-        return result
+        return replace(result, feedback=self._feedback) if self._feedback else result
 
     def _refused(self, msg: str) -> DisplayNotConnectedError:
         """Report a certificate refusal, and return the error to raise."""

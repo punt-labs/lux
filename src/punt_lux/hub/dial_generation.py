@@ -31,7 +31,8 @@ from punt_lux.hub.dial_socket import DialSocket, Vitals
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.kernel.bounded_send import TornStreamError
 from punt_lux.kernel.tracing import trace
-from punt_lux.wire.model import HubManifestMessage, PingMessage
+from punt_lux.wire.model import ConnectMessage, HubManifestMessage, PingMessage
+from punt_lux.wire.model.hub_id import HubId
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -41,9 +42,12 @@ if TYPE_CHECKING:
     from punt_lux.hub.drain_result import Drained
     from punt_lux.hub.generation_ref import GenerationRef
     from punt_lux.hub.handshake_outcome import HandshakeResult
+    from punt_lux.hub.mesh.introduction_feedback import IntroductionFeedback
+    from punt_lux.hub.mesh.roster_handoff import RosterSession
     from punt_lux.hub.pending import Pending
     from punt_lux.hub.settlement import Settlement
     from punt_lux.hub.socket_line import WriteWaiter
+    from punt_lux.wire.mesh.roster import MeshRoster
     from punt_lux.wire.model import (
         AcceptedMessage,
         Message,
@@ -76,6 +80,8 @@ class DialGeneration:
     """One dialed socket and the replies it is owed."""
 
     _sink: ReplySink
+    _mesh: RosterSession | None
+    _feedback: IntroductionFeedback | None
     _socket: DialSocket
     _writer: DialWriter
     # The identity every failure names this dial by: one per dial, equal to itself.
@@ -85,7 +91,9 @@ class DialGeneration:
     _process: DisplayProcess  # read while the socket is open, once
     __slots__ = (
         "_ends",
+        "_feedback",
         "_identity",
+        "_mesh",
         "_process",
         "_sink",
         "_socket",
@@ -99,6 +107,8 @@ class DialGeneration:
     ) -> Self:
         self = super().__new__(cls)
         self._ends = ends
+        self._mesh = dial.mesh
+        self._feedback = dial.feedback
         self._process = DisplayProcess.behind(dial.sock)
         self._sink = ReplySink(ends.content_accepted)
         self._identity = DialIdentity.for_generation(self)
@@ -334,6 +344,47 @@ class DialGeneration:
         """Return up to ``count`` unread bytes from this dial's frame buffer."""
         return self._socket.head(count)
 
+    def announce_mesh(self, session: RosterSession, name: str) -> None:
+        """Replace this dial's roster receiver before sending the numbered update."""
+        if not self.is_tls or not self._active():
+            raise ConnectionError("Display TLS unavailable")
+        previous, self._mesh = self._mesh, session
+        if previous:
+            previous.close()
+        choice = session.declaration
+        self.send(
+            ConnectMessage(
+                name,
+                "hub",
+                HubId.current().wire_token,
+                hub_instance_id=choice.peer.instance_id,
+                mesh=choice,
+            )
+        )
+
+    def introduce(self, roster: MeshRoster) -> None:
+        """Accept introductions only from a live participating TLS dial."""
+        session = self._mesh
+        if session and self.is_tls and self._active():
+            choice = session.declaration
+            if (
+                self._feedback
+                and choice.action == "join"
+                and roster.layout_id == choice.layout_id
+                and choice.peer in roster.peers
+            ):
+                self._feedback.receive(choice, "")
+            session.submit(roster, self._active)
+
+    def refused_mesh(self, reason: str) -> None:
+        """Wake the consent publisher without retiring a healthy scene dial."""
+        session = self._mesh
+        if session and self._feedback and self.is_tls and self._active():
+            self._feedback.receive(session.declaration, reason)
+
+    def _active(self) -> bool:
+        return not self.is_closed and not self.is_settled
+
     def shut(self) -> None:
         """Release the socket; idempotent, never under ``st``.
 
@@ -343,6 +394,8 @@ class DialGeneration:
         ``unwrap`` blocks on a peer that has stopped reading.
         """
         self._socket.close()
+        if self._mesh:
+            self._mesh.close()
 
     def _reported(self, cause: RetireCause, *, won: bool) -> bool:
         """Log an end for silence, once, by whoever recorded it; return ``won``."""

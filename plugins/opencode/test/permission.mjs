@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url'
 import { endpoint } from '../src/hub.ts'
 import { Lux } from '../src/rpc.ts'
 import { withHost } from './host/open-code.mjs'
+import { origin, start, stop } from './host/room.mjs'
 
-const url = endpoint()
-assert.ok(url.port && url.port !== '8430', 'Use a private demo Hub')
 const plugin = process.env.LUX_TEST_PLUGIN ?? fileURLToPath(new URL('../', import.meta.url))
 const root = await mkdtemp('/tmp/lux-approval-')
+const state = join(root, 'stack.json')
+const url = endpoint(start(state).url)
+assert.ok(url.port && url.port !== '8430', 'Use a private demo Hub')
 try {
   await withHost(
     { root, plugin, url: url.href, direct: true },
@@ -71,7 +73,7 @@ try {
             await delay(80, undefined, { signal })
           }
           assert.equal(
-            (await rpc.connect({ sessionID, automatic: true }, { location, signal })).wake,
+            (await rpc.connect({ sessionID, origin, automatic: true }, { location, signal })).wake,
             true,
           )
         }
@@ -81,10 +83,11 @@ try {
           { location, signal },
         )
         assert.equal(publish.error, false, publish.text)
-        while (!resumed.results.length) {
+        while (!resumed.results.length && !signal.aborted) {
           await noPrompt()
-          await delay(50, undefined, { signal })
+          await delay(50)
         }
+        assert.ok(resumed.results.length, `Wake ${count} did not receive the published event`)
         await client.experimental.session.wait({ sessionID }, { signal })
         assert.equal(await turns(), count)
         assert.match(resumed.results[0] ?? '', /event:test\.permission\.wake/)
@@ -192,5 +195,6 @@ try {
     },
   )
 } finally {
+  stop(state)
   await rm(root, { recursive: true, force: true })
 }

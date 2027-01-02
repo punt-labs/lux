@@ -197,6 +197,7 @@ go-release-binaries: ## Build and checksum the four lux-trust release binaries
 
 .PHONY: check-models check-room-models
 check-room-models: ## Check Room placement, access, peer discovery, links and board repair
+	$(require_probcli)
 	PROBCLI="$(PROBCLI)" bash scripts/models/verify_rooms_model.sh
 	PROBCLI="$(PROBCLI)" bash scripts/models/verify_room_mesh_model.sh
 	$(MAKE) fuzz SPEC=docs/specs/room_link.tex
@@ -390,26 +391,35 @@ metrics: ## Run ABC complexity metrics on src/
 coverage: ## Run tests with coverage report
 	uv run --extra display python tools/run_coverage.py
 
-PROBCLI ?= $(HOME)/Applications/ProB/probcli
+# Respect explicit overrides, then prefer an executable local install over PATH.
+PROBCLI ?= $(shell candidate="$$HOME/Applications/ProB/probcli"; \
+    if test -f "$$candidate" && test -x "$$candidate"; then printf '%s' "$$candidate"; \
+    else command -v probcli 2>/dev/null; fi)
+require_probcli = $(if $(strip $(PROBCLI)),,$(error Install ProB and add probcli to PATH or set PROBCLI=/path/to/probcli))
 PROB_SETSIZE ?= 2
 PROB_MAXINT ?= 4
 PROB_TIMEOUT ?= 60000
 PROB_FLAGS = -p DEFAULT_SETSIZE $(PROB_SETSIZE) -p MAXINT $(PROB_MAXINT) -p TIME_OUT $(PROB_TIMEOUT)
 Z_SPECS = $(wildcard docs/specs/*.tex)
 
+.PHONY: print-probcli
+print-probcli: ## Print the resolved ProB CLI path (diagnostics)
+	@printf '%s\n' "$(PROBCLI)"
+
 fuzz: ## Type-check a Z spec with fuzz (usage: make fuzz SPEC=docs/specs/foo.tex)
 	@fuzz -t "$(SPEC)" > /dev/null
 	@echo "fuzz: $(SPEC) OK"
 
 prob: ## Animate and model-check a Z spec with ProB (usage: make prob SPEC=docs/specs/foo.tex)
+	$(require_probcli)
 	@echo "--- init ---"
-	@$(PROBCLI) "$(SPEC)" -init $(PROB_FLAGS) 2>&1 | grep -v "^Promoting\|^Z op\|^% given\|fuzz AST\|^Writing"
+	@"$(PROBCLI)" "$(SPEC)" -init $(PROB_FLAGS) 2>&1 | grep -v "^Promoting\|^Z op\|^% given\|fuzz AST\|^Writing"
 	@echo "--- animate ---"
-	@$(PROBCLI) "$(SPEC)" -animate 20 $(PROB_FLAGS) 2>&1 | grep -E "COVERED|not_covered|Runtime"
+	@"$(PROBCLI)" "$(SPEC)" -animate 20 $(PROB_FLAGS) 2>&1 | grep -E "COVERED|not_covered|Runtime"
 	@echo "--- cbc assertions ---"
-	@$(PROBCLI) "$(SPEC)" -cbc_assertions $(PROB_FLAGS) 2>&1 | grep -E "counter|ASSERTION"
+	@"$(PROBCLI)" "$(SPEC)" -cbc_assertions $(PROB_FLAGS) 2>&1 | grep -E "counter|ASSERTION"
 	@echo "--- model check ---"
-	@$(PROBCLI) "$(SPEC)" -model_check $(PROB_FLAGS) \
+	@"$(PROBCLI)" "$(SPEC)" -model_check $(PROB_FLAGS) \
 		-p MAX_INITIALISATIONS 100 -p MAX_OPERATIONS 5000 2>&1 | \
 		grep -E "states|COUNTER|No counter|COVERED|all open|not all"
 	@echo "prob: $(SPEC) OK"

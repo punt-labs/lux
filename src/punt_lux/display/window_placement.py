@@ -22,7 +22,22 @@ if TYPE_CHECKING:
     from punt_lux.display.replica import Frame
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
-__all__ = ["WindowPlacement"]
+__all__ = ["TileTitles", "WindowPlacement"]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class TileTitles:
+    """Which tiles show a title and source instead of a rename field."""
+
+    visible: bool = True
+    renaming: HubScopedKey | None = None  # No terminal is being renamed.
+
+    def shows(self, key: HubScopedKey) -> bool:
+        """Return whether this tile has room for its normal title."""
+        return self.visible and key != self.renaming
+
+
+_ALL_TITLES = TileTitles()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -37,9 +52,7 @@ class WindowPlacement:
     placements: Mapping[HubScopedKey, Placement]
     free: FreeWindow
     frames: Sequence[Frame]
-    shows_names: bool = True
-    # The tile whose rename field stands where its name would be.
-    renaming: HubScopedKey | None = None  # PY-TS-14 OK: None is no field open
+    titles: TileTitles = _ALL_TITLES
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.dark)
@@ -54,8 +67,7 @@ class WindowPlacement:
         free: FreeWindow,
         placements: Mapping[HubScopedKey, Placement],
         frames: Sequence[Frame],
-        shows_names: bool = True,
-        renaming: HubScopedKey | None = None,  # PY-TS-14 OK: no field open
+        titles: TileTitles = _ALL_TITLES,
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
         typing: TypingReach | None = None,  # PY-TS-14 OK: None reaches no frame
@@ -68,8 +80,7 @@ class WindowPlacement:
             placements=placements,
             free=free,
             frames=cls._shown(frames, placements),
-            shows_names=shows_names,
-            renaming=renaming,
+            titles=titles,
             focus_target=focus_target,
             selected=selected,
             typing=TypingReach() if typing is None else typing,
@@ -87,6 +98,11 @@ class WindowPlacement:
         return [
             f for f in frames if placements.get(f.key, free).mode is not Mode.HIDDEN
         ]
+
+    @property
+    def shows_names(self) -> bool:
+        """Return the user's setting for tile names."""
+        return self.titles.visible
 
     def of(self, frame: Frame) -> Placement:
         """Return how the layout places ``frame``; free when it does not."""
@@ -235,24 +251,28 @@ class WindowPlacement:
 
         Call inside the frame's window.
         """
-        is_unlooked = frame.key in self.unlooked
+        key = frame.key
         if not self._is_tile(frame):
-            is_selected = self._is_selected(frame)
-            border = FloatBorder(imgui, self.theme.palette, is_selected=is_selected)
-            flags = frame.hints.flags
-            border.paint_edges(
-                has_title=not flags.get("no_title_bar", False),
-                casts_shadow=not flags.get("no_background", False),
-            )
-            if is_unlooked and not flags.get("no_title_bar", False):
-                border.paint_dot()
+            self._paint_float(frame, imgui, is_unlooked=key in self.unlooked)
             return
         tile = self._tile_border(frame, imgui)
         tile.paint_mark()  # first: the name breaks it, as it breaks the border
-        if self.shows_names and frame.key != self.renaming:
-            tile.paint_name(title)
-        if is_unlooked:
+        if self.titles.shows(key):
+            tile.paint_frame_name(title, frame)
+        if key in self.unlooked:
             tile.paint_dot()
+
+    def _paint_float(self, frame: Frame, imgui: Any, *, is_unlooked: bool) -> None:
+        border = FloatBorder(
+            imgui, self.theme.palette, is_selected=self._is_selected(frame)
+        )
+        flags = frame.hints.flags
+        has_title = not flags.get("no_title_bar", False)
+        border.paint_edges(
+            has_title=has_title, casts_shadow=not flags.get("no_background", False)
+        )
+        if is_unlooked and has_title:
+            border.paint_dot()
 
     def content_clip(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
         """Keep a tile's scrolled content out from under its name.

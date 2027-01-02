@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from punt_lux.display.menus.frame_info_glyph import FrameInfoGlyph
 from punt_lux.display.menus.glyph_canvas import GlyphCanvas
 from punt_lux.display.menus.open_popup import OpenFrame
 from punt_lux.display.menus.popup_cover import PopupCover
+from punt_lux.display.theme.source_mark import SourceMark
 from punt_lux.wire.model.identity import HubId
 from tests.display.test_frame_info_button import (
     _EXPECTED_ANCHOR,
@@ -30,6 +33,15 @@ def _presses(fake: _FakeImgui) -> int:
 def test_a_release_on_the_glyph_reports_its_anchor() -> None:
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
     assert _clicks(fake) == [_EXPECTED_ANCHOR]
+
+
+def test_attributed_floating_frame_keeps_the_clickable_info_slot() -> None:
+    fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
+    canvas = GlyphCanvas(fake, _FRAME, _NO_COVER, source=SourceMark("Frame source"))
+    with patch.object(SourceMark, "paint", autospec=True) as paint:
+        reading = FrameInfoGlyph().render(canvas)
+    paint.assert_called_once()
+    assert reading.clicked and reading.anchor == _EXPECTED_ANCHOR
 
 
 def test_a_release_off_the_glyph_reports_nothing() -> None:

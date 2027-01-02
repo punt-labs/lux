@@ -238,7 +238,10 @@ class TestBuildAppIsGuarded:
 
     def test_rest_route_accepts_a_loopback_host(self) -> None:
         with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
-            assert client.get("/scenes").status_code == 200
+            assert client.get("/health").status_code == 200
+            response = client.get("/scenes")
+            assert response.status_code == 409
+            assert response.json()["code"] == "rejected"
 
     def test_ws_refuses_a_foreign_origin(self) -> None:
         client = TestClient(build_app(), base_url="http://127.0.0.1:8430")

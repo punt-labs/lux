@@ -11,8 +11,9 @@ if TYPE_CHECKING:
     from punt_lux.display.frame_body import FrameBody
     from punt_lux.display.frame_presentation import Gesture
     from punt_lux.display.geometry_capture import GeometryCapture
+    from punt_lux.display.interaction_outbox import InteractionOutbox
     from punt_lux.display.menus.frame_info_button import FrameInfoButton
-    from punt_lux.display.replica import Frame
+    from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.display.window_placement import WindowPlacement
@@ -47,6 +48,27 @@ class FramePainter:
         self._info = info
         self._geometry = geometry
         return self
+
+    def paint_all(
+        self,
+        imgui: Any,
+        placement: WindowPlacement,
+        scenes: SceneReplica,
+        outbox: InteractionOutbox,
+    ) -> None:
+        """Apply gestures during the visible pass and paint its overlays last."""
+        minimized_frames: list[str] = []
+        for frame in placement.frames:
+            result, hovered = self.paint(frame, imgui, placement)
+            if hovered:
+                self._tiles.select_under_pointer(frame, imgui)
+            if result == "minimized":
+                minimized_frames.append(frame.frame_id)
+            elif result == "ended":
+                scenes.departure.of_close(frame, outbox.emit)
+        for fid in minimized_frames:
+            scenes.minimize(fid)
+        self._tiles.paint_over(imgui, self._addressing, placement)
 
     def paint(
         self, frame: Frame, imgui: Any, placement: WindowPlacement

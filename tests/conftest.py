@@ -119,6 +119,20 @@ def quick_host_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def fresh_room_connection() -> Generator[None]:
+    """Isolate Display authority and client leases on the shared test Hub."""
+    from punt_lux.hub.hub_store_factory import hub_clients, hub_display, hub_lifecycle
+
+    hub_display.rooms.connected("")
+    previous = set(hub_clients.live_sessions())
+    try:
+        yield
+    finally:
+        for connection in hub_clients.live_sessions().keys() - previous:
+            hub_lifecycle.depart(connection)
+
+
+@pytest.fixture(autouse=True)
 def fresh_machine_name() -> Generator[None]:
     """Give each test its own lookup: a process holds the first name it gets."""
     MachineName.forget()

@@ -24,12 +24,12 @@ from punt_lux.wire.operations import RenderRequest, SceneShown, Scope
 
 
 @pytest.fixture(autouse=True)
-def hub_port(monkeypatch: pytest.MonkeyPatch) -> None:
+def hub_port(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A Hub that has a port, and answers every show."""
-    monkeypatch.setattr(
-        "punt_lux.client._rest_transport.HubPaths",
-        lambda: type("_Paths", (), {"read_port": staticmethod(lambda: 1)})(),
-    )
+    monkeypatch.setenv("HOME", str(tmp_path))
+    state = tmp_path / ".punt-labs" / "lux"
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    (state / "hub.port").write_text("1")
 
     def render(
         _self: _SceneRestOps, request: RenderRequest, scope: Scope | None = None
@@ -75,9 +75,12 @@ def test_the_default_socket_keeps_the_connection_id_it_has() -> None:
 def test_the_default_socket_reached_through_a_link_keeps_it_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "home").mkdir()
-    (tmp_path / "link").symlink_to(tmp_path / "home")
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    home = tmp_path / "home"
+    state = home / ".punt-labs" / "lux"
+    state.mkdir(mode=0o700, parents=True)
+    (state / "hub.port").write_text("1")
+    (tmp_path / "link").symlink_to(home)
+    monkeypatch.setenv("HOME", str(home))
     through_link = tmp_path / "link" / ".punt-labs/lux/pty/luxd-pty.sock"
     released = ClientIdentity(kind="app", name="luxd-pty")
     assert _declared(through_link).connection_id == released.connection_id

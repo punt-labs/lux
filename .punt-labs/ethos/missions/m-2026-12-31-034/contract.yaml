@@ -1,0 +1,30 @@
+mission_id: m-2026-12-31-034
+status: escalated
+type: implement
+created_at: "2026-12-31T23:45:09Z"
+updated_at: "2027-01-01T00:39:32Z"
+closed_at: "2027-01-01T00:39:32Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-31T23:45:09Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2898
+write_set:
+    - .tmp/rooms-passive/src/punt_lux
+    - .tmp/rooms-passive/packages/punt-lux-client/src/punt_lux
+    - .tmp/rooms-passive/tests
+    - .tmp/rooms-passive/.punt-labs/oo-ratchet
+success_criteria:
+    - Python only, first commit within 30 minutes. Validate passive reports, persist renewable detached updates and secure CLI recovery (PL-2899); isolated tests and review.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 150
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Isolated paths relative to lux. PY-OO-5: classes own data and behavior. Before: validate(body); after: PassiveBody.parse(raw). Protocol families, composition, Literal alternatives, reduce Optional. No delegation or live services.'

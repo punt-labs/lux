@@ -43,6 +43,11 @@ class DisplayTlsCredentials:
         self._present(context)
         return context
 
+    @property
+    def paths(self) -> tuple[Path, Path, Path]:
+        """Return the CA, certificate and key paths for independent TLS contexts."""
+        return self._ca, self._cert, self._key
+
     def _require_private_key(self) -> None:
         self._read("key", self._key)
         if self._key.stat().st_mode & 0o077:

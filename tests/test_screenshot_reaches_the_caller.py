@@ -13,21 +13,26 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
+import pytest
 from fastmcp import Client
 from mcp.types import CallToolResult, ImageContent, TextContent
 from PIL import Image
 
 from punt_lux.display.connection.raw_frame import RawFrame
+from punt_lux.display.framebuffer_capture import FramebufferCapture
+from punt_lux.display.tiling.tile_action import SwitchRoom
 from punt_lux.hub.clients import ClientRegistry
+from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.operations.display_connection import HubDisplayConnection
 from punt_lux.tools import mcp
+from punt_lux.tools.server import bind_session, unbind_session
 from tests.display.rendered_display import RenderedDisplay
+from tests.operations.test_room_access import ALICE, Placement
 from tests.rest._fakes import make_facade
 
 if TYPE_CHECKING:
-    import pytest
+    from collections.abc import Callable
 
-_READ = "punt_lux.display.screenshot_queue.FramebufferCapture.read_frame"
 _RED, _BLUE = (255, 0, 0, 255), (0, 0, 255, 255)
 
 
@@ -37,9 +42,13 @@ def _painted() -> RawFrame:
 
 
 async def _call_tool() -> CallToolResult:
-    async with Client(mcp) as client:
-        reply: CallToolResult = await client.call_tool_mcp("display_screenshot", {})
-        return reply
+    binding = bind_session(ALICE.connection_id, UNOBSERVED)
+    try:
+        async with Client(mcp) as client:
+            reply: CallToolResult = await client.call_tool_mcp("display_screenshot", {})
+            return reply
+    finally:
+        unbind_session(binding)
 
 
 def _take(display: RenderedDisplay) -> CallToolResult:
@@ -53,25 +62,57 @@ def _take(display: RenderedDisplay) -> CallToolResult:
         return call.result()
 
 
+@pytest.mark.parametrize("visit", ["resident", "unplaced", "leave-return"])
 def test_the_mcp_tool_returns_the_painted_pixels(
     monkeypatch: pytest.MonkeyPatch,
+    visit: str,
 ) -> None:
     with RenderedDisplay() as display:
         monkeypatch.setenv("LUX_SOCKET", str(display.served.path))
+        layout = display.loop._tiles._layout
+        blue = layout.rooms.room(1)
+        blue.rename("Blue")
+        layout.apply(SwitchRoom(2))
+        gold = layout.rooms.current
+        gold.rename("Gold")
+        placement = Placement()
+        placement.move("" if visit == "unplaced" else blue.id)
         registry = ClientRegistry()
         port = HubDisplayConnection(is_running=lambda: True, clients=registry)
         monkeypatch.setattr(
-            "punt_lux.tools.tools.OPERATIONS", make_facade(display_port=port)
+            "punt_lux.tools.tools.OPERATIONS",
+            make_facade(
+                factory=placement.factory, rooms=placement.access, display_port=port
+            ),
         )
-        with patch(_READ, side_effect=_painted):
-            result = _take(display)
 
+        def offscreen(paint: Callable[[], None]) -> RawFrame:
+            # Only GL is absent. The Display resolves and labels the actual Room.
+            assert layout.rooms.current is gold
+            paint()
+            if visit == "leave-return":
+                placement.move(gold.id)
+                placement.move(blue.id)
+            return _painted()
+
+        with patch.object(
+            FramebufferCapture, "offscreen", side_effect=offscreen
+        ) as read:
+            result = _take(display)
+        assert layout.rooms.current is gold
+        assert read.call_count == (0 if visit == "unplaced" else 1)
+
+    if visit != "resident":
+        assert result.is_error
+        assert all(isinstance(item, TextContent) for item in result.content)
+        assert "Blue" not in str(result.content) and "Gold" not in str(result.content)
+        return
     assert not result.is_error
     picture, line = result.content
     assert isinstance(picture, ImageContent)
     assert picture.mime_type == "image/png"
     assert isinstance(line, TextContent)
-    assert line.text == "Lux, 4 x 2"
+    assert line.text == "Lux, 4 x 2, Room 1 Blue"
     assert result.structured_content is None
     with Image.open(io.BytesIO(base64.b64decode(picture.data))) as shot:
         rgba = shot.convert("RGBA")

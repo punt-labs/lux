@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.display_requests import DisplayRequests
     from punt_lux.hub.display_writer import WriteSeat
     from punt_lux.hub.handshake_outcome import HandshakeResult
+    from punt_lux.hub.mesh.roster_handoff import RosterSession
     from punt_lux.hub.replicator_ports import DirtyMarker
 
 __all__ = ["ClientRegistry"]
@@ -102,6 +103,14 @@ class ClientRegistry:
     def attach_replicator(self, marker: DirtyMarker) -> None:
         """Wire the replicator marked dirty after a fresh connect (DES-068)."""
         self._marker = marker
+
+    def announce_mesh(self, session: RosterSession) -> None:
+        """Send the latest consent on the current link without starting a dial."""
+        with self._lock:
+            client = self._client
+        if client is None:
+            raise ConnectionError("Display not connected")
+        client.announce_mesh(session, _DISPLAY_CLIENT_NAME)
 
     # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
     def asks(self, connect_timeout: float | None = None) -> DisplayRequests:

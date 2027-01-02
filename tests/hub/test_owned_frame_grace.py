@@ -241,6 +241,23 @@ def _grace_with_a_departed_owner() -> tuple[OwnedFrameGrace, _Contents, str]:
     return grace, contents, frame_id
 
 
+def test_cleanup_backoff_never_extends_grace() -> None:
+    deadlines = FrameExpiry(_zero_clock)
+    contents = _Contents(frozenset({ElementId("a")}))
+    grace = OwnedFrameGrace(
+        ScenePresentationRegistry(),
+        deadlines,
+        contents,
+        GraceSetting(GracePeriod.default()),
+    )
+    deadlines.arm(_SCENE, 0)
+    grace.defer_cleanup(_SCENE)
+    grace.owner_returned(Owner(_A))
+    assert grace.due_frames() == {_SCENE}
+    assert not grace.cleanup_due()
+    assert grace.seconds_until_next() == 0.25
+
+
 def test_a_return_takes_back_what_the_owner_held_when_it_left() -> None:
     grace, contents, _ = _grace_with_a_departed_owner()
 

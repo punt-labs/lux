@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
 if TYPE_CHECKING:
+    from punt_lux.operations.board import BoardOperations
     from punt_lux.operations.callbacks import CallbackOperations
     from punt_lux.operations.config import DisplayModeOperations
     from punt_lux.operations.display_control import DisplayControlOperations
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
     from punt_lux.operations.menus import MenuOperations
     from punt_lux.operations.pubsub import PubSubOperations
     from punt_lux.operations.queries import QueryOperations
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.operations.scenes import SceneOperations
     from punt_lux.operations.services import ServiceOperations
 
@@ -41,3 +43,5 @@ class OperationsConcerns:
     link: DisplayLinkOperations
     services: ServiceOperations
     launchers: LauncherOperations
+    board: BoardOperations
+    rooms: RoomAccess | None = None

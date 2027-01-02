@@ -9,15 +9,17 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
 from punt_lux.wire.model import scene_presentation
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.frame_provenance import FrameProvenance
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.frame_ending import FrameEnding
     from punt_lux.wire.model.ids import SceneId
-    from punt_lux.wire.model.terminal_origin import TerminalOrigin
+    from punt_lux.wire.model.scope import Scope
 
 __all__ = ["ScenePresentationRegistry"]
 
@@ -62,27 +64,50 @@ class ScenePresentationRegistry:
         if held.frame_id != presentation.frame_id:
             del self._presentations[scene_id]
         self._presentations[scene_id] = presentation
+        if presentation.frame_title:
+            self._retitle(presentation.frame_id, presentation.frame_title)
+
+    def _retitle(self, frame_id: str, title: str) -> None:
+        """Keep the last supplied heading on every scene for reads and resends."""
+        for sid, held in self._presentations.items():
+            if held.frame_id != frame_id or held.frame_title == title:
+                continue
+            self._presentations[sid] = replace(held, frame_title=title)
 
     def framed_from(
         self,
         presentation: scene_presentation.ScenePresentation,
-        origin: TerminalOrigin,
+        scope: Scope,
+        publisher: ClientIdentity | None,
         holds_roots: Callable[[SceneId], bool],
     ) -> scene_presentation.ScenePresentation:
-        """Return ``presentation`` carrying the terminal that created its frame.
-
-        A frame that holds content keeps the one it has; ``origin``, the calling
-        request's, is taken only by a request that creates the frame.
-        """
-        held = next(
-            (
-                entry.origin
-                for scene_id, entry in self._presentations.items()
-                if entry.frame_id == presentation.frame_id and holds_roots(scene_id)
-            ),
-            origin,
+        """Preserve origin for a lifetime, trusting saved facts only on Hub replay."""
+        held = next(iter(self._live(presentation.frame_id, holds_roots)), None)
+        if held is not None:
+            return replace(
+                presentation,
+                origin=held.origin,
+                provenance=held.provenance,
+                launch_seat=held.launch_seat,
+                frame_title=presentation.frame_title or held.frame_title,
+            )
+        if scope.provenance == "on_behalf_of" and presentation.provenance is not None:
+            return presentation
+        source = (
+            FrameProvenance.published_by(publisher, passive=False)
+            if publisher
+            else FrameProvenance.unidentified(scope)
         )
-        return replace(presentation, origin=held)
+        return replace(presentation, origin=scope.frame_origin, provenance=source)
+
+    def _live(
+        self, frame_id: str, holds_roots: Callable[[SceneId], bool]
+    ) -> Iterable[scene_presentation.ScenePresentation]:
+        return (
+            entry
+            for scene_id, entry in self._presentations.items()
+            if entry.frame_id == frame_id and holds_roots(scene_id)
+        )
 
     def forget(self, scene_id: SceneId) -> None:
         """Drop a scene's presentation; a no-op if it was never recorded."""
@@ -103,9 +128,13 @@ class ScenePresentationRegistry:
         self, scene_id: SceneId
     ) -> scene_presentation.ScenePresentation:
         """Return the scene's recorded presentation, or a self-framed default."""
-        default = scene_presentation.ScenePresentation(frame_id=str(scene_id))
-        asking = self._asking.get(scene_id)
-        return asking or self._presentations.get(scene_id, default)
+        return self._asking.get(scene_id) or self.recorded(scene_id)
+
+    def recorded(self, scene_id: SceneId) -> scene_presentation.ScenePresentation:
+        """Read persistent facts independently of a one-shot notification in flight."""
+        return self._presentations.get(
+            scene_id
+        ) or scene_presentation.ScenePresentation(frame_id=str(scene_id))
 
     def scenes_in_frame(self, frame_id: str) -> list[SceneId]:
         """Return every recorded scene shown in ``frame_id``, oldest entrant first."""
@@ -139,12 +168,8 @@ class ScenePresentationRegistry:
         Raises:
             FrameEndingConflictError: the frame holds a different declaration.
         """
-        for scene_id, held in self._presentations.items():
-            if (
-                held.frame_id == presentation.frame_id
-                and held.ending != presentation.ending
-                and holds_roots(scene_id)
-            ):
+        for held in self._live(presentation.frame_id, holds_roots):
+            if held.ending != presentation.ending:
                 raise FrameEndingConflictError.of(
                     presentation.frame_id, held.ending, presentation.ending
                 )
@@ -157,9 +182,8 @@ class ScenePresentationRegistry:
         Raises:
             LookupError: no scene of the frame holds roots.
         """
-        for scene_id, held in self._presentations.items():
-            if held.frame_id == frame_id and holds_roots(scene_id):
-                return held.ending
+        for held in self._live(frame_id, holds_roots):
+            return held.ending
         raise LookupError(frame_id)
 
     def owned_frame_ids(

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.messages.observer import ObserverMessage
 
 from .inspection_view import InspectionView
@@ -87,7 +88,9 @@ class LoopInvariants:
         assert invocation.element_id == self._scenario.target_element_id
         assert invocation.event_kind == expect.event_kind
         expect.assert_crossed(invocation.value)
-        assert invocation.scene_id == self._scenario.scene_id
+        assert invocation.scene_id == ConnectionScopedId.compose(
+            self._obs.owner, self._scenario.scene_id
+        )
 
     def assert_hub_authoritative_once(self) -> None:
         """I2 — the real handler ran once on the Hub's authoritative copy.

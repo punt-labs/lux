@@ -1,6 +1,7 @@
 // Optional cross-host proof. A loopback provider scripts Claude Code's tool
 // calls. The CLI owns the real MCP handshake, tool requests and results.
 import { executable } from '../../scripts/executable.ts'
+import { headers } from './room.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -158,7 +159,7 @@ export async function withClaude(url, cwd, run) {
       '--model',
       'claude-sonnet-4-6',
       '--mcp-config',
-      JSON.stringify({ mcpServers: { lux: { type: 'http', url } } }),
+      JSON.stringify({ mcpServers: { lux: { type: 'http', url, headers } } }),
       '--allowedTools',
       tools.join(','),
       '--',

@@ -16,6 +16,7 @@ from punt_lux.display.tiling.json_shape import JsonShape
 from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.room_name import RoomName
 from punt_lux.display.tiling.split_nodes import Node
+from punt_lux.wire.model.frame_generation import FrameGeneration
 
 __all__ = ["AbsentPlace", "LayoutSnapshot", "PlaceKind", "SavedRoom"]
 
@@ -33,6 +34,7 @@ class AbsentPlace:
     floated: bool = False  # a docked frame's: did it float before?
     rank: int = 0  # a docked frame's position in the dock
     user_placed: bool = False
+    generation: FrameGeneration = field(default_factory=FrameGeneration.never_shown)
 
     def belongs_to(self, ids: set[str]) -> bool:
         """Allow only a known Room or an unassigned dock entry."""
@@ -47,6 +49,11 @@ class AbsentPlace:
             "floated": self.floated,
             "rank": self.rank,
             **({"user_placed": True} if self.user_placed else {}),
+            **(
+                {"generation": self.generation.model_dump()}
+                if self.generation.boot
+                else {}
+            ),
         }
 
     @classmethod
@@ -65,8 +72,16 @@ class AbsentPlace:
                 "rank": int(rank),
             }:
                 place = PlaceKey.from_wire(frame)
-                manual = JsonShape.mapping(raw).get("user_placed") is True
-                return cls(place, cls._kind(word), room, floated, rank, manual)
+                data = JsonShape.mapping(raw)
+                manual = data.get("user_placed") is True
+                generation = (
+                    FrameGeneration.from_wire(data["generation"])
+                    if "generation" in data
+                    else FrameGeneration.never_shown()
+                )
+                return cls(
+                    place, cls._kind(word), room, floated, rank, manual, generation
+                )
             case _:
                 msg = f"not a frame's place: {raw!r}"
                 raise ValueError(msg)

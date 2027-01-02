@@ -1156,6 +1156,7 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
     emit_event = defaults.pop("emit_event")
     hub_chords = defaults.pop("hub_chords")
     return MenuReplica(
+        click_room=defaults.pop("click_room", str),
         emit_event=emit_event,
         on_raise_frame=defaults["on_raise_frame"],
         own=OwnMenus(**defaults),

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { z } from 'zod'
+import { setTimeout as delay } from 'node:timers/promises'
 
 /**
  * Synchronous demo-stack commands used by the visual probes. Each click must
@@ -26,6 +27,22 @@ const inspection = z.object({
  */
 export function inspectScene(text) {
   return inspection.parse(JSON.parse(text))
+}
+
+/** A newly shown frame may await the Display's first placement decision.
+ * Retry only the read, never the show or a user interaction.
+ * @param {import('./control.mjs').Control} client
+ * @param {string} scene_id
+ */
+export async function afterShow(client, scene_id) {
+  const signal = AbortSignal.timeout(10000)
+  for (;;) {
+    const text = await client.call('scene_inspect', { scene_id, want_geometry: true })
+    if (!z.object({ code: z.literal('not_found') }).safeParse(JSON.parse(text)).success) {
+      return text
+    }
+    await delay(100, undefined, { signal })
+  }
 }
 
 /**

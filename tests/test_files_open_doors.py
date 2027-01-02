@@ -14,19 +14,24 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import CallToolResult, TextContent
 
+from punt_lux.hub.hub_composition import HubComposition
+from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.tools.files_tools import FilesTools
+from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
+from punt_lux.wire.operations import OpError
+from punt_lux.wire.operations.files_requests import OpenFilesRequest
 from tests.files.child_environment import child_environment
-from tests.files.rig import FilesRig, files_rig
+from tests.files.rig import FilesRig, FilesRoom, files_rig
 from tests.live_luxd import until
 
-_TERMINAL = "0a1b2c3d.7"
+_TERMINAL = FilesRoom.session
 
 
 @pytest.fixture
 def rig() -> Generator[FilesRig]:
     with files_rig() as built:
-        until(built.has_entry)
+        built.wait_for_entry()
         yield built
 
 
@@ -40,7 +45,7 @@ def _music(rig: FilesRig) -> Path:
 
 
 def _open(
-    rig: FilesRig, path: str, terminal: str = ""
+    rig: FilesRig, path: str, terminal: str = _TERMINAL
 ) -> subprocess.CompletedProcess[str]:
     env = child_environment(HOME=str(rig.repo.parent), LUX_TERM_SESSION=terminal)
     env.pop("TMUX", None)
@@ -57,6 +62,102 @@ def _open(
 
 def _ids(rig: FilesRig) -> set[str]:
     return rig.tree_ids("music")
+
+
+@pytest.fixture
+def provider() -> Generator[FilesRig]:
+    """Exercise service permits separately from the daemon's startup menu."""
+    with files_rig() as built:
+        until(built.serves_files)
+        yield built
+
+
+def test_files_requires_a_placed_terminal_for_the_call(provider: FilesRig) -> None:
+    root = _music(provider)
+    for terminal in ("", "0a1b2c3d.8"):
+        refused = _open(provider, "music", terminal)
+        assert refused.returncode == 1
+        assert "Room access unavailable" in refused.stderr
+        assert provider.scene_of("music") is None
+        assert '"music"' not in provider.menus()
+        assert str(root) not in provider.saved()
+
+    shown = _open(provider, "music", _TERMINAL)
+    assert shown.returncode == 0, shown.stderr
+    assert provider.origin_of("music") == TerminalOrigin(_TERMINAL)
+    assert provider.room_of("music") == FilesRoom.room
+    assert "music" in provider.titles()
+
+
+def test_files_permit_crosses_from_mcp_to_the_provider(provider: FilesRig) -> None:
+    path = provider.repo / "docs/user-guide.md"
+    assert _code(provider, provider.repo / "missing.md") == "not_found"
+    result = _call_tool(provider, str(path))
+    assert not result.is_error, result.content
+    assert provider.shows("page:docs/user-guide.md")
+    assert provider.room_of("demo-repo") == FilesRoom.room
+    assert provider.origin_of("demo-repo") == TerminalOrigin(_TERMINAL)
+
+
+@pytest.mark.integration
+def test_files_relay_requires_the_callers_room(provider: FilesRig) -> None:
+    shown = _open(provider, "demo-repo/README.md")
+    assert shown.returncode == 0, shown.stderr
+    assert provider.shows("page:README.md")
+    ops = HubComposition.operations()
+    caller = Scope.in_process(ConnectionId("files-relay-probe"))
+    identity = ops.identify({"kind": "cli", "name": "relay-probe"}, scope=caller)
+    assert not isinstance(identity, OpError), identity
+    path = provider.repo / "docs/user-guide.md"
+    request = OpenFilesRequest(path=str(path)).relayed()
+    try:
+        denied = ops.relay(request, scope=caller)
+        assert provider.shows("page:README.md"), denied
+        assert isinstance(denied, OpError) and denied.code == "rejected"
+        seated = caller.from_terminal(TerminalOrigin(_TERMINAL))
+        forged = request.model_copy(
+            update={
+                "operation": "open_scoped",
+                "payload": {**request.payload, "files_permit": "f" * 32},
+            }
+        )
+        refused = ops.relay(forged, scope=seated)
+        assert isinstance(refused, OpError) and refused.code == "rejected"
+        scene = provider.scene_of("demo-repo")
+        assert scene is not None
+        FilesRoom.place(scene, "b" * 32, serial=1)
+        assert isinstance(ops.relay(request, scope=seated), OpError)
+        assert provider.shows("page:README.md")
+        FilesRoom.place(scene, FilesRoom.room, serial=2)
+        opened = ops.relay(request, scope=seated)
+        assert not isinstance(opened, OpError), opened
+        assert provider.shows("page:docs/user-guide.md")
+    finally:
+        ops.drop_session(caller.connection_id)
+
+
+def test_a_permit_cannot_replace_a_page_moved_to_another_room(
+    provider: FilesRig,
+) -> None:
+    shown = _open(provider, "demo-repo/README.md")
+    assert shown.returncode == 0, shown.stderr
+    scene = provider.scene_of("demo-repo")
+    assert scene is not None
+    assert "demo-repo" in provider.titles()
+    other_room = "b" * 32
+    FilesRoom.place(scene, other_room, serial=1)
+    assert "demo-repo" not in provider.titles()
+
+    refused = _open(provider, "demo-repo/docs/user-guide.md")
+    assert refused.returncode == 1
+    assert provider.room_of("demo-repo") == other_room
+    assert provider.shows("page:README.md")
+    assert not provider.shows("page:docs/user-guide.md")
+
+    FilesRoom.place(scene, FilesRoom.room, serial=2)
+    reopened = _open(provider, "demo-repo/docs/user-guide.md")
+    assert reopened.returncode == 0, reopened.stderr
+    assert provider.shows("page:docs/user-guide.md")
 
 
 def test_the_command_opens_a_folder_that_is_no_repository(rig: FilesRig) -> None:
@@ -146,7 +247,7 @@ def _code(rig: FilesRig, path: Path) -> str:
     )
     asked = subprocess.run(
         [sys.executable, "-c", script, str(path)],
-        env=child_environment(HOME=str(rig.repo.parent)),
+        env=child_environment(HOME=str(rig.repo.parent), LUX_TERM_SESSION=_TERMINAL),
         capture_output=True,
         text=True,
         check=True,
@@ -361,6 +462,7 @@ def test_the_tool_opens_a_folder_in_the_agents_room(rig: FilesRig) -> None:
     assert not result.is_error, result.content
     assert _ids(rig) >= {"blue", "red"}
     assert rig.origin_of("music") == TerminalOrigin(_TERMINAL)
+    assert rig.room_of("music") == FilesRoom.room
 
 
 def test_the_tool_says_why_not(rig: FilesRig) -> None:
@@ -389,6 +491,7 @@ def test_the_command_opens_in_the_callers_room(rig: FilesRig) -> None:
     assert _open(rig, "music", _TERMINAL).returncode == 0
 
     assert rig.origin_of("music") == TerminalOrigin(_TERMINAL)
+    assert rig.room_of("music") == FilesRoom.room
 
 
 def _checkout_extras(rig: FilesRig) -> Path:

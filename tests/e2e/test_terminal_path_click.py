@@ -22,11 +22,15 @@ pytest.importorskip("pyghostty")
 
 from punt_lux.client.facade import LuxClient
 from punt_lux.client.request_server import RequestRefusedError, RequestServer
+from punt_lux.hub.click_queue import ClickQueue
 from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import hub_display
+from punt_lux.hub.path_clicks import PathClick
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.messages.remote_invocation import (
     RemoteEventHandlerInvocation,
@@ -37,6 +41,8 @@ from punt_lux.wire.operations.render import RenderRequest
 from punt_lux.wire.operations.service_requests import RelayRequest
 from punt_lux.wire.operations.service_results import RelayReply
 from tests.live_luxd import running_luxd, until
+from tests.placed_caller import place_writer
+from tests.pty.private_account import private_account
 
 pytestmark = pytest.mark.integration
 
@@ -63,6 +69,7 @@ class _Files:
             on_connect=self._register,
             on_request=self._serve,
         )
+        self._listener.maintain_files()
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._run, daemon=True)
 
@@ -84,7 +91,10 @@ class _Files:
             self._loop.close()
 
     async def _register(self) -> None:
-        registered = await self._client.service.register("files")
+        client = LuxClient.for_identity(
+            self._client.identity, provider=self._listener, timeout=10.0
+        )
+        registered = await client.service.register("files")
         assert not isinstance(registered, OpError), registered
         self.ready.set()
 
@@ -130,10 +140,48 @@ def _notice() -> str:
     return ""
 
 
+def test_a_queued_click_cannot_reach_a_replacement_showing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setenv("LUX_SOCKET", str(tmp_path / "display.sock"))
+    captured: list[tuple[ClickQueue, PathClick]] = []
+
+    def hold(queue: ClickQueue, click: PathClick) -> None:
+        captured.append((queue, click))
+
+    monkeypatch.setattr(ClickQueue, "open", hold)
+    with running_luxd():
+        ops = HubComposition.operations()
+        caller = Scope.in_process(ConnectionId("queue-probe"))
+        declared = ops.identify({"kind": "cli", "name": "queue-probe"}, scope=caller)
+        assert not isinstance(declared, OpError)
+        place_writer(hub_display, caller)
+        frame = ConnectionScopedId.compose(caller.connection_id, "paths")
+        request = RenderRequest(
+            scene_id="paths",
+            elements=[{"kind": "terminal", "id": "t", "session": "0a1b2c3d.1"}],
+        )
+        assert not isinstance(ops.render(request, scope=caller), OpError)
+        original = hub_display.frames.generation_of(frame)
+        _click(frame, str(tmp_path / "file.py"))
+        ((queue, click),) = captured
+        assert click.bound is not None
+        assert hub_display.rooms.room_for(click.bound.scope) == "a" * 32
+        hub_display.frames.remove_frame(frame)
+        assert not isinstance(ops.render(request, scope=caller), OpError)
+        assert hub_display.frames.generation_of(frame) != original
+        assert not click.current
+        queue._run(click)
+        assert _notice() == ""
+
+
 @contextmanager
 def _terminal_service(home: Path, port: int) -> Generator[None]:
     state = home / ".punt-labs/lux"
-    state.mkdir(parents=True)
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    TerminalMaintenance.publish(state)
     (state / "hub.port").write_text(str(port))
     # The program leaves the folder it was started in, as a shell's ``cd`` does.
     (state / "terminals.toml").write_text(
@@ -141,7 +189,11 @@ def _terminal_service(home: Path, port: int) -> Generator[None]:
         'command = "cd inner && exec sleep 60"\n'
         f'cwd = "{home / "project"}"\n'
     )
-    env = {**os.environ, "HOME": str(home)}
+    env = {
+        **os.environ,
+        **private_account(home),
+        "LUX_PTY_SOCKET": str(home / "p.sock"),
+    }
     env.pop("LUX_PTY_NO_MENU", None)
     process = subprocess.Popen(
         [sys.executable, "-m", "punt_lux.pty", "--socket", str(home / "p.sock")],
@@ -167,6 +219,8 @@ def test_a_clicked_path_opens_from_the_folder_the_program_is_in(
     (inner / "app.py").write_text("print()\n")
     (inner / "key.private").write_text("")
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(home))
+    monkeypatch.setenv("LUX_SOCKET", str(home / "display.sock"))
     try:
         with running_luxd() as port, _terminal_service(home, port):
             ops = HubComposition.operations()
@@ -174,6 +228,7 @@ def test_a_clicked_path_opens_from_the_folder_the_program_is_in(
                 {"kind": "cli", "name": "path-probe"}, scope=_CALLER
             )
             assert not isinstance(declared, OpError), declared
+            place_writer(hub_display, _CALLER)
             until(
                 lambda: any(
                     entry.service == "terminal"

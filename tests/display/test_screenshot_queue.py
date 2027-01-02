@@ -9,7 +9,8 @@ import pytest
 from OpenGL.error import GLError
 
 from punt_lux.display.connection.client_generation import ClientGeneration
-from punt_lux.display.connection.raw_frame import RawFrame
+from punt_lux.display.connection.raw_frame import RawFrame, RoomFrame
+from punt_lux.display.framebuffer_capture import FramebufferCapture
 from punt_lux.display.screenshot_queue import ScreenshotQueue
 from punt_lux.wire.model import QueryRequest
 
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
 
 _A = ClientGeneration(1)
 _B = ClientGeneration(2)
-_READ = "punt_lux.display.screenshot_queue.FramebufferCapture.read_frame"
+_READ = "punt_lux.display.framebuffer_capture.FramebufferCapture.read_frame"
 # The first call a read makes, so a failure here runs the real error handling.
 _GL_STATE = "punt_lux.display.framebuffer_capture.imgui.get_io"
 
@@ -26,7 +27,23 @@ type _Recorded = tuple[ErrorSeverity, str, str]
 
 
 def _asked(number: int = 1) -> QueryRequest:
-    return QueryRequest(id=number, method="screenshot")
+    return QueryRequest(id=number, method="screenshot", params={"room_id": "blue"})
+
+
+@pytest.mark.parametrize(
+    "params", [{}, {"room_id": ""}, {"room_id": 1}, {"room_id": "blue", "whole": True}]
+)
+def test_no_unscoped_or_override_request_reads_pixels(
+    params: dict[str, object],
+) -> None:
+    queue, handoff, _ = _queue()
+    queue.request(_A, QueryRequest(id=7, method="screenshot", params=params))
+    with patch(_READ) as read:
+        queue.before_swap()
+    read.assert_not_called()
+    handoff.post_screenshot.assert_not_called()
+    reply = handoff.reply.call_args.args[1]
+    assert reply.id == 7 and reply.error and not reply.result
 
 
 def _frame() -> RawFrame:
@@ -40,7 +57,11 @@ def _queue() -> tuple[ScreenshotQueue, MagicMock, list[_Recorded]]:
     def record(severity: ErrorSeverity, message: str, context: str) -> None:
         recorded.append((severity, message, context))
 
-    return ScreenshotQueue(record, handoff), handoff, recorded
+    def capture(ident: str) -> RoomFrame:
+        assert ident == "blue"
+        return FramebufferCapture.read_frame().labelled(1, "Blue")
+
+    return ScreenshotQueue(record, handoff, capture), handoff, recorded
 
 
 def test_nothing_is_read_or_posted_while_nobody_waits() -> None:
@@ -62,12 +83,28 @@ def test_the_frame_is_read_before_the_swap_and_handed_off_unencoded() -> None:
         queue.before_swap()
 
     read.assert_called_once()
-    handoff.post_screenshot.assert_called_once_with(_A, _asked(), frame)
+    handoff.post_screenshot.assert_called_once_with(
+        _A, _asked(), frame.labelled(1, "Blue")
+    )
     handoff.reply.assert_not_called()
 
 
 def test_the_queue_has_nothing_to_do_after_the_swap() -> None:
     assert not hasattr(ScreenshotQueue, "after_swap")
+
+
+def test_departure_cancels_only_the_matching_generation() -> None:
+    queue, handoff, _ = _queue()
+    queue.request(_A, _asked())
+    queue.departed(_A)
+    queue.request(_B, _asked(2))
+    queue.departed(_A)
+    with patch(_READ, return_value=_frame()):
+        queue.before_swap()
+    handoff.post_screenshot.assert_called_once_with(
+        _B, _asked(2), _frame().labelled(1, "Blue")
+    )
+    handoff.reply.assert_not_called()
 
 
 def test_a_read_that_fails_is_answered_at_once() -> None:
@@ -146,4 +183,6 @@ def test_a_second_request_from_the_waiting_connection_takes_its_place() -> None:
         queue.before_swap()
 
     handoff.reply.assert_not_called()
-    handoff.post_screenshot.assert_called_once_with(_A, _asked(2), frame)
+    handoff.post_screenshot.assert_called_once_with(
+        _A, _asked(2), frame.labelled(1, "Blue")
+    )

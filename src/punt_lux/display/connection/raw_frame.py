@@ -5,14 +5,15 @@ from __future__ import annotations
 import base64
 import io
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import final
 
 from PIL import Image
 
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.operations.display_probe import Screenshot
 
-__all__ = ["RawFrame"]
+__all__ = ["RawFrame", "RoomFrame"]
 
 # Aim a little under the limit: PNG size does not fall exactly with area.
 _MARGIN = 0.95
@@ -29,7 +30,11 @@ class RawFrame:
 
     width: int
     height: int
-    pixels: bytes
+    pixels: bytes = field(repr=False)
+
+    def labelled(self, number: int, name: str) -> RoomFrame:
+        """Keep the Room label at paint time through asynchronous PNG encoding."""
+        return RoomFrame(self, number, name)
 
     def screenshot(self, limit: int = Screenshot.LIMIT) -> Screenshot:
         """Encode the frame as a base64 PNG, top row first, at most ``limit`` long.
@@ -66,3 +71,27 @@ class RawFrame:
             captured_width=self.width,
             captured_height=self.height,
         )
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class RoomFrame:
+    """A Room image with the label recorded on the render thread."""
+
+    raw: RawFrame
+    room_number: int
+    room_name: str
+
+    def payload(self) -> dict[str, object]:
+        """Encode a scoped picture and its label together for the Hub."""
+        try:
+            picture = self.raw.screenshot()
+        except ProgrammerError:
+            raise
+        except Exception as exc:  # extension failures may quote raw pixel content
+            raise ValueError(type(exc).__name__) from exc
+        return {
+            **picture.model_dump(exclude={"kind"}),
+            "room_number": self.room_number,
+            "room_name": self.room_name,
+        }

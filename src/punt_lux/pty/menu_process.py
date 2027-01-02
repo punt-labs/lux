@@ -61,7 +61,7 @@ class MenuProcess:
     def close(self) -> None:
         self.request_stop()
         if self._child is not None:
-            self._child.stop()
+            self._child.stop(grace_s=2.0)  # Allow the keeper to finish Hub cleanup.
 
     def _spawn(self) -> None:
         self._retry_at = time.monotonic() + 5

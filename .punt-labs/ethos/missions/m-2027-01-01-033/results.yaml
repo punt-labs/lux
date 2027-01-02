@@ -1,0 +1,177 @@
+results:
+    - mission: m-2027-01-01-033
+      round: 1
+      created_at: "2027-01-01T02:56:21Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.93
+      files_changed:
+        - path: .tmp/rooms-launch-placed/.punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 16
+          removed: 0
+        - path: .tmp/rooms-launch-placed/.punt-labs/oo-ratchet/coupling-baseline.json
+          added: 127
+          removed: 43
+        - path: .tmp/rooms-launch-placed/.punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 17
+          removed: 0
+        - path: .tmp/rooms-launch-placed/.punt-labs/oo-ratchet/oo-baseline.json
+          added: 86
+          removed: 46
+        - path: .tmp/rooms-launch-placed/docs/room-launches.md
+          added: 82
+          removed: 0
+        - path: .tmp/rooms-launch-placed/docs/user-guide.md
+          added: 14
+          removed: 5
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/client/_rest_scenes.py
+          added: 6
+          removed: 2
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/client/hub_client.py
+          added: 4
+          removed: 2
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/client/window_launch.py
+          added: 53
+          removed: 0
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/wire/model/messages/listen.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/wire/model/scene_presentation.py
+          added: 6
+          removed: 0
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/wire/model/scope.py
+          added: 37
+          removed: 2
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-client/src/punt_lux/wire/model/session_callback.py
+          added: 2
+          removed: 1
+        - path: .tmp/rooms-launch-placed/packages/punt-lux-files/src/punt_lux_files/click_queue.py
+          added: 6
+          removed: 4
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/menus/menu_click.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/menus/wire_decode.py
+          added: 4
+          removed: 1
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/render_loop.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/replica/hub_sections.py
+          added: 2
+          removed: 1
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/replica/menu_replica.py
+          added: 4
+          removed: 1
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/replica/projects_bar.py
+          added: 4
+          removed: 1
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/room_updates.py
+          added: 3
+          removed: 1
+        - path: .tmp/rooms-launch-placed/src/punt_lux/display/tiled_frames.py
+          added: 5
+          removed: 0
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/click_launches.py
+          added: 248
+          removed: 0
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/hub_display.py
+          added: 10
+          removed: 6
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/hub_interaction_dispatch.py
+          added: 8
+          removed: 2
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/room_placement.py
+          added: 45
+          removed: 9
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/room_visits.py
+          added: 9
+          removed: 2
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/scene_presentation.py
+          added: 9
+          removed: 3
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/show_answered_error.py
+          added: 9
+          removed: 2
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/terminal_clicks.py
+          added: 72
+          removed: 0
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/ws_listen.py
+          added: 26
+          removed: 9
+        - path: .tmp/rooms-launch-placed/src/punt_lux/hub/ws_transport.py
+          added: 2
+          removed: 3
+        - path: .tmp/rooms-launch-placed/src/punt_lux/operations/scene_installer.py
+          added: 2
+          removed: 1
+        - path: .tmp/rooms-launch-placed/src/punt_lux/pty/menu_clients.py
+          added: 8
+          removed: 0
+        - path: .tmp/rooms-launch-placed/src/punt_lux/pty/session_launches.py
+          added: 51
+          removed: 0
+        - path: .tmp/rooms-launch-placed/src/punt_lux/pty/terminal_start.py
+          added: 10
+          removed: 2
+        - path: .tmp/rooms-launch-placed/src/punt_lux/pty/terminal_windows.py
+          added: 3
+          removed: 1
+        - path: .tmp/rooms-launch-placed/src/punt_lux/rest/identity.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-launch-placed/tests/display/replica/test_menu_replica.py
+          added: 23
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/display/test_frame_origin_rooms.py
+          added: 57
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/files/rig.py
+          added: 9
+          removed: 1
+        - path: .tmp/rooms-launch-placed/tests/files/test_daemon_live.py
+          added: 16
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/hub/test_clicked_terminal.py
+          added: 63
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/hub/test_launch_roles.py
+          added: 140
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/hub/test_launch_room.py
+          added: 144
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/hub/test_ws_listen.py
+          added: 5
+          removed: 9
+        - path: .tmp/rooms-launch-placed/tests/integration/test_music_launch.py
+          added: 87
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/menu_doubles.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/pty/stub_hub.py
+          added: 5
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/pty/test_session_launches.py
+          added: 24
+          removed: 0
+        - path: .tmp/rooms-launch-placed/tests/pty/test_z_menu_hub_live.py
+          added: 30
+          removed: 5
+      evidence:
+        - name: 28 focused launch, placement and role tests and 51 listener and Music SDK tests; focused Ruff and mypy
+          status: pass
+        - name: 22 combined tests with guarded launches, callback delivery, wrong provider origin, real terminal helper, CLI writer and stale queue generation
+          status: pass
+        - name: Adjusted CLI file path fixture failed at Files is not running without the trusted click; passed with companion 0fc35fdc and Hub click support
+          status: pass
+        - name: Verified the access integration patch applies to 4b3e57e3; markdownlint found no issues
+          status: pass
+      prose: Local branch integrate/rooms-launch at 495995ba. Prime companion integrate/rooms-terminal-click at 0fc35fdc on 0b1aed13a. Access changes supplied as .tmp/access-4b3e57e3.patch for the integrating owner. Full gates belong to parent. No PR, push, live service or deployment.

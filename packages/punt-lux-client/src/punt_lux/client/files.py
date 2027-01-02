@@ -11,7 +11,11 @@ from punt_lux.wire.operations.files_requests import OpenFilesRequest
 if TYPE_CHECKING:
     from punt_lux.client._rest_transport import _RestTransport
     from punt_lux.wire.operations import OpError, Scope
-    from punt_lux.wire.operations.files_results import FilesOpened
+    from punt_lux.wire.operations.files_results import (
+        FilesCheckouts,
+        FilesOpened,
+        FilesScenes,
+    )
 
 __all__ = ["FilesAccessor"]
 
@@ -35,6 +39,14 @@ class FilesAccessor:
     def over(cls, rest: _RestTransport, scope: Scope) -> Self:
         """Build the accessor over the REST transport a client composes."""
         return cls(_FilesRestOps(rest.http, rest.headers), scope)
+
+    async def scenes(self) -> FilesScenes | OpError:
+        """Read this Files provider's bound scene IDs."""
+        return await asyncio.to_thread(self._ops.scenes)
+
+    async def checkouts(self) -> FilesCheckouts | OpError:
+        """Read the enabled local checkouts reported by connected clients."""
+        return await asyncio.to_thread(self._ops.checkouts)
 
     async def open(self, path: str) -> FilesOpened | OpError:
         """Show the folder or file at ``path``, a full path or one starting ``~``."""

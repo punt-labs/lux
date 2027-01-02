@@ -1,0 +1,40 @@
+mission_id: m-2027-01-01-036
+status: closed
+type: implement
+created_at: "2027-01-01T02:23:58Z"
+updated_at: "2027-01-01T02:46:54Z"
+closed_at: "2027-01-01T02:46:54Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2027-01-01T02:23:58Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2885
+write_set:
+    - src/punt_lux/hub/mesh/mesh_admin.py
+    - src/punt_lux/hub/mesh/mesh_control.py
+    - src/punt_lux/hub/mesh/dispatch.py
+    - src/punt_lux/hub/mesh/link/
+    - src/punt_lux/hub/cross_host_link.py
+    - src/punt_lux/hub/hub_command.py
+    - src/punt_lux/trust/display_tls_settings.py
+    - src/punt_lux/trust/display_tls_credentials.py
+    - tests/hub/mesh/link/
+    - tests/hub/mesh/test_production.py
+success_criteria:
+    - First commit within 30 minutes; integrate authenticated mesh, live controls, bounded presence dispatch and offline restore. PY-OO-5, composition, Protocol, Literal, __new__.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 110
+current_round: 1
+round_decisions:
+    version: 1
+    entries:
+        - id: 6cc0a8c9369ad98572fa1b5ed39db0c6
+          round: 1
+          created_at: "2027-01-01T02:46:37Z"
+          author: rmh
+          recommendation: stop

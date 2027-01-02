@@ -355,7 +355,6 @@ class TestQueries:
         [
             IntrospectRequest(scene_id="s1"),
             ListScenesRequest(),
-            QueryRequest(id=1, method="screenshot"),
         ],
     )
     def test_every_other_query_waits_for_the_render_thread(
@@ -366,6 +365,19 @@ class TestQueries:
         decision = peers.handler.handle(_A, request_message)
         assert decision.replies == ()
         assert decision.arrivals == (QueryAsked(_A, request_message),)
+
+    def test_only_an_identified_hub_can_supply_a_room(self, peers: _Setup) -> None:
+        request = QueryRequest(id=7, method="screenshot", params={"room_id": "blue"})
+        peers.admit(_A)
+        refused = peers.handler.handle(_A, request)
+        assert not refused.arrivals
+        (reply,) = refused.replies
+        assert isinstance(reply, QueryResponse) and reply.error and not reply.result
+        peers.connect(_A)
+        assert peers.handler.handle(_A, request).arrivals == (QueryAsked(_A, request),)
+        peers.admit(_B)
+        peers.connect(_B, kind="test")
+        assert not peers.handler.handle(_B, request).arrivals
 
     def test_a_message_that_means_nothing_to_a_display_is_ignored(
         self, peers: _Setup

@@ -25,6 +25,7 @@ from punt_lux.hub.hub_command import run_hub_command
 from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.mcp_transport import McpHttpTransport
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
 from punt_lux.hub.wake_transport import WakeTransport
 from punt_lux.hub.ws_transport import HubListenTransport
@@ -69,6 +70,7 @@ def build_app(
         allow_methods=["GET", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
+    app.add_middleware(TerminalMaintenance)
     app.add_middleware(LoopbackGuard, policy=LoopbackTransportPolicy())
 
     async def _health_route() -> HubHealth:
@@ -148,7 +150,11 @@ def serve(
         )
         raise SystemExit(2)
 
+    from punt_lux.hub.board_sync import BoardSync
     from punt_lux.hub.hub_lifespan import HubLifespan
+    from punt_lux.hub.hub_store_factory import hub_display
+    from punt_lux.hub.mesh.live_presence import LivePresence
+    from punt_lux.hub.peripherals import display_clients
     from punt_lux.hub.start_settings import StartSettings
     from punt_lux.kernel.hub_paths import HubPaths
 
@@ -158,8 +164,27 @@ def serve(
         logger.critical("luxd cannot start: %s", error)
         sys.stderr.write(f"luxd: {error}\n")
         raise SystemExit(1) from error
-    lifespan = HubLifespan(HubPaths(), remote_display)
-    app = build_app(lifespan=lifespan.run)
+    paths = HubPaths()
+    lifespan = HubLifespan(paths, remote_display)
+
+    @asynccontextmanager
+    async def running(app: FastAPI) -> AsyncGenerator[None]:
+        async with lifespan.run(app):
+            if remote_display is None:
+                yield
+            else:
+                board = BoardSync(HubComposition.ports().board().store)
+                frames = HubComposition.sharing().peers
+                with LivePresence(
+                    hub_display.rooms, board, reads=frames
+                ).running() as dispatch:
+                    controls = remote_display.mesh_controls(
+                        display_clients.announce_mesh, dispatch=dispatch
+                    )
+                    async with controls.running():
+                        yield
+
+    app = build_app(lifespan=running)
 
     config = _ServerConfig(app, host, port).config()
     server = uvicorn.Server(config)

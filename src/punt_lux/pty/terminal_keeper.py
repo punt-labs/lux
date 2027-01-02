@@ -22,10 +22,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_POLL_S = 0.1  # twice this fits in the helper's 0.3 s shutdown grace
+_POLL_S = 0.1
 _RETRY_S = 2.0
 _MAX_RETRY_S = 30.0
-_SHUTDOWN_CLEAR_S = 0.2
+_SHUTDOWN_CLEAR_S = 1.5  # Leave time for the helper to exit before its 2 s grace.
 
 
 class TerminalKeeper:
@@ -102,11 +102,14 @@ class TerminalKeeper:
         and no later helper owns them to remove them. The Hub is read first, so a
         window published as the keeper was cancelled is removed too.
         """
+        deadline = asyncio.get_running_loop().time() + _SHUTDOWN_CLEAR_S
         try:
-            async with asyncio.timeout(_SHUTDOWN_CLEAR_S):
+            async with asyncio.timeout_at(deadline):
                 await self._windows.refresh()
-                await self._windows.clear()
-        except (TimeoutError, WindowRefusedError) as error:
+            await self._windows.clear(deadline=deadline)
+        except TimeoutError:
+            logger.warning("Terminal window lookup exceeded %.1f s", _SHUTDOWN_CLEAR_S)
+        except WindowRefusedError as error:
             logger.warning("Terminal windows left behind at shutdown: %s", error)
 
     @staticmethod

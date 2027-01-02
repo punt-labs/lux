@@ -36,6 +36,7 @@ from punt_lux.wire.model import (
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.machine_name import MachineName
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from tests.placed_terminal import ORIGIN
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -305,6 +306,70 @@ def test_competing_hub_does_not_remove_live_hub_metadata(
     asyncio.run(run_competing_hub())
 
 
+def test_failed_pid_publication_retires_partial_metadata(short_root: Path) -> None:
+    paths = HubPaths(short_root / "lux")
+    paths.prepare()
+    paths.pid_path.mkdir()
+    with pytest.raises(IsADirectoryError):
+        HubLifespan(paths).record_listening(8430)
+    assert not paths.port_path.exists()
+    assert not (paths.dir / "pty.key").exists()
+
+
+def test_shutdown_preserves_new_port_for_same_pid(short_root: Path) -> None:
+    paths = HubPaths(short_root / "lux")
+    first = HubLifespan(paths)
+    pid = first.record_listening(40001)
+    HubLifespan(paths).record_listening(8430)
+    first._remove_runtime_files()
+    assert paths.pid_file.recorded_pid() == pid
+    assert paths.read_port() == 8430
+    assert (paths.dir / "pty.key").exists()
+
+
+@pytest.mark.integration
+def test_shutdown_preserves_successor_on_same_port(
+    short_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(short_root))
+    monkeypatch.setenv("LUX_TELEMETRY", "off")
+    monkeypatch.setattr("punt_lux.hub.hub_lifespan.peripherals", MagicMock())
+    monkeypatch.setattr(socket, "getfqdn", lambda: "isolated.example")
+    paths = HubPaths()
+    assert paths.dir.is_relative_to(short_root)
+    key = paths.dir / "pty.key"
+    port = 40001
+
+    async def handover() -> None:
+        first = HubLifespan(paths)
+        async with first.run(FastAPI()):
+            pid = first.record_listening(port)
+            original = key.read_bytes()
+            # Publish from a distinct process with its own maintenance key.
+            successor = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-c",
+                "from punt_lux.hub.hub_lifespan import HubLifespan\n"
+                "from punt_lux.kernel.hub_paths import HubPaths\n"
+                f"HubLifespan(HubPaths()).record_listening({port})",
+            )
+            try:
+                assert await asyncio.wait_for(successor.wait(), timeout=20) == 0
+            finally:
+                if successor.returncode is None:
+                    successor.kill()
+                    await successor.wait()
+            assert successor.pid != pid
+            assert paths.pid_file.recorded_pid() == successor.pid
+            replacement = key.read_bytes()
+            assert replacement != original
+        assert paths.read_port() == port
+        assert paths.pid_file.recorded_pid() == successor.pid
+        assert key.read_bytes() == replacement
+
+    asyncio.run(handover())
+
+
 @pytest.mark.integration
 def test_hub_flushes_render_metrics_on_sigterm(short_root: Path) -> None:
     state = short_root / ".punt-labs" / "lux"
@@ -318,8 +383,7 @@ def test_hub_flushes_render_metrics_on_sigterm(short_root: Path) -> None:
     }
     command = [
         sys.executable,
-        "-c",
-        "from punt_lux.hub.luxd import main; main()",
+        str(Path(__file__).resolve().parents[1] / "placed_terminal.py"),
         "--port",
         "0",
     ]
@@ -334,7 +398,11 @@ def test_hub_flushes_render_metrics_on_sigterm(short_root: Path) -> None:
             response = httpx.put(
                 f"http://127.0.0.1:{port}/scenes/flush-test",
                 json={"scene_id": "flush-test", "elements": []},
-                headers={"X-Lux-Client-Kind": "cli", "X-Lux-Client-Name": "test"},
+                headers={
+                    "X-Lux-Client-Kind": "cli",
+                    "X-Lux-Client-Name": "test",
+                    **ORIGIN.to_headers(),
+                },
                 timeout=5,
                 trust_env=False,
             )

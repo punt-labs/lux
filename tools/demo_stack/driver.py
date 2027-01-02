@@ -7,10 +7,21 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Self, final
+from typing import TYPE_CHECKING, Any, Self, cast, final
 
+from punt_lux.client.cli_identity import CliIdentity
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from tools.demo_stack.errors import StackError
-from tools.demo_stack.state import PROCESS_ORDER, StackState
+from tools.demo_stack.events import demo_events
+from tools.demo_stack.state import CLIENT_NAME, CLIENT_WINDOW, PROCESS_ORDER, StackState
+
+if TYPE_CHECKING:
+    from typing import BinaryIO
+
+
+class _MissingSceneError(StackError):
+    """The Hub has not yet exposed the new scene to its Room."""
+
 
 COMMAND_TIMEOUT = 30
 # ImGui reads input once per frame: rest on the target before pressing, and
@@ -47,7 +58,27 @@ class StackDriver:
 
     def show(self, scene_id: str, elements_file: Path) -> str:
         """Install a scene from a RenderRequest JSON file through the Hub."""
-        return self._lux("scene", "show", scene_id, "--from", str(elements_file))
+        # --from is a passive report outside a terminal. Feed the interactive
+        # command on stdin so large scene bodies stay out of the argument list.
+        argv = [str(self._bin_dir / "lux"), "scene", "show", scene_id]
+        try:
+            with elements_file.open("rb") as source:
+                shown = self._run(argv, stdin=source)
+        except OSError as exc:
+            msg = f"cannot show {elements_file}: {exc}"
+            raise StackError(msg) from exc
+        # The Display withholds the new frame's Room until it saves the layout.
+        # Retry only the read; a second show would repeat the user's action.
+        deadline = time.monotonic() + PAINT_WAIT
+        while True:
+            try:
+                self.inspect(scene_id, geometry=False)
+            except _MissingSceneError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(PAINT_POLL)
+            else:
+                return shown
 
     def inspect(self, scene_id: str, *, geometry: bool) -> str:
         """Return the Hub's stored scene tree, with painted rects if asked."""
@@ -55,12 +86,23 @@ class StackDriver:
         return self._lux(*args, *(["--geometry"] if geometry else []))
 
     def scenes(self) -> str:
-        """List live scenes as JSON."""
-        return self._lux("scene", "ls", "--json")
+        """List the demo output, excluding the CLI's own fixture window."""
+        identity = CliIdentity.resolve(CLIENT_NAME)
+        seat = ConnectionScopedId.compose(identity.connection_id, CLIENT_WINDOW)
+        listing = self._json(self._lux("scene", "ls", "--json"), "scene list")
+        try:
+            for key in ("scenes", "frames"):
+                if not isinstance(listing[key], list):
+                    raise StackError(f"expected a list of {key} in the scene list")
+                listing[key] = [row for row in listing[key] if row["frame_id"] != seat]
+        except (KeyError, TypeError) as exc:
+            raise StackError("invalid scene list: expected rows with frame_id") from exc
+        return json.dumps(listing)
 
     def events(self, count: int) -> str:
         """Return recent interaction events as JSON."""
-        return self._lux("event", "ls", "--count", str(count), "--json")
+        self._require_stack_up(["demo-stack", "events"])
+        return demo_events(self._state, count)
 
     def ping(self) -> str:
         """Ping the Display through the Hub; raise with the reason if unlinked."""
@@ -293,7 +335,7 @@ class StackDriver:
         if not isinstance(parsed, dict):
             msg = f"the Hub's answer for {what} is not an object: {text[:200]!r}"
             raise StackError(msg)
-        return parsed
+        return cast("dict[str, Any]", parsed)
 
     def window(self) -> tuple[str, str]:
         """Return the one visible Display window's id and title."""
@@ -347,11 +389,12 @@ class StackDriver:
                 )
                 raise StackError(msg)
 
-    def _run(self, argv: list[str]) -> str:
+    def _run(self, argv: list[str], *, stdin: BinaryIO | None = None) -> str:
         self._require_stack_up(argv)
         try:
             done = subprocess.run(
                 argv,
+                stdin=stdin,
                 env=self._state.env(),
                 capture_output=True,
                 text=True,
@@ -369,6 +412,16 @@ class StackDriver:
             )
             raise StackError(msg) from exc
         if done.returncode != 0:
-            msg = f"{' '.join(argv[:3])} failed: {done.stderr.strip() or done.stdout}"
+            detail = done.stderr.strip() or done.stdout
+            msg = f"{' '.join(argv[:3])} failed: {detail}"
+            if argv[1:3] == ["scene", "inspect"]:
+                try:
+                    match json.loads(detail):
+                        case {"code": "not_found"}:
+                            raise _MissingSceneError(msg)
+                        case _:
+                            pass
+                except json.JSONDecodeError as exc:
+                    raise StackError(msg) from exc
             raise StackError(msg)
         return done.stdout

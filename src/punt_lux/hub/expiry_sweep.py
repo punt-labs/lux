@@ -46,8 +46,8 @@ class ExpiryFrames(Protocol):
         """Return the wait until the soonest deadline, or None when none are armed."""
         ...
 
-    def expire_due(self) -> frozenset[SceneId]:
-        """Remove every frame whose deadline has passed; return the scenes to blank."""
+    def expire_due(self, *, scheduled: bool) -> frozenset[SceneId]:
+        """Remove frames ready for cleanup; return the scenes to blank."""
         ...
 
 
@@ -80,7 +80,7 @@ class ExpirySweep:
 
     def sweep(self) -> None:
         """Retire every due frame and mark its scenes dirty for the replicator."""
-        for scene_id in self._frames.expire_due():
+        for scene_id in self._frames.expire_due(scheduled=True):
             self._marker.mark_dirty(scene_id)
 
     async def run(self) -> None:

@@ -6,23 +6,35 @@ import asyncio
 import logging
 import os
 import tempfile
+import threading
 import time
 from collections.abc import Generator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from punt_lux.client.facade import LuxClient
+from punt_lux.client.hub_client import LuxHubClient
+from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.operations.callbacks import CallbackOperations
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
+from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
 from punt_lux.wire.operations.common import OpError
+from punt_lux.wire.operations.menu_results import Ok
 from punt_lux.wire.operations.render import RenderRequest
 from punt_lux_files import BrowserState, CheckoutView, files_daemon
 from punt_lux_files.files_hub import FilesHub, HubRefusedError
+from punt_lux_files.open_service import OpenService
 from punt_lux_files.remembered_view import RememberedView
-from tests.files.rig import FilesRig, daemon_in_this_process
+from tests.files.rig import FilesRig, FilesRoom, daemon_in_this_process
 from tests.live_luxd import running_luxd, until
+
+if TYPE_CHECKING:
+    from websockets.asyncio.client import ClientConnection
 
 pytestmark = pytest.mark.integration
 
@@ -33,6 +45,7 @@ def rig(monkeypatch: pytest.MonkeyPatch) -> Generator[FilesRig]:
     with (
         tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as directory,
         running_luxd() as port,
+        FilesRoom.placed(),
     ):
         found = FilesRig(Path(directory), port)
         found.enable()
@@ -232,7 +245,10 @@ def _refuse_to_show(monkeypatch: pytest.MonkeyPatch, words: str) -> None:
 
 
 def _refused_open(path: Path) -> str:
-    client = LuxClient.for_identity(ClientIdentity(kind="cli", name="the caller"))
+    client = LuxClient.for_identity(
+        ClientIdentity(kind="cli", name="the caller"),
+        origin=TerminalOrigin(FilesRoom.session),
+    )
     until(lambda: not _not_offered(client, path))
     told = asyncio.run(client.files.open(str(path)))
     assert isinstance(told, OpError), told
@@ -280,3 +296,168 @@ def test_a_refused_open_of_a_new_folder_leaves_nothing(
         assert '"music"' not in rig.menus()
         assert rig.scene_of("music") is None
         assert str(music) not in rig.saved()
+
+
+def _record_shows(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Record every show attempt and whether it carried a one-use permit."""
+    show = FilesHub.show
+    shows: list[bool] = []
+
+    async def record(
+        hub: FilesHub, request: RenderRequest, origin: TerminalOrigin | None = None
+    ) -> None:
+        shows.append(OpenService.permit() is not None)
+        await show(hub, request, origin)
+
+    monkeypatch.setattr(FilesHub, "show", record)
+    return shows
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["new", "held"])
+def test_menu_refusal_after_a_confirmed_show_keeps_the_browser(
+    rig: FilesRig, monkeypatch: pytest.MonkeyPatch, *, existing: bool
+) -> None:
+    root = rig.repo if existing else rig.repo.parent / "music"
+    root.mkdir(exist_ok=True)
+    page = root / "first.md"
+    page.write_text("[Next](next.md)")
+    (root / "next.md").write_text("# Next")
+    blocked = threading.Event()
+    recovered = threading.Event()
+    refused = threading.Event()
+    register = CallbackOperations.register_callback
+
+    def expire_registration(
+        ops: CallbackOperations,
+        request: RegisterCallbackRequest | OpError,
+        *,
+        scope: Scope,
+    ) -> Ok | OpError:
+        if isinstance(request, OpError) or request.callback.label != root.name:
+            return register(ops, request, scope=scope)
+        if blocked.is_set():
+            # Let the real Hub reject the callback with a missing listener credential.
+            result = register(ops, request, scope=scope.from_provider(""))
+            if isinstance(result, OpError):
+                refused.set()
+            return result
+        result = register(ops, request, scope=scope)
+        if refused.is_set() and isinstance(result, Ok):
+            recovered.set()
+        return result
+
+    with daemon_in_this_process():
+        rig.wait_for_entry()
+        if existing:
+            rig.choose_entry()
+            until(lambda: rig.shows("page:README.md"))
+        monkeypatch.setattr(
+            CallbackOperations, "register_callback", expire_registration
+        )
+        shows = _record_shows(monkeypatch)
+        blocked.set()
+        result = asyncio.run(rig.person().files.open(str(page)))
+        assert refused.is_set()
+        assert rig.shows("page:first.md")
+        assert "first.md" in rig.saved()
+        assert not isinstance(result, OpError), result
+        generation = rig.generation()
+        rig.interact("page:first.md", "link_clicked", "next.md")
+        until(lambda: rig.shows("page:next.md"))
+        blocked.clear()
+        until(recovered.is_set)
+        rig.wait_for_entry(root.name)
+        rig.click("back")
+        until(lambda: rig.shows("page:first.md"))
+        assert shows == [True, False, False]
+        assert rig.generation() == generation
+        if existing:
+            rig.click("back")
+            until(lambda: rig.shows("page:README.md"))
+
+
+def test_lost_registration_reply_does_not_repeat_the_open(
+    rig: FilesRig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = rig.repo.parent / "music"
+    root.mkdir()
+    page = root / "notes.md"
+    page.write_text("# Notes")
+    register = FilesHub.register
+    attempts: list[bool] = []
+    closed = threading.Event()
+    recovered = threading.Event()
+
+    async def lose_reply(hub: FilesHub, scene_id: str, label: str) -> None:
+        if label != root.name:
+            await register(hub, scene_id, label)
+            return
+        attempts.append(OpenService.permit() is not None)
+        if len(attempts) == 1:
+            await register(hub, scene_id, label)
+            raise HubUnavailableError("registration reply lost")
+        if not closed.is_set():
+            raise HubUnavailableError("still unavailable")
+        await register(hub, scene_id, label)
+        recovered.set()
+
+    monkeypatch.setattr(FilesHub, "register", lose_reply)
+    shows = _record_shows(monkeypatch)
+    with daemon_in_this_process():
+        rig.wait_for_entry()
+        result = asyncio.run(rig.person().files.open(str(page)))
+        assert rig.shows("page:notes.md")
+        assert not isinstance(result, OpError), result
+        rig.close_window()
+        until(lambda: rig.scene() is None)
+        closed.set()
+        until(recovered.is_set)
+        assert attempts[0] and not any(attempts[1:])
+        assert rig.menus().count('"music"') == 1
+        assert shows == [True]
+        assert rig.scene() is None
+        rig.choose_entry(root.name)
+        until(lambda: rig.shows("page:notes.md"))
+
+
+def test_listener_lost_after_show_recovers_the_menu_without_reopening(
+    rig: FilesRig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = rig.repo.parent / "music"
+    root.mkdir()
+    page = root / "first.md"
+    page.write_text("[Next](next.md)")
+    (root / "next.md").write_text("# Next")
+    sockets: list[ClientConnection] = []
+    attempts: list[bool] = []
+    session = LuxHubClient._run_session
+    register = FilesHub.register
+
+    async def remember_socket(client: LuxHubClient, socket: ClientConnection) -> None:
+        sockets.append(socket)
+        await session(client, socket)
+
+    async def disconnect(hub: FilesHub, scene_id: str, label: str) -> None:
+        if label == root.name:
+            attempts.append(OpenService.permit() is not None)
+            if len(attempts) == 1:
+                await sockets[0].close()
+                raise HubRefusedError("push_required")
+        await register(hub, scene_id, label)
+
+    monkeypatch.setattr(LuxHubClient, "_run_session", remember_socket)
+    monkeypatch.setattr(FilesHub, "register", disconnect)
+    shows = _record_shows(monkeypatch)
+    with daemon_in_this_process():
+        rig.wait_for_entry()
+        result = asyncio.run(rig.person().files.open(str(page)))
+        assert isinstance(result, OpError) and result.code == "provider_lost"
+        assert rig.shows("page:first.md")
+        generation = rig.generation()
+        until(lambda: len(sockets) > 1 and rig.serves_files())
+        rig.wait_for_entry(root.name)
+        assert attempts == [True, False]
+        assert shows == [True]
+        assert rig.generation() == generation
+        rig.interact("page:first.md", "link_clicked", "next.md")
+        until(lambda: rig.shows("page:next.md"))

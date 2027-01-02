@@ -97,6 +97,10 @@ class RemotePool:
         now = time.monotonic()
         return any(s.pins_frame_rate(now) for s in self._sessions.values())
 
+    def existing(self, name: str) -> RemoteSession:
+        """Read a prepared replica without requesting a new daemon attachment."""
+        return self._sessions[name]
+
     def get(self, name: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing

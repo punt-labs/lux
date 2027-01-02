@@ -1,0 +1,37 @@
+results:
+    - mission: m-2027-01-01-024
+      round: 1
+      created_at: "2027-01-01T01:28:37Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.97
+      files_changed:
+        - path: .tmp/rooms-passive/.punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 4
+          removed: 0
+        - path: .tmp/rooms-passive/.punt-labs/oo-ratchet/oo-baseline.json
+          added: 4
+          removed: 4
+        - path: .tmp/rooms-passive/src/punt_lux/hub/frame_expiry.py
+          added: 9
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/hub/frame_lifecycle.py
+          added: 13
+          removed: 0
+        - path: .tmp/rooms-passive/src/punt_lux/hub/publications.py
+          added: 6
+          removed: 2
+        - path: .tmp/rooms-passive/src/punt_lux/operations/reports.py
+          added: 17
+          removed: 2
+        - path: .tmp/rooms-passive/tests/operations/test_report_atomicity.py
+          added: 156
+          removed: 0
+      evidence:
+        - name: Three red tests on b3cbfbf0; 38 focused tests, Ruff, mypy, Pyright passed on 64cc059e
+          status: pass
+        - name: '31 private REST refreshes, 100 rows: median 5.24 to 5.51 ms, p95 6.22 to 7.19 ms'
+          status: pass
+        - name: 'Private CLI/Xvfb SQLite COMMIT blocked by reader: exit 1 after 5.531 seconds. Report pixels unchanged during and after failure, database row unchanged, retry updated both. Restart probe passed.'
+          status: pass
+      prose: Local commit 64cc059e1ea176a8cf71e07fd88d771e3615e59e. No full gates or live services.

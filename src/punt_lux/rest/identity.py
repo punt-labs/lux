@@ -6,7 +6,7 @@ request's writes own. An identified request records its identity against a
 connection derived deterministically from that identity, so the same caller owns
 the same scenes across requests. A request that carries no identity is refused
 with the ``identification_required`` challenge — a write owns UI, and only a named
-caller may — while reads take no scope and stay open to an unnamed caller.
+caller may. Room reads validate attribution without creating an ownership lease.
 
 Identity attribution goes through :data:`session_identify_command` for parity
 with the MCP surface: adding an audit or invariant check to the command fires
@@ -33,6 +33,7 @@ from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations.identity import IdentityOperations
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
+from punt_lux.wire.model.messages.end_notices import OwedEnd
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
@@ -84,6 +85,28 @@ class RestCaller:
         return parsed if parsed is not None else ANONYMOUS_REST
 
     @staticmethod
+    def read_scope(request: Request) -> Scope | None:
+        """Resolve a reader without registering a new session."""
+        identity = ClientHeaders.identity_from(request)
+        if identity is None:
+            return None
+        return RestCaller._reader(request, identity)
+
+    @staticmethod
+    def named_reader(request: Request) -> Scope:
+        """Keep the identity challenge on public frame reads without a lease."""
+        return RestCaller._reader(request, RestCaller.resolve_writer(request))
+
+    @staticmethod
+    def _reader(request: Request, identity: ClientIdentity) -> Scope:
+        return (
+            Scope.reader(identity, ClientHost.of_connection(request))
+            .from_terminal(TerminalOrigin.from_headers(request.headers))
+            .from_socket(request.scope)
+            .from_provider(request.headers.get("X-Lux-Files-Session", ""))
+        )
+
+    @staticmethod
     def resolve_scope(request: Request) -> Scope:
         """FastAPI dependency: the owning scope for a write route, from its identity.
 
@@ -131,13 +154,22 @@ class RestCaller:
             )
             .from_terminal(TerminalOrigin.from_headers(request.headers))
             .from_socket(request.scope)
+            .with_window_keys(request.headers.get("X-Lux-Window-Key", ""))
         )
+        if values := request.headers.getlist(OwedEnd.HEADER):
+            try:
+                (value,) = values
+                scope = scope.ending(OwedEnd.from_header(value))
+            except ValueError as exc:
+                raise HTTPException(422, "Invalid owner end condition") from exc
         ctx: CommandCtx[SessionOps] = CommandCtx(ops=self._ops, identity=ANONYMOUS_REST)
         outcome: Identified | OpError = asyncio.run(
             session_identify_command.execute(ctx, declaration, scope=scope)
         )
         self._errors.respond(outcome)
-        return scope
+        return scope.from_click(request.headers.get("X-Lux-Launch", "")).from_provider(
+            request.headers.get("X-Lux-Files-Session", "")
+        )
 
     def declared(self, request: Request) -> ClientIdentity:
         """Return the request's validated identity without recording a session.
@@ -167,4 +199,6 @@ class RestCaller:
 # (with CallerIdentity for its Ctx); a write that owns no UI takes WritingIdentity.
 CallerIdentity = Annotated[ClientIdentity, Depends(RestCaller.resolve_identity)]
 OwningScope = Annotated[Scope, Depends(RestCaller.resolve_scope)]
+ReadingScope = Annotated[Scope | None, Depends(RestCaller.read_scope)]
+NamedReader = Annotated[Scope, Depends(RestCaller.named_reader)]
 WritingIdentity = Annotated[ClientIdentity, Depends(RestCaller.resolve_writer)]
