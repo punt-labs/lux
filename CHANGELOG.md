@@ -190,6 +190,12 @@
 
 ### Changed
 
+- **Breaking:** Lux runs punt-observe 0.2.0. Its log and telemetry files can no
+  longer be reached through a symlink below your home or temporary directory.
+  Replace such a symlink with a real directory.
+- When several Lux processes start together, each waits up to 8 seconds for the
+  local telemetry store instead of turning telemetry off.
+- For contributors: the code-quality gates run `punt-oo-ratchet` 0.20.0.
 - Find model verification scripts under `scripts/models/` and font preparation
   scripts under `scripts/fonts/`. The bundled fonts are unchanged.
 - Move the standalone Go module for `lux-trust` to `packages/lux-trust`

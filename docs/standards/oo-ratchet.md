@@ -1,7 +1,7 @@
 # Working with the ratchets
 
 **Ratchet tooling:** `uv sync` installs the dev-only PyPI package
-`punt-oo-ratchet==0.19.0`. The `oo-ratchet oo`, `oo-ratchet coupling`, and
+`punt-oo-ratchet==0.20.0`. The `oo-ratchet oo`, `oo-ratchet coupling`, and
 `oo-ratchet suppressions` commands power the Makefile gates; do not embed
 copies under `tools/`. Their baselines and audit logs are committed under `.punt-labs/oo-ratchet/`.
 
