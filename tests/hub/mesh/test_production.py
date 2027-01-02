@@ -8,6 +8,7 @@ import sys
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Self
+from unittest.mock import Mock
 
 import pytest
 
@@ -15,6 +16,7 @@ from punt_lux.display.connection.peer_handler import PeerHandler
 from punt_lux.display.cross_host_listener import CrossHostListener
 from punt_lux.display.display_log import DisplayLog
 from punt_lux.display.settings.rooms_file import RoomsFile
+from punt_lux.hub.room_board import RoomBoard
 from tests.display._mtls_harness import MtlsMaterial
 from tests.display.connection.connection_harness import ServedDisplay
 from tests.pty.restart_rig import HubProcess, Sandbox, wait_until
@@ -30,6 +32,7 @@ class Node:
     _box: Sandbox
     _env: dict[str, str]
     _port: int
+    _layout: str
 
     def __new__(
         cls, box: Sandbox, name: str, material: MtlsMaterial, display: int
@@ -62,8 +65,8 @@ class Node:
         stack.callback(process.stop)
         process.wait_listening()
 
-    def cli(self, *args: str) -> str:
-        result = subprocess.run(
+    def _run(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
             [str(Path(sys.executable).with_name("lux")), "hub", "mesh", *args],
             env=self._env,
             timeout=30,
@@ -71,6 +74,9 @@ class Node:
             capture_output=True,
             check=False,
         )
+
+    def cli(self, *args: str) -> str:
+        result = self._run(*args)
         assert result.returncode == 0, result.stderr
         return result.stdout
 
@@ -78,6 +84,7 @@ class Node:
         assert f"on for {layout}" in self.cli(
             "on", "--layout", layout, "--host", "127.0.0.1", "--port", str(self._port)
         )
+        self._layout = layout
 
     def status(self) -> str:
         directory = self._box.home / ".punt-labs" / "lux"
@@ -97,9 +104,31 @@ class Node:
         assert wait_until(lambda: expected in self.status(), 20), self.status()
 
     def leave(self) -> None:
-        assert "sharing off" in self.cli("off")
+        result = self._run("off")
+        if result.returncode == 0:
+            assert "sharing off" in result.stdout
+        else:
+            assert result.returncode == 1 and not result.stdout, result
+            assert result.stderr == (
+                "Warning: Room sharing off. Board coverage may be stale. "
+                "Retrying automatically.\n"
+            )
         with socket.socket() as probe:
             assert probe.connect_ex(("127.0.0.1", self._port)) != 0
+        board = RoomBoard(self._box.home / ".punt-labs" / "lux" / "room-board.db")
+
+        def withdrawn() -> bool:
+            if not self.status().startswith(
+                "Room sharing off. 0 authenticated links, 0 presence snapshots."
+            ):
+                return False
+            report = board.coverage.report(self._layout)
+            return report.status == "local-only" and not report.peers
+
+        assert wait_until(withdrawn, 20), (
+            self.status(),
+            board.coverage.report(self._layout),
+        )
 
     def rotate(self, material: MtlsMaterial, name: str) -> None:
         key_path = Path(self._env["LUX_DISPLAY_TLS_KEY"])
@@ -122,6 +151,51 @@ class Node:
 def _expect_pairs(nodes: list[Node]) -> None:
     for node in nodes:
         node.expect(len(nodes) - 1)
+
+
+def test_leave_waits_for_coverage_after_durable_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    box = Sandbox()
+    try:
+        node = Node(box, "a.example", MtlsMaterial(tmp_path), _port())
+        board = RoomBoard(box.home / ".punt-labs" / "lux" / "room-board.db")
+        board.coverage.expect("blue", ("b" * 32,))
+        warning = (
+            "Warning: Room sharing off. Board coverage may be stale. "
+            "Retrying automatically.\n"
+        )
+        run = Mock(return_value=subprocess.CompletedProcess([], 0, "on for blue", ""))
+        monkeypatch.setattr(subprocess, "run", run)
+        node.join("blue")
+        for code, error in (
+            (1, "restart may restore\n"),
+            (2, warning),
+            (1, warning + "extra"),
+        ):
+            run.return_value = subprocess.CompletedProcess([], code, "", error)
+            with pytest.raises(AssertionError):
+                node.leave()
+        run.return_value = subprocess.CompletedProcess([], 1, "", warning)
+        with pytest.raises(AssertionError):
+            node.cli("status")
+        checks = 0
+
+        def status(_node: Node) -> str:
+            nonlocal checks
+            checks += 1
+            if checks == 1:
+                return "Room sharing off. 1 authenticated links, 1 presence snapshots."
+            if checks == 3:
+                board.coverage.expect("blue", ())
+            return "Room sharing off. 0 authenticated links, 0 presence snapshots."
+
+        monkeypatch.setattr(Node, "status", status)
+        node.leave()
+        assert checks >= 3
+        assert board.coverage.report("blue").status == "local-only"
+    finally:
+        box.remove()
 
 
 @pytest.mark.integration

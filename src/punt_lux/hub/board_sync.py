@@ -107,7 +107,7 @@ class BoardSync:
         try:
             await exchange.run()
         except ValueError:
-            endpoint.conflict()
+            await asyncio.to_thread(endpoint.conflict)
             raise
         finally:
             link.stop_board_stream()
@@ -137,9 +137,9 @@ class _Stream:
         while self.link.current():
             cut = await asyncio.to_thread(self.end.cut)
             if not await self._both(ready=turn % 30 != 0 and previous == cut):
-                self.end.start()
+                await asyncio.to_thread(self.end.start)
                 previous = await self._repair(turn)
-                self.end.complete()
+                await asyncio.to_thread(self.end.complete)
             turn += 1
             await asyncio.sleep(1)
 

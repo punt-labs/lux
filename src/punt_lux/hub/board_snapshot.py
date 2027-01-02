@@ -52,8 +52,7 @@ class BoardEndpoint:
 
     def start(self) -> None:
         """Enter catch-up under the authenticated link's current generation."""
-        with self.link.hold():
-            self._session.start()
+        self._session.start(commit=self.link.commit)
 
     def disconnect(self) -> None:
         """Mark this session offline without touching a successor."""
@@ -65,8 +64,7 @@ class BoardEndpoint:
 
     def complete(self) -> None:
         """Publish a verified round only while the binding is still current."""
-        with self.link.hold():
-            self._session.mark("Connected")
+        self._session.mark("Connected", commit=self.link.commit)
 
     def conflict(self) -> None:
         """Expose conflicting evidence until a successful recheck."""

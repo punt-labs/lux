@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 from uuid import uuid4
@@ -10,6 +11,8 @@ from uuid import uuid4
 from punt_lux.wire.operations.board import BoardCoverage, PeerCoverage
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.hub.room_board import RoomBoard
     from punt_lux.wire.operations.board import PeerState
 
@@ -93,7 +96,11 @@ class BoardSession:
     peer: str
     token: str
 
-    def start(self) -> None:
+    def start(
+        self,
+        *,
+        commit: Callable[[sqlite3.Connection], None] = sqlite3.Connection.commit,
+    ) -> None:
         """Expose a connected but unverified session before the first comparison."""
         with self.board.connection() as db:
             db.execute(
@@ -103,8 +110,15 @@ class BoardSession:
                 state=excluded.state""",
                 (self.layout, self.peer, _BOOT, self.token),
             )
+            commit(db)
 
-    def mark(self, state: PeerState, *, conflict: bool = False) -> None:
+    def mark(
+        self,
+        state: PeerState,
+        *,
+        conflict: bool = False,
+        commit: Callable[[sqlite3.Connection], None] = sqlite3.Connection.commit,
+    ) -> None:
         """Retain a conflict through disconnect until a full comparison succeeds."""
         with self.board.connection() as db:
             updated = db.execute(
@@ -125,3 +139,4 @@ class BoardSession:
             )
             if not updated.rowcount and state == "Connected":
                 raise ConnectionError("board session retired")
+            commit(db)

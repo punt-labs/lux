@@ -12,6 +12,7 @@ from punt_lux.wire.mesh.inventory import InventoryEntry, InventoryScope
 from punt_lux.wire.operations.board import BoardRow
 
 if TYPE_CHECKING:
+    import sqlite3
     from collections.abc import Callable
     from contextlib import AbstractContextManager
 
@@ -52,8 +53,8 @@ class RowTransfer:
 class BoardReplica:
     """Bind one store to an authenticated peer and its session generation.
 
-    Check current trust, consent and layout under the same lock used to
-    retire the session. Never hold that lock while waiting for SQLite writers.
+    Recheck the session after SQLite writer contention. Disconnect drains
+    admitted commits under the same lock without blocking retirement.
     """
 
     board: RoomBoard
@@ -107,6 +108,11 @@ class BoardReplica:
             transfer.verified()
             return transfer
 
+    def commit(self, db: sqlite3.Connection) -> None:
+        """Admit a row or coverage change only while this link is current."""
+        with self.commit_lock, self.hold():
+            db.commit()
+
     def ingest(self, transfer: RowTransfer) -> bool:
         """Acknowledge after commit; an identical redelivery returns False."""
         self.require(transfer.scope, self.peer_id)
@@ -135,7 +141,5 @@ class BoardReplica:
                     transfer.body,
                 ),
             )
-            # The session may have retired during validation or SQLite contention.
-            with self.commit_lock, self.hold():
-                db.commit()
+            self.commit(db)
             return True
