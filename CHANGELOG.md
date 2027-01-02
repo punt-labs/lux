@@ -190,6 +190,10 @@
 
 ### Changed
 
+- `lux.log` gains one `Configured <role> diagnostics (pid=N)` line each time a
+  Lux process starts.
+- When several Lux processes start together, each waits up to 8 seconds for the
+  local telemetry store before turning telemetry off.
 - Find model verification scripts under `scripts/models/` and font preparation
   scripts under `scripts/fonts/`. The bundled fonts are unchanged.
 - Move the standalone Go module for `lux-trust` to `packages/lux-trust`
@@ -198,7 +202,7 @@
   off, for you or for an agent. `lux enable` and `lux disable` remove the old
   ones from the settings file of their scope and say so, so run one of them once
   at each scope you enabled. Installing and uninstalling still ask.
-- For contributors: the code-quality gates run `punt-oo-ratchet` 0.19.0. The OO
+- For contributors: the code-quality gates run `punt-oo-ratchet` 0.20.0. The OO
   baseline is rewritten once, with no source change: `max_params`, the longest
   signature, replaces the average, and `complexity_excess` is counted for each
   100 code lines.
