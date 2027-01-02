@@ -115,6 +115,9 @@ class RenderLoop:
         )
         self._body = FrameBody(self._scenes, self._render_framed_scene)
         # Inline import keeps this off efferent coupling.
+        from punt_lux.display.hub_browser import HubBrowser
+        from punt_lux.display.hub_connections import HubConnections
+        from punt_lux.display.menus.help_menu import HelpMenu
         from punt_lux.display.replica.address_rendering import AddressRendering
 
         self._addressing = AddressRendering()
@@ -134,6 +137,10 @@ class RenderLoop:
         )
         splits = DisplaySetup.split_positions(self._saved)
         projection = self._tiles.room_projection(terminals, splits)
+        connections = HubBrowser(
+            HubConnections(self._addressing, self._scenes, self._tiles).read,
+            lambda: self._settings.theme,
+        )
         self._menus = MenuReplica(
             click_room=projection.current_room_id,
             emit_event=self._outbox.emit,
@@ -148,13 +155,16 @@ class RenderLoop:
                 is_tiling=lambda: self._tiles.is_tiling,
                 on_toggle_tiling=self._tiles.toggle_tiling,
                 on_raise_frame=self._tiles.raise_frame,
-                on_open_keys=self._keys.open_panel,
-                on_open_performance=self._smoothness.open_window,
+                help_menu=HelpMenu(
+                    self._keys.open_panel,
+                    self._smoothness.open_window,
+                    connections.open,
+                ),
                 chrome=self._chrome,
             ),
             hub_chords=layout.hub_chords(),
         )
-        self._keys.bind(self._tiles, self._menus)
+        self._keys.bind(self._tiles, self._menus, connections)
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )

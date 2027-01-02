@@ -42,7 +42,7 @@ def test_opening_the_window_through_the_owner_shows_it(
     smoothness.open_window()
     smoothness.render(imgui)
 
-    assert imgui.titles == ["Performance###performance"]
+    assert imgui.titles == ["Display performance###performance"]
 
 
 def test_the_standard_window_shows_the_frames_the_turn_swapped(

@@ -123,7 +123,7 @@ class TestConnect:
     ) -> None:
         peers.admit(_A)
         decision = peers.connect(_A)
-        assert decision.arrivals == (ClientIdentified(_A, _HUB),)
+        assert decision.arrivals == (ClientIdentified(_A, _HUB, transport="Local"),)
         assert peers.handler.is_hub(_A)
         assert peers.handler.generation_for_hub(_HUB.wire_token) == _A
 
@@ -137,7 +137,7 @@ class TestConnect:
 
         decision = peers.handler.handle(_A, message)
 
-        assert decision.arrivals == (ClientIdentified(_A, _HUB, "an-id"),)
+        assert decision.arrivals == (ClientIdentified(_A, _HUB, "an-id", "Local"),)
 
     def test_a_test_probe_is_identified_but_is_not_a_hub(self, peers: _Setup) -> None:
         peers.admit(_A)
@@ -284,12 +284,19 @@ class TestContent:
         ]
         assert arrivals == [
             MenusArrived(_HUB, menus),
-            CallbackMenusArrived(_HUB, callbacks),
+            CallbackMenusArrived(_HUB, callbacks, _A),
             ThemeArrived(_HUB, theme),
         ]
 
 
 class TestManifest:
+    def test_test_peer_cannot_supply_inventory(self, peers: _Setup) -> None:
+        peers.admit(_A)
+        message = CallbackMenuMessage([], inventory=())
+        assert not peers.handler.handle(_A, message).arrivals
+        peers.connect(_A, kind="test")
+        assert not peers.handler.handle(_A, message).arrivals
+
     def test_a_hubs_manifest_names_every_live_hub(self, peers: _Setup) -> None:
         peers.admit(_A)
         peers.admit(_B)

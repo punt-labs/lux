@@ -118,6 +118,9 @@ class ArrivalApplier:
 
     @apply.register
     def _callback_menus(self, arrival: CallbackMenusArrived) -> None:
+        self._addressing.report_clients(
+            arrival.hub, str(arrival.generation), arrival.menus.inventory
+        )
         self._menus.replace_callback_menus(arrival.menus.submenus, arrival.hub)
 
     @apply.register
@@ -132,7 +135,9 @@ class ArrivalApplier:
 
     @apply.register
     def _identified(self, arrival: ClientIdentified) -> None:
-        self._addressing.note_connection(arrival.hub, str(arrival.generation))
+        self._addressing.note_connection(
+            arrival.hub, str(arrival.generation), arrival.transport
+        )
         self._scenes.departure.sweep.instances.note(
             arrival.hub, arrival.hub_instance_id
         )

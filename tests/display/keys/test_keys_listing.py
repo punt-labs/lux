@@ -46,7 +46,7 @@ def test_chords_are_shown_as_pressed_on_each_platform() -> None:
 def test_an_overridden_chord_is_listed_and_the_default_is_not() -> None:
     layout = KeyLayout.requested(Platform.OTHER, {"toggle-keys": "Mod+Alt+K"})
     shown = _shown(layout)
-    assert shown["Keys"] == "Ctrl+Shift+Alt+K"
+    assert shown["Keyboard shortcuts"] == "Ctrl+Shift+Alt+K"
     assert "Ctrl+Shift+K" not in shown.values()
 
 

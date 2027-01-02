@@ -25,7 +25,7 @@ def test_opening_draws_one_window_and_raises_it_only_while_settling() -> None:
     panel.open()
     for _ in range(6):
         panel.render(imgui)
-    assert imgui.windows == ("Keys",) * 6
+    assert imgui.windows == ("Keyboard shortcuts",) * 6
     assert imgui.focus_requests == 3
 
 

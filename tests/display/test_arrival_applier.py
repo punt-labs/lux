@@ -115,7 +115,7 @@ class TestWhereEachArrivalGoes:
         parts = _Parts()
         message = CallbackMenuMessage(submenus=[])
 
-        parts.applier.apply(CallbackMenusArrived(_HUB_A, message))
+        parts.applier.apply(CallbackMenusArrived(_HUB_A, message, _GEN))
 
         parts.menus.replace_callback_menus.assert_called_once_with(
             message.submenus, _HUB_A
@@ -134,7 +134,7 @@ class TestWhereEachArrivalGoes:
 
         parts.applier.apply(ClientIdentified(_GEN, _HUB_A))
 
-        parts.addressing.note_connection.assert_called_once_with(_HUB_A, str(_GEN))
+        parts.addressing.note_connection.assert_called_once_with(_HUB_A, str(_GEN), "")
 
     def test_a_hubs_instance_id_is_noted_for_its_restart(self) -> None:
         parts = _Parts()

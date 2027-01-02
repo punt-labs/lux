@@ -40,6 +40,7 @@ from punt_lux.hub.recovery import SendRecovery
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
+    from punt_lux.hub.connection_inventory import ConnectionInventory
     from punt_lux.hub.crash_attribution import QuarantinePort
     from punt_lux.hub.dirty_signal import DrainedBatch
     from punt_lux.hub.frame_owner_facts import FrameOwnerFactsReader
@@ -103,6 +104,7 @@ class HubReplicator:
     _recovery: SendRecovery
     _attribution: CrashAttribution
     _sender: BatchSender
+    _inventory: ConnectionInventory | None
     _thread: threading.Thread | None
     _backoff: float
     _disconnected_retry: DisconnectedRetry
@@ -111,6 +113,7 @@ class HubReplicator:
         "_backoff",
         "_clients",
         "_disconnected_retry",
+        "_inventory",
         "_recovery",
         "_sender",
         "_signal",
@@ -129,6 +132,7 @@ class HubReplicator:
     ) -> Self:
         self = super().__new__(cls)
         self._clients = clients
+        self._inventory = None
         self._signal = DirtySignal()
         self._attribution = CrashAttribution(quarantine)
         self._sender = BatchSender(
@@ -136,7 +140,7 @@ class HubReplicator:
             menu_reader,
             callback_reader,
             clients,
-            clients.take_writer(),  # the one writer: nothing else is given the seat
+            clients.take_writer(),
             self._attribution,
             owner_facts,
         )
@@ -156,6 +160,13 @@ class HubReplicator:
         return self
 
     # -- surface API: queue-only, called by tools and click dispatch --------
+
+    def watch_inventory(self, inventory: ConnectionInventory) -> None:
+        """Bind the Hub's private roster before starting its single writer."""
+        self._require_live()
+        if self._thread is not None:
+            raise RuntimeError("bind inventory before starting replication")
+        self._inventory = inventory
 
     def mark_dirty(self, scene_id: SceneId) -> None:
         """Signal that ``scene_id`` changed. Queue-only — never sends."""
@@ -242,6 +253,8 @@ class HubReplicator:
             self._sender.charge_deaths()
             self._attribution.exit_isolation_if_stable()
             self._recovery.reset_backoff_if_stable()
+            if self._inventory is not None and self._inventory.changed():
+                self.mark_menus()
         except ProgrammerError:
             raise
         except Exception:
@@ -298,7 +311,7 @@ class HubReplicator:
         # Snapshotted BEFORE the attempt: race-safe.
         since_gen = self._clients.reconnects.reconnect_generation
         try:
-            emptied = self._sender.push(batch)
+            emptied = self._sender.push(batch, self._inventory)
         except DisplayNotConnectedError as cause:
             return self._held(batch, cause, since_gen)
         except BatchSendError as exc:

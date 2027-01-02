@@ -195,7 +195,13 @@ go-release-binaries: ## Build and checksum the four lux-trust release binaries
 	done
 	cd packages/lux-trust/dist/release && shasum -a 256 lux-trust-darwin-arm64 lux-trust-darwin-amd64 lux-trust-linux-arm64 lux-trust-linux-amd64 > checksums.txt
 
-.PHONY: check-models check-room-models
+.PHONY: check-models check-room-models check-hub-connections-model
+check-hub-connections-model: ## Check Hub inventory ownership, reconnect, selection and disconnect
+	$(require_probcli)
+	PROBCLI="$(PROBCLI)" bash scripts/models/verify_hub_connections.sh
+
+check-models: check-hub-connections-model
+
 check-room-models: ## Check Room placement, access, peer discovery, links and board repair
 	$(require_probcli)
 	PROBCLI="$(PROBCLI)" bash scripts/models/verify_rooms_model.sh

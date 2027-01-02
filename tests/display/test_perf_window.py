@@ -93,7 +93,7 @@ class TestOpening:
         window.open()
         window.render(imgui)
 
-        assert imgui.titles == ["Performance###performance"]
+        assert imgui.titles == ["Display performance###performance"]
 
     def test_it_draws_the_readout_lines_and_the_chart(self) -> None:
         window, _, chart, _ = _window()

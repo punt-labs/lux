@@ -71,7 +71,7 @@ class TerminalQuiet:
         if self._is_shutting_a_panel():
             self._drain.take()  # the Escape is the panel's, as are its repeats
         is_naming = self._naming.is_naming
-        if self._panel.has_focus:
+        if self._panel.has_focus or any(p.has_focus for p in self._closable):
             self._claims.leave_to_panel()
         if is_naming:
             self._claims.hold_all()

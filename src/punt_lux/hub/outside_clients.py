@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.hub.client_session import ClientSession
     from punt_lux.hub.frame_lifecycle import FrameLifecycle
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.kernel.connection_id import ConnectionId
@@ -43,27 +46,35 @@ class OutsideClients:
             return
         # A detached showing can outlast a CLI lease. Keep the decision for
         # that showing until it closes or its generation changes.
-        if not self._held(owner):
+        if not self._held(owner, self._frames.has_content):
             self._anchors[owner] = frame, decision.generation
 
     def window(self, owner: ConnectionId, reader: ClientIdentity | None = None) -> str:
         """Allow a validated CLI reader to use a surviving window after lease expiry."""
         if reader and reader.kind == "cli" and reader.connection_id == owner:
-            return self._held(owner)
-        client = self._clients.live_sessions().get(owner)
+            return self._held(owner, self._frames.has_content)
+        return self.live_window(
+            owner, self._clients.live_sessions().get(owner), self._frames.has_content
+        )
+
+    def live_window(
+        self,
+        owner: ConnectionId,
+        client: ClientSession | None,
+        has_content: Callable[[str], bool],
+    ) -> str:
+        """Check the live owner and its actual showing against one store read."""
         if not client or not client.identity:
             return ""
         if client.identity.kind not in ("cli", "mcp-session"):
             return ""
-        return self._held(owner)
+        return self._held(owner, has_content)
 
-    def _held(self, owner: ConnectionId) -> str:
+    def _held(self, owner: ConnectionId, has_content: Callable[[str], bool]) -> str:
         if owner not in self._anchors:
             return ""
         frame, generation = self._anchors[owner]
-        if self._frames.generation_of(frame) == generation and self._frames.has_content(
-            frame
-        ):
+        if self._frames.generation_of(frame) == generation and has_content(frame):
             return frame
         del self._anchors[owner]
         return ""

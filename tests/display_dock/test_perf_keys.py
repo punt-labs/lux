@@ -20,7 +20,7 @@ def focused_perf(dock_display: DockDisplay) -> DockDisplay:
 
 
 def _perf_is_open(display: DockDisplay) -> bool:
-    return "Performance###performance" in display.order()
+    return "Display performance###performance" in display.order()
 
 
 def test_close_shuts_performance(focused_perf: DockDisplay) -> None:

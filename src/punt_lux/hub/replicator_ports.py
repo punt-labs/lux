@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.death_queue import StallBook
     from punt_lux.hub.dial_death import DialDeath
     from punt_lux.hub.dial_ref import DialRef
+    from punt_lux.wire.model import CallbackMenuMessage
     from punt_lux.wire.model.ids import SceneId
 
 __all__ = [
@@ -86,7 +87,7 @@ class DisplaySender(ScenePusher, Protocol):
     def set_menu(self, menus: list[dict[str, object]]) -> None:
         """Replace the display's agent menu bar with the given wire menus."""
 
-    def set_callback_menus(self, submenus: list[dict[str, object]]) -> None:
+    def set_callback_menus(self, message: CallbackMenuMessage) -> None:
         """Replace the display's Projects menu."""
 
 

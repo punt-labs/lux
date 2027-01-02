@@ -27,7 +27,7 @@ class KeysPanel:
     def __new__(cls, table: KeysTable) -> Self:
         self = super().__new__(cls)
         self._table = table
-        self._window = PanelWindow("Keys###keys")
+        self._window = PanelWindow("Keyboard shortcuts###keys")
         return self
 
     @property
