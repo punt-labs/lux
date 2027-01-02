@@ -201,8 +201,8 @@ Room number ("Deploys · 3") when it is in another Room and with a down arrow
 frame, undocking it first. Dock All and Undock All go dim when there is nothing
 to do, and Tile All also while Tile Frames is off.
 
-Every shortcut is listed in the **Keys panel**: press Ctrl+Shift+K (Cmd+K on
-macOS) or choose **Help ▸ Keys**. The panel groups the shortcuts as Frames,
+Press Ctrl+Shift+K (Cmd+K on macOS) or choose **Help ▸ Keyboard shortcuts**
+to see every shortcut. The panel groups the shortcuts as Frames,
 Focus, Layout, Rooms and Display, and floats above the tiled frames. Close it with its
 × button, by pressing the same shortcut again (from anywhere), or, while it has
 keyboard focus (click its title bar), with Escape or Close Frame (Ctrl+Shift+W,
@@ -372,7 +372,7 @@ Ask an agent to open a file or folder, or do it yourself in a terminal:
 
 ```bash
 lux-files open docs/user-guide.md
-lux-files open docs/user-guide.md#the-performance-panel
+lux-files open docs/user-guide.md#display-performance
 lux-files open src/app.py:12
 lux-files open ~/Downloads/report
 ```
@@ -400,9 +400,22 @@ A new frame gets one too when it leaves the keyboard where you were typing. It t
 the keyboard only if it holds a terminal, the Room was empty, or it opens under your
 pointer.
 
-## The Performance Panel
+## Hub connections
 
-**Help ▸ Performance** opens a small panel that shows how smoothly the Lux
+Choose **Help ▸ Hub connections** to see which Hubs are connected to this
+Display. Select a Hub on the left, then a Room in the middle. The right
+column lists the frames in that Room and the clients that own them. Each
+column scrolls independently. Use Left and Right to change columns and Up
+and Down to move through the list. Browsing never switches your Room.
+
+**None** groups windows without a Room and clients without a known placement.
+A docked terminal leaves its Room. A docked output panel keeps its Room.
+A frame can outlive its client, so the frame and client totals can differ.
+**Copy details** copies the displayed information. Escape closes the panel.
+
+## Display performance
+
+**Help ▸ Display performance** opens a small panel that shows how smoothly the Lux
 window has drawn the last 60 seconds. It refreshes about once a second and stays
 above your frames. Close it with its close button, or with Escape or Close Frame
 while it has keyboard focus; the menu entry opens it again, or brings it to the
@@ -715,8 +728,8 @@ Ctrl+Shift+Space resumes a paused terminal. A key is a letter, a digit, one of
 `to-room-1` to `to-room-10` (move the frame there, `Alt+Shift+1` to
 `Alt+Shift+0`; `Mod+Alt+1` to `Mod+Alt+0` on macOS),
 `name-room` (`Mod+.`), `rename-terminal` (`Mod+,`),
-`toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names` (Frame Names,
-`Mod+N`). The Keys panel (**Help ▸ Keys**) lists the shortcuts in
+`toggle-keys` (Keyboard shortcuts, `Mod+K`) and `toggle-names` (Frame Names,
+`Mod+N`). **Help ▸ Keyboard shortcuts** lists the shortcuts in
 force, so an override you make shows there.
 If your keyboard layout types a character with AltGr+Shift and a digit, that press
 moves the frame instead. Give `to-room-1` to `to-room-10` other keys, such as

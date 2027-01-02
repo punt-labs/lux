@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, cast
 
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
+from punt_lux.hub.connection_inventory import ConnectionInventory
 from punt_lux.hub.frame_owner_facts_instance import hub_frame_owner_facts
 from punt_lux.hub.hub_store_factory import hub_clients, hub_display
 from punt_lux.hub.inbox import offer as inbox_offer
@@ -64,6 +65,7 @@ hub_replicator = HubReplicator(
     hub_display,
     hub_frame_owner_facts,
 )
+hub_replicator.watch_inventory(ConnectionInventory(hub_clients, hub_display))
 
 # Closes the bootstrap ordering gap: the Display endpoint is registered
 # before this replicator exists, so its connect-success hook (DES-068)

@@ -8,7 +8,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, NamedTuple, Self, final
 
 from punt_lux.hub.click_launches import ClickLaunches
-from punt_lux.hub.frame_owners import FrameKey, TerminalClaims
+from punt_lux.hub.frame_owners import ContactWindows, FrameKey, TerminalClaims
 from punt_lux.hub.layout_authority import LayoutAuthority
 from punt_lux.hub.outside_clients import OutsideClients
 from punt_lux.hub.room_participants import RoomParticipants
@@ -19,10 +19,11 @@ from punt_lux.hub.terminal_clicks import TerminalClicks
 from punt_lux.wire.operations.room_status import RoomStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Mapping
 
     from punt_lux.hub.callback_ports import CallbackListener
     from punt_lux.hub.client_lifecycle import ClientLifecycle
+    from punt_lux.hub.client_session import ClientSession
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.hub.hub_display import HubDisplay, StoreContext
     from punt_lux.kernel.connection_id import ConnectionId
@@ -171,7 +172,8 @@ class RoomPlacements:
 
     def _window(self, scope: Scope) -> str:
         if scope.origin:
-            return self._terminal_window(scope.origin.session)
+            matches = self._terminals.matching(scope.origin.session)
+            return TerminalClaims.visible(matches, self._places)
         return self._outside.window(scope.connection_id, scope.reader_identity)
 
     def snapshot(self, scope: Scope) -> RoomFrameSnapshot | None:
@@ -364,23 +366,14 @@ class RoomPlacements:
             for sid in frames.scenes_in_frame(frame_id)
         )
 
-    def _eligible(self, scope: Scope) -> bool:
+    def _eligible(
+        self, scope: Scope, live: Mapping[ConnectionId, ClientSession]
+    ) -> bool:
         if not scope.is_contact or scope.provider_room or scope.files_session:
             return False
         if self._store.files.serves(scope.connection_id):
             return False
-        session = self._clients.live_sessions().get(scope.connection_id)
-        return RoomContact(scope).matches(session)
-
-    def _terminal_window(self, session: str) -> str:
-        if not session:
-            return ""
-        matches = self._terminals.matching(session)
-        if len(matches) != 1:
-            return ""
-        frame = matches[0]
-        decision = self._places.get(frame)
-        return frame if decision and not decision.minimized else ""
+        return RoomContact(scope).matches(live.get(scope.connection_id))
 
     def room_for(self, scope: Scope) -> str | None:
         """Resolve a caller's origin here, never from the currently viewed Room."""
@@ -393,7 +386,7 @@ class RoomPlacements:
                     if self._clicks.current(scope, scope.clicked)
                     else None
                 )
-            if not self._eligible(scope):
+            if not self._eligible(scope, self._clients.live_sessions()):
                 return None
             return self.frame_room(self._window(scope))
 
@@ -432,15 +425,32 @@ class RoomPlacements:
             self._changed = changed
             self._remote = remote
 
+    def client_rooms(
+        self, live: Mapping[ConnectionId, ClientSession]
+    ) -> dict[ConnectionId, str]:
+        """Resolve observed contacts under the inventory caller's store lock.
+
+        These are local participant scopes, never clicks or delegated reads.
+        The indexes live for exactly this snapshot, including lease checks.
+        """
+        windows = ContactWindows(
+            self._store, live, self._outside, self._terminals, self._places
+        )
+
+        def resolve(scope: Scope) -> str | None:
+            if not self._eligible(scope, live):
+                return None
+            window = windows.window(scope)
+            return self._location(window)[0] if window else None
+
+        return self._participants.client_rooms(live, resolve)
+
     def placements(self, layout_id: str) -> dict[str, str]:
         """Snapshot local residents only for a matching, confirmed layout."""
         with self._store.write_lock():
             if not layout_id or layout_id != self._places.layout_id:
                 return {}
-            return {
-                token: room
-                for token, _, room in self._participants.residents(self.room_for)
-            }
+            return self._participants.placements(self.room_for)
 
     def status(self, scope: Scope) -> RoomStatus:
         """Report remote observations only after resolving the local caller."""
@@ -448,7 +458,7 @@ class RoomPlacements:
             # Status announces presence. Check the previous record before the
             # announcement can replace its identity or add an observed address.
             if scope.reader_identity is not None:
-                if not self._eligible(scope):
+                if not self._eligible(scope, self._clients.live_sessions()):
                     return RoomStatus(room_id=None, local=())
                 self._lifecycle.identify(
                     scope.connection_id, scope.reader_identity, scope.client_host
@@ -459,15 +469,6 @@ class RoomPlacements:
                 return RoomStatus(room_id=None, local=())
             return RoomStatus(
                 room_id=room,
-                local=self._roster(room),
+                local=self._participants.roster(room, self.room_for),
                 remote=self._remote(self._places.layout_id, room),
             )
-
-    def _roster(self, room: str) -> tuple[str, ...]:
-        return tuple(
-            sorted(
-                name
-                for _, name, here in self._participants.residents(self.room_for)
-                if here == room
-            )
-        )

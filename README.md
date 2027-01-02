@@ -99,6 +99,7 @@ lux scene show hello-lux '{"title":"Hello from Lux","elements":[{"kind":"text","
 - **Interactive controls** --- send button clicks, form input, and row selections back to clients.
 - **Searchable tables** --- filter rows and open row details when the scene includes them.
 - **Rooms and frames** --- switch between named workspaces. Tile, float, or dock frames, and move them between Rooms.
+- **Hub connections** --- choose [Help ▸ Hub connections](docs/user-guide.md#hub-connections) to see each Hub's clients and frames by Room.
 - **Read a Room** --- run `lux frame ls` in a Lux terminal, then `lux frame inspect ID` to read a panel's public data and see who published it. [Room reads](docs/reference.md#read-a-room) work on the local Hub without a running Display.
 - **Applets** --- browse repositories with Lux Files or use tools such as the Vox player without involving an agent.
 - **Themes** --- use Dark or Light across scenes and terminals.

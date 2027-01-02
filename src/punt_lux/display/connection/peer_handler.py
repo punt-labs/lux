@@ -27,7 +27,6 @@ from punt_lux.wire.model import (
     SceneMessage,
     ThemeMessage,
 )
-from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
     import socket
@@ -124,10 +123,6 @@ class PeerHandler:
             case _:
                 return self._queries.decide(generation, message)
 
-    def _hub_of(self, generation: ClientGeneration) -> HubId:
-        identity = self._registry.identity_of(generation)
-        return HubId.stub() if identity is None else identity.hub
-
     def _scene(
         self, generation: ClientGeneration, message: SceneMessage
     ) -> FrameDecision:
@@ -167,7 +162,8 @@ class PeerHandler:
         message: MenuMessage | CallbackMenuMessage | ThemeMessage,
     ) -> FrameDecision:
         """Pass menus and theme on from an identified client; drop any other."""
-        if self._registry.identity_of(generation) is None:
+        identity = self._registry.identity_of(generation)
+        if identity is None:
             self._record_error(
                 "error",
                 f"unidentified connection (client={generation}) attempted "
@@ -175,12 +171,14 @@ class PeerHandler:
                 "",
             )
             return FrameDecision()
-        hub = self._hub_of(generation)
+        hub = identity.hub
         match message:
             case MenuMessage():
                 arrival: Arrival = MenusArrived(hub, message)
             case CallbackMenuMessage():
-                arrival = CallbackMenusArrived(hub, message)
+                if message.inventory is not None and not identity.is_hub:
+                    return FrameDecision()
+                arrival = CallbackMenusArrived(hub, message, generation)
             case ThemeMessage():
                 arrival = ThemeArrived(hub, message)
         return FrameDecision(arrivals=(arrival,))

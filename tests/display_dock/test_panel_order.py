@@ -9,8 +9,8 @@ import pytest
 if TYPE_CHECKING:
     from tests.display_dock.dock_display import DockDisplay
 
-_KEYS = "Keys###keys"
-_PERF = "Performance###performance"
+_KEYS = "Keyboard shortcuts###keys"
+_PERF = "Display performance###performance"
 
 
 @pytest.fixture

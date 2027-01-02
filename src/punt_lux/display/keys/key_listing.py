@@ -95,7 +95,7 @@ class KeyCatalogue:
         KeyRow(KeyGroup.LAYOUT, KeyAction.SWAP_UP, "Swap Up"),
         KeyRow(KeyGroup.LAYOUT, KeyAction.SWAP_DOWN, "Swap Down"),
         KeyRow(KeyGroup.LAYOUT, KeyAction.TOGGLE_SPLIT, "Toggle Split"),
-        KeyRow(KeyGroup.DISPLAY, KeyAction.TOGGLE_KEYS, "Keys"),
+        KeyRow(KeyGroup.DISPLAY, KeyAction.TOGGLE_KEYS, "Keyboard shortcuts"),
         KeyRow(KeyGroup.DISPLAY, KeyAction.TOGGLE_NAMES, "Frame Names"),
         RoomKeyRun(KeyGroup.ROOMS, "Go to Room", "room-"),
         RoomKeyRun(KeyGroup.ROOMS, "Move to Room", "to-room-"),

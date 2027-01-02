@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import punt_lux.hub as hub
+from punt_lux.hub.connection_inventory import ConnectionInventory
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
@@ -30,6 +31,13 @@ def test_two_live_helpers_claiming_one_terminal_withdraw_its_seat() -> None:
     factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     client = make_client(factory=factory)
     rooms = factory.display.rooms
+    inventory = ConnectionInventory(factory.clients, factory.display)
+
+    def reported_room() -> str:
+        return next(
+            row.room for row in inventory.read() if row.key == DEFAULT_CONNECTION
+        )
+
     headers = {TerminalOrigin.HEADER: SESSION}
     scope = Scope.in_process(DEFAULT_CONNECTION).from_terminal(TerminalOrigin(SESSION))
     name = "terminal-" + SESSION
@@ -59,6 +67,7 @@ def test_two_live_helpers_claiming_one_terminal_withdraw_its_seat() -> None:
 
     claim("one", BLUE)
     assert client.get("/room", headers=headers).json()["room_id"] == BLUE
+    assert reported_room() == BLUE
     before = rooms.revision_for(scope)
     # An unrelated panel may use a terminal-like local name. It cannot
     # interrupt a writer in another connection's terminal.
@@ -82,7 +91,9 @@ def test_two_live_helpers_claiming_one_terminal_withdraw_its_seat() -> None:
         ),
     )
     assert rooms.revision_for(scope) == before
+    assert reported_room() == BLUE
     claim("two", GOLD)
+    assert reported_room() == ""
     assert client.get("/room", headers=headers).json() == {
         "room_id": None,
         "local": [],
@@ -96,6 +107,7 @@ def test_two_live_helpers_claiming_one_terminal_withdraw_its_seat() -> None:
         .connection_id
     )
     assert rooms.room_for(scope) == BLUE
+    assert reported_room() == BLUE
     assert rooms.revision_for(scope) > before
 
 

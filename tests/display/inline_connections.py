@@ -9,6 +9,7 @@ implementation of those rules.
 
 from __future__ import annotations
 
+import socket
 import weakref
 from typing import TYPE_CHECKING, Literal
 
@@ -41,6 +42,8 @@ _RIGS: weakref.WeakKeyDictionary[RenderLoop, _Rig] = weakref.WeakKeyDictionary()
 
 class _Descriptor:
     """A socket stand-in that is only a descriptor number, with no peer to ask."""
+
+    family = socket.AF_UNSPEC
 
     def __init__(self, fd: int) -> None:
         self._fd = fd

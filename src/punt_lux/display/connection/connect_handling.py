@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+import socket
+import ssl
 import time
 from typing import TYPE_CHECKING, Literal, Self, final
 
-from punt_lux.display.connection.arrivals import ClientIdentified
+from punt_lux.display.connection.arrivals import ClientDeparted, ClientIdentified
 from punt_lux.display.connection.frame_handler import FrameDecision
 from punt_lux.display.connection.peer_identity import PeerIdentity
 from punt_lux.kernel.socket_owner import SocketOwner
@@ -93,16 +95,26 @@ class ConnectHandling:
         instance_id: str,
     ) -> FrameDecision:
         stale = self._stale_hub(generation, kind, hub)
+        previous = self._registry.identity_of(generation)
         if kind != "hub":
             self._note_test_probe(generation, name)
         self._registry.identify(
             generation, PeerIdentity(kind, name, hub, self._wall_clock())
         )
         logger.info("client %s identified as %r (kind=%s)", generation, name, kind)
+        retired: tuple[ClientDeparted, ...] = ()
+        if previous and previous.is_hub and (kind != "hub" or previous.hub != hub):
+            retired = (
+                ClientDeparted(generation, previous.hub, self._registry.live_hubs()),
+            )
         if kind != "hub":
-            return FrameDecision()
-        identified = ClientIdentified(generation, hub, instance_id)
-        return FrameDecision(ends=stale, arrivals=(identified,))
+            return FrameDecision(arrivals=retired)
+        sock = self._registry.sock_of(generation)
+        transport = "TLS" if isinstance(sock, ssl.SSLSocket) else ""
+        if sock.family == socket.AF_UNIX:
+            transport = "Local"
+        identified = ClientIdentified(generation, hub, instance_id, transport)
+        return FrameDecision(ends=stale, arrivals=(*retired, identified))
 
     def _stale_hub(
         self,

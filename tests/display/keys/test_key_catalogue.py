@@ -40,4 +40,4 @@ def test_the_focus_and_layout_groups_keep_their_wording() -> None:
 
 
 def test_the_display_group_holds_keys_and_frame_names() -> None:
-    assert _listing()["Display"] == ["Keys", "Frame Names"]
+    assert _listing()["Display"] == ["Keyboard shortcuts", "Frame Names"]
