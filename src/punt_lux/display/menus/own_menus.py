@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from punt_lux.display.menus.windows_menu import MenuRooms
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
+    from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.display.window_chrome import WindowChromeCommands
     from punt_lux.wire.model.identity import HubId
 
@@ -74,6 +75,31 @@ class OwnMenus:
         "_settings",
         "_windows",
     )
+
+    @classmethod
+    def for_tiles(
+        cls,
+        settings: WindowPreferences,
+        get_all_frames: Callable[[], Sequence[Frame]],
+        addressing: AddressRendering,
+        tiles: TiledFrames,
+        help_menu: HelpMenu,
+        chrome: WindowChromeCommands,
+    ) -> Self:
+        """Bind all Frames commands to the Display's current tile manager."""
+        return cls(
+            settings=settings,
+            get_all_frames=get_all_frames,
+            addressing=addressing,
+            on_tile_all=tiles.tile_all,
+            can_tile_all=lambda: tiles.can_tile_all,
+            rooms=tiles,
+            is_tiling=lambda: tiles.is_tiling,
+            on_toggle_tiling=tiles.toggle_tiling,
+            on_raise_frame=tiles.raise_frame,
+            help_menu=help_menu,
+            chrome=chrome,
+        )
 
     def __new__(
         cls,

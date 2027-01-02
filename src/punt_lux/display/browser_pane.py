@@ -44,7 +44,10 @@ class BrowserPane:
             ]
         )
         gap = round(ui.get_font_size() / 2)
-        return cls(ui, palette, width, round(numbers) + gap, round(counts) + gap)
+        pane = cls(ui, palette, width, round(numbers) + gap, round(counts) + gap)
+        if pane.wrap < ui.calc_text_size("Room").x:
+            return cls(ui, palette, width)
+        return pane
 
     @property
     def unit(self) -> float:
@@ -52,7 +55,7 @@ class BrowserPane:
 
     @property
     def inset(self) -> int:
-        return round(10 * self.unit)
+        return min(round(10 * self.unit), max(3, self.width // 12))
 
     @property
     def edge(self) -> int:
@@ -120,6 +123,13 @@ class BrowserPane:
         if isinstance(entry, BrowserRoom):
             if entry.number is None:
                 self.rule((x, y - 1), (x + self.edge, y - 1))
+            if not self.number_width:
+                name = f"{entry.number_text} {entry.name}".strip()
+                return (
+                    name,
+                    f"{entry.frames} frame" + ("" if entry.frames == 1 else "s"),
+                    0,
+                )
             return entry.name, "", 0
         if isinstance(entry, BrowserHub):
             return entry.label, "Connected", round(15 * self.unit)
@@ -159,7 +169,7 @@ class BrowserPane:
         self._highlight(selected=selected, active=active)
         y += gap
         self.text((x + self.left, y), title, p.text, self.wrap)
-        if isinstance(entry, BrowserRoom):
+        if isinstance(entry, BrowserRoom) and self.number_width:
             self.text((x + self.inset, y), entry.number_text, p.dim)
             self._aligned((x, y), str(entry.frames), p.text if selected else p.dim)
         if detail:

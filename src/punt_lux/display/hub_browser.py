@@ -202,7 +202,7 @@ class HubBrowser:
         self._navigate(ui)
         scale = ui.get_font_size() / 14
         view = ui.get_main_viewport().size
-        width = round(max(300, min(734 * scale, view.x - 46 * scale)))
+        width = round(max(1, min(734 * scale, view.x - 46 * scale)))
         height = round(max(70 * scale, min(228 * scale, view.y - 166 * scale)))
         pos = ui.get_cursor_screen_pos()
         x, y = pos.x, pos.y

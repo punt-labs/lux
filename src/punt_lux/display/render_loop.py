@@ -89,9 +89,8 @@ class RenderLoop:
         pending: PendingInteractions | None = None,  # PY-TS-14 OK: None is the default
     ) -> Self:
         self = super().__new__(cls)
-        self._socket_path = DisplayPaths(
-            Path(socket_path) if socket_path else None
-        ).socket_path
+        socket = Path(socket_path) if socket_path else None
+        self._socket_path = DisplayPaths(socket).socket_path
         handoff = Handoff.detached() if handoff is None else handoff
         lifecycle = NoLifecycle() if lifecycle is None else lifecycle
         popups = PopupLedger()
@@ -132,35 +131,26 @@ class RenderLoop:
             self._scenes, self._outbox.emit, self._content_fits, self._settings.tiling
         )
         layout = DisplaySetup.layout(handoff.log.record_error)
-        self._keys = DisplaySetup.keys(
-            layout, self._settings.toggle_tile_names, self._smoothness
-        )
+        toggle_names = self._settings.toggle_tile_names
+        self._keys = DisplaySetup.keys(layout, toggle_names, self._smoothness)
         splits = DisplaySetup.split_positions(self._saved)
         projection = self._tiles.room_projection(terminals, splits)
-        connections = HubBrowser(
-            HubConnections(self._addressing, self._scenes, self._tiles).read,
-            lambda: self._settings.theme,
+        inventory = HubConnections(self._addressing, self._scenes, self._tiles)
+        connections = HubBrowser(inventory.read, lambda: self._settings.theme)
+        help_menu = HelpMenu(
+            self._keys.open_panel, self._smoothness.open_window, connections.open
         )
         self._menus = MenuReplica(
             click_room=projection.current_room_id,
             emit_event=self._outbox.emit,
             on_raise_frame=self._tiles.raise_frame,
-            own=OwnMenus(
-                settings=self._settings,
-                get_all_frames=self._scenes.all_frames,
-                addressing=self._addressing,
-                on_tile_all=self._tiles.tile_all,
-                can_tile_all=lambda: self._tiles.can_tile_all,
-                rooms=self._tiles,
-                is_tiling=lambda: self._tiles.is_tiling,
-                on_toggle_tiling=self._tiles.toggle_tiling,
-                on_raise_frame=self._tiles.raise_frame,
-                help_menu=HelpMenu(
-                    self._keys.open_panel,
-                    self._smoothness.open_window,
-                    connections.open,
-                ),
-                chrome=self._chrome,
+            own=OwnMenus.for_tiles(
+                self._settings,
+                self._scenes.all_frames,
+                self._addressing,
+                self._tiles,
+                help_menu,
+                self._chrome,
             ),
             hub_chords=layout.hub_chords(),
         )

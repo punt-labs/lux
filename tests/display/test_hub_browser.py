@@ -118,8 +118,11 @@ def test_independent_scrolling_and_refresh(display: imgui.IO, theme: LuxTheme) -
 
 
 @pytest.mark.parametrize("scale", [1.25, 1.5])
-def test_empty_snapshot_and_narrow_window(display: imgui.IO, scale: float) -> None:
-    display.display_size = imgui.ImVec2(640, 360)
+@pytest.mark.parametrize("width", [320, 640])
+def test_empty_snapshot_and_narrow_window(
+    display: imgui.IO, scale: float, width: int
+) -> None:
+    display.display_size = imgui.ImVec2(width, 360)
     imgui.get_style().font_scale_main = scale
     hubs: tuple[BrowserHub, ...] = ()
     panel = HubBrowser(lambda: hubs, LuxTheme.light)
@@ -130,11 +133,16 @@ def test_empty_snapshot_and_narrow_window(display: imgui.IO, scale: float) -> No
     _frames(panel)
     window = imgui.internal.find_window_by_name(_TITLE)
     assert window is not None
-    assert window.size.x <= 640 and window.size.y <= 360
+    assert window.pos.x >= 0 and window.pos.x + window.size.x <= width
+    assert window.size.y <= 360
     assert window.scroll_max.x == 0 and window.scroll_max.y == 0
     assert _panes()[2].pos.x + _panes()[2].size.x <= window.pos.x + window.size.x
     assert _panes()[0].scroll_max.y > 0
     assert all(w.scroll_max.x == 0 for w in _panes())
+    room = BrowserPane.rooms(
+        imgui, LuxTheme.light().palette, int(_panes()[1].size.x), ()
+    )
+    assert room.wrap >= imgui.calc_text_size("Room").x
 
 
 def test_partial_row_is_revealed_by_arrow(display: imgui.IO) -> None:
