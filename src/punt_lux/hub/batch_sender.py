@@ -15,8 +15,10 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.connection_closed import UnresponsiveError
 from punt_lux.hub.death_charger import DeathCharger
+from punt_lux.wire.model import CallbackMenuMessage
 
 if TYPE_CHECKING:
+    from punt_lux.hub.connection_inventory import ConnectionInventory
     from punt_lux.hub.crash_attribution import CrashAttribution
     from punt_lux.hub.death_queue import StallBook
     from punt_lux.hub.dial_ref import DialRef
@@ -137,7 +139,9 @@ class BatchSender:
         for scene_id in scenes:
             self._reader.reclaim_if_rootless(scene_id)
 
-    def push(self, batch: DrainedBatch) -> tuple[SceneId, ...]:
+    def push(
+        self, batch: DrainedBatch, inventory: ConnectionInventory | None = None
+    ) -> tuple[SceneId, ...]:
         """Send the batch; report the scenes found empty, the reclaim candidates.
 
         Deaths already on record are charged first, so a scene they take to the
@@ -152,25 +156,38 @@ class BatchSender:
         self._charger.charge()
         flight = _InFlight()
         try:
-            return self._push(batch, flight)
+            return self._push(batch, flight, inventory)
         except OSError as exc:
             raise flight.failed(exc) from exc
 
-    def _push(self, batch: DrainedBatch, flight: _InFlight) -> tuple[SceneId, ...]:
+    def _push(
+        self,
+        batch: DrainedBatch,
+        flight: _InFlight,
+        inventory: ConnectionInventory | None,
+    ) -> tuple[SceneId, ...]:
         scenes = frozenset(
             s for s in batch.scenes if not self._attribution.is_quarantined(s)
         )
         if batch.menus_dirty:
-            # Read the agent bar and the live sessions fresh, so the newest menu
-            # state wins even if a change landed after this batch was drained.
-            bar = self._menu_reader.wire_snapshot()
-            callback_menus = self._callback_reader.callback_menu_wire()
-            sender = self._sender(flight)
-            sender.set_menu([dict(menu) for menu in bar])
-            sender.set_callback_menus(callback_menus)
+            self._push_menus(flight, inventory)
         if self._attribution.mode == "isolating":
             return self._isolating(scenes, flight)
         return self._batching(scenes, flight)
+
+    def _push_menus(
+        self, flight: _InFlight, inventory: ConnectionInventory | None
+    ) -> None:
+        """Read fresh after pinning the dial, which resets old Room placements."""
+        sender = self._sender(flight)
+        bar = self._menu_reader.wire_snapshot()
+        sender.set_menu([dict(menu) for menu in bar])
+        sender.set_callback_menus(
+            CallbackMenuMessage(
+                submenus=self._callback_reader.callback_menu_wire(),
+                inventory=inventory.read() if inventory is not None else None,
+            )
+        )
 
     def _batching(
         self, scenes: frozenset[SceneId], flight: _InFlight

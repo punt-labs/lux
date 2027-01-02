@@ -43,7 +43,7 @@ from punt_lux.hub.replicator import (
 from punt_lux.kernel.bounded_send import TornStreamError
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
-from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model import CallbackMenuMessage, SceneMessage
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.frame_ownership import FrameOwnership
 from punt_lux.wire.model.ids import SceneId
@@ -347,9 +347,9 @@ class _FakeSender:
             self.timeline.append("menu")
         self._sent.set()
 
-    def set_callback_menus(self, submenus: list[dict[str, object]]) -> None:
+    def set_callback_menus(self, message: CallbackMenuMessage) -> None:
         with self._lock:
-            self.callback_submenus.append(list(submenus))
+            self.callback_submenus.append(list(message.submenus))
 
     def await_acks(self, timeout: float) -> bool:
         """Report the scene acked so long as no send has yet blown up.

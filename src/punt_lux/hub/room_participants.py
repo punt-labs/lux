@@ -9,8 +9,9 @@ from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterator, Mapping
 
+    from punt_lux.hub.client_session import ClientSession
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.kernel.connection_id import ConnectionId
 
@@ -69,7 +70,40 @@ class RoomParticipants:
         self, resolve: Callable[[Scope], str | None]
     ) -> Iterator[tuple[str, str, str]]:
         """Yield opaque lifetime, local label and Room for each confirmed client."""
-        live = self._clients.live_sessions()
+        for _, lifetime, name, room in self._confirmed(
+            self._clients.live_sessions(), resolve
+        ):
+            yield lifetime, name, room
+
+    def client_rooms(
+        self,
+        live: Mapping[ConnectionId, ClientSession],
+        resolve: Callable[[Scope], str | None],
+    ) -> dict[ConnectionId, str]:
+        """Report only unambiguous Rooms when a connection spans terminals."""
+        rooms: dict[ConnectionId, str] = {}
+        for owner, _, _, room in self._confirmed(live, resolve):
+            if rooms.setdefault(owner, room) != room:
+                rooms[owner] = ""
+        return rooms
+
+    def roster(
+        self, room: str, resolve: Callable[[Scope], str | None]
+    ) -> tuple[str, ...]:
+        """Name only the local participants confirmed in the requested Room."""
+        return tuple(
+            sorted(name for _, name, here in self.residents(resolve) if here == room)
+        )
+
+    def placements(self, resolve: Callable[[Scope], str | None]) -> dict[str, str]:
+        """Use only opaque lifetime tokens for mesh presence."""
+        return {token: room for token, _, room in self.residents(resolve)}
+
+    def _confirmed(
+        self,
+        live: Mapping[ConnectionId, ClientSession],
+        resolve: Callable[[Scope], str | None],
+    ) -> Iterator[tuple[ConnectionId, str, str, str]]:
         for key, (connected, lifetime) in tuple(self._contacts.items()):
             owner, terminal = key
             client = live.get(owner)
@@ -81,4 +115,9 @@ class RoomParticipants:
                 continue
             scope = Scope.in_process(owner).from_terminal(TerminalOrigin(terminal))
             if room := resolve(scope):
-                yield lifetime, identity.name if identity else "MCP session", room
+                yield (
+                    owner,
+                    lifetime,
+                    identity.name if identity else "MCP session",
+                    room,
+                )

@@ -77,9 +77,11 @@ class DisplayKeys:
     _panel: KeysPanel
     _picker: TerminalPicker
     _performance: DisplayPanel
+    _connections: DisplayPanel
     _dispatch: KeyDispatch
     _quiet: TerminalQuiet
     __slots__ = (
+        "_connections",
         "_dispatch",
         "_layout",
         "_panel",
@@ -114,29 +116,29 @@ class DisplayKeys:
     @property
     def panel_has_focus(self) -> bool:
         """Return whether a panel read the keyboard when last drawn."""
-        panels = (self._performance, self._panel, self._picker)
-        return any(panel.has_focus for panel in panels)
+        return any(panel.has_focus for panel in self._panels())
+
+    def _panels(self) -> tuple[DisplayPanel, ...]:
+        return self._performance, self._panel, self._picker, self._connections
 
     def render_panel(self, imgui: Any) -> None:
         """Draw the panels while they are open. Call it after the tiles.
 
         The one opened or clicked last is drawn last, so it is in front.
         """
-        panels: tuple[DisplayPanel, ...] = (
-            self._performance,
-            self._panel,
-            self._picker,
-        )
-        for panel in sorted(panels, key=lambda p: p.raised_at):
+        for panel in sorted(self._panels(), key=lambda p: p.raised_at):
             panel.render(imgui)
 
-    def bind(self, tiles: DisplayTiles, menus: DisplayMenus) -> None:
+    def bind(
+        self, tiles: DisplayTiles, menus: DisplayMenus, connections: DisplayPanel
+    ) -> None:
         """Wire the key dispatch to the tiles and the Hub menus it acts on."""
         self._picker = TerminalPicker(menus, tiles)
+        self._connections = connections
         self._quiet = TerminalQuiet(
-            self._picker, tiles.editing, (self._panel, self._performance)
+            self._picker, tiles.editing, (self._panel, self._performance, connections)
         )
-        behind = PanelTiles(self._performance, tiles)
+        behind = PanelTiles(connections, PanelTiles(self._performance, tiles))
         self._dispatch = KeyDispatch.standard(
             keys=self._layout.keymap(),
             tiles=PanelTiles(self._picker, PanelTiles(self._panel, behind)),

@@ -16,11 +16,13 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.replica.address_book import AddressBook
+from punt_lux.display.replica.hub_inventory import HubInventory
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
     from punt_lux.display.replica.frame import Frame
     from punt_lux.wire.model.hub_id import HubId
+    from punt_lux.wire.model.inventory_client import InventoryClient
 
 __all__ = ["AddressRendering"]
 
@@ -30,20 +32,45 @@ class AddressRendering:
     """Own the identity store and render one item's hidden id and visible title."""
 
     _book: AddressBook
-    __slots__ = ("_book",)
+    _current: dict[HubId, tuple[str, HubInventory]]
+    __slots__ = ("_book", "_current")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._book = AddressBook()
+        self._current = {}
         return self
 
-    def note_connection(self, hub: HubId, connection_key: str) -> None:
+    def note_connection(
+        self, hub: HubId, connection_key: str, transport: str = ""
+    ) -> None:
         """Record one live Hub connection so its liveness and label are current."""
         self._book.note_connection(hub, connection_key)
+        current = self._current.get(hub)
+        if current is None or current[0] != connection_key:
+            self._current[hub] = connection_key, HubInventory(transport)
 
     def forget_connection(self, hub: HubId, connection_key: str) -> None:
         """Drop one connection, retiring its Hub's label once none remain."""
         self._book.forget_connection(hub, connection_key)
+        current = self._current.get(hub)
+        if current and current[0] == connection_key:
+            del self._current[hub]
+
+    def report_clients(
+        self,
+        hub: HubId,
+        connection_key: str,
+        clients: tuple[InventoryClient, ...] | None,
+    ) -> None:
+        """Accept a replacement only from the Hub's current connection."""
+        current = self._current.get(hub)
+        if current and current[0] == connection_key:
+            self._current[hub] = connection_key, current[1].reported(clients)
+
+    def inventories(self) -> dict[HubId, HubInventory]:
+        """Return the latest report for every connected Hub, even before a report."""
+        return {hub: inventory for hub, (_, inventory) in self._current.items()}
 
     def hidden_id_for(self, hub: HubId, composed_key: str) -> str:
         """Prefix the frame or menu key with its owning Hub for ImGui identity.

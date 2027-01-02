@@ -4,6 +4,8 @@
 
 ### Added
 
+- Browse connected Hubs, Rooms, frames and clients in **Help ▸ Hub connections**.
+  The other Help panels are **Keyboard shortcuts** and **Display performance**.
 - Document the target for direct Room sharing between Hubs (DES-182).
 - Check your Room and local participants with `lux session room`, MCP
   `room_status`, REST `GET /room`, or `await client.session.room()`.

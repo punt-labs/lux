@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from punt_lux.display.terminal.remote_pools import RemotePools
     from punt_lux.display.theme.lux_theme import LuxTheme
     from punt_lux.display.tiling.name_editing import NameEditing
-    from punt_lux.display.tiling.room import RoomEntry
+    from punt_lux.display.tiling.room import Room, RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
     from punt_lux.display.tiling.tile_layout import TileLayout
     from punt_lux.wire.model import RemoteEventHandlerInvocation
@@ -97,6 +97,14 @@ class TiledFrames:
 
     def _save_arrival(self) -> None:
         self._kept.save_arrival()
+
+    def assigned(self, key: HubScopedKey) -> str:
+        """Read the placement even for a docked frame, without a visible fallback."""
+        return self._layout.assigned(key)
+
+    def rooms(self) -> tuple[Room, ...]:
+        """Return the Rooms in display order, including their durable identities."""
+        return self._layout.rooms.all()
 
     def room_projection(self, ptys: RemotePools, splits: SplitPositions) -> RoomCapture:
         """Build the read-only view of this layout used at swap time."""

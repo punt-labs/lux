@@ -64,6 +64,7 @@ class CallbackMenusArrived:
 
     hub: HubId
     menus: CallbackMenuMessage
+    generation: ClientGeneration
 
 
 @final
@@ -97,6 +98,7 @@ class ClientIdentified:
     generation: ClientGeneration
     hub: HubId
     hub_instance_id: str = ""
+    transport: str = ""
 
 
 @final

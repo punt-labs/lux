@@ -66,7 +66,8 @@ command.
 | `/lux:session-ls` | `lux session ls` | The global session inventory is unavailable. Use `lux session room` for Room participants. |
 | `/lux:display-info` | `lux display info` | Shows the window's backend, size, frame rate, process, and uptime. |
 | `/lux:ping` | `lux ping` | Measures the round trip to the window. |
-| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. The window's **Help ▸ Performance** menu entry shows the same figures; see [The Performance Panel](user-guide.md#the-performance-panel). |
+| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. **Help ▸ Display performance** shows the [same figures](user-guide.md#display-performance). |
+| --- | --- | **Help ▸ Hub connections** lists [Hubs, Rooms and their contents](user-guide.md#hub-connections) in the Display. |
 
 <details>
 <summary>More display readings</summary>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
+from punt_lux.display.menus.help_menu import HelpMenu
 from punt_lux.display.menus.own_menus import OwnMenus
 from punt_lux.display.replica.address_rendering import AddressRendering
 from tests.menu_doubles import (
@@ -36,8 +37,7 @@ def _own(
         is_tiling=lambda: tiling,
         on_toggle_tiling=on_toggle_tiling,
         on_raise_frame=ignore,
-        on_open_keys=ignore,
-        on_open_performance=ignore,
+        help_menu=HelpMenu(ignore, ignore, ignore),
         chrome=FakeChrome(),
         rooms=FakeRooms(),
     )

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Self, cast, final
 from punt_lux.display.interface_font import InterfaceFont
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.key_layout import KeyLayout
+from punt_lux.display.menus.help_menu import HelpMenu
 from punt_lux.display.menus.own_menus import OwnMenus
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.menus.wire_field import WireField
@@ -1144,8 +1145,11 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "is_tiling": lambda: False,
         "on_toggle_tiling": ignore,
         "on_raise_frame": ignore,
-        "on_open_keys": ignore,
-        "on_open_performance": ignore,
+        "help_menu": HelpMenu(
+            overrides.pop("on_open_keys", ignore),
+            overrides.pop("on_open_performance", ignore),
+            overrides.pop("on_open_connections", ignore),
+        ),
         "chrome": FakeChrome(),
         "rooms": FakeRooms(),
         "hub_chords": KeyLayout.defaults(Platform.OTHER).hub_chords(),

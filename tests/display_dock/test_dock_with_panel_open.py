@@ -49,7 +49,11 @@ def test_close_after_dock_leaves_the_panel_open(
 ) -> None:
     _three_tiles_and_a_panel(dock_display, panel)
     _click_build(dock_display)
-    title = "Keys###keys" if panel == "keys" else "Performance###performance"
+    title = (
+        "Keyboard shortcuts###keys"
+        if panel == "keys"
+        else "Display performance###performance"
+    )
 
     dock_display.dock()
     dock_display.close()
@@ -75,9 +79,9 @@ def test_a_panel_keeps_focus_when_the_selected_frame_is_taken_away(
 ) -> None:
     _three_tiles_and_a_panel(dock_display, "keys")
     _click_build(dock_display)
-    dock_display.click_title("Keys###keys")
+    dock_display.click_title("Keyboard shortcuts###keys")
 
     dock_display.base._server._scenes.minimize("build")
     dock_display.base.frames(5)
 
-    assert dock_display.base.focused_window_name() == "Keys###keys"
+    assert dock_display.base.focused_window_name() == "Keyboard shortcuts###keys"

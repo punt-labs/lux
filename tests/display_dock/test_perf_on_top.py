@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from tests.display_dock.dock_display import DockDisplay
 
-_PERF = "Performance###performance"
+_PERF = "Display performance###performance"
 
 
 def _open_perf(display: DockDisplay) -> None:
@@ -82,4 +82,4 @@ def test_the_keys_panel_opened_after_it_is_above_it(
     dock_display.base._server._keys.open_panel()
     dock_display.base.frames(5)
 
-    assert _is_above(dock_display, "Keys###keys", _PERF)
+    assert _is_above(dock_display, "Keyboard shortcuts###keys", _PERF)

@@ -59,9 +59,9 @@ class DisplayWriter:
         """Set custom menu bar entries."""
         self._generation.send(MenuMessage(menus=menus))
 
-    def set_callback_menus(self, submenus: list[dict[str, object]]) -> None:
+    def set_callback_menus(self, message: CallbackMenuMessage) -> None:
         """Replace the display's Projects menu (Hub-composed)."""
-        self._generation.send(CallbackMenuMessage(submenus=submenus))
+        self._generation.send(message)
 
 
 @final

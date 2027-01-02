@@ -60,7 +60,7 @@ class PerfWindow:
         self._read_summary = read_summary
         self._chart = chart
         self._clock = clock
-        self._window = PanelWindow("Performance###performance")
+        self._window = PanelWindow("Display performance###performance")
         self._read_at = float("-inf")
         return self
 

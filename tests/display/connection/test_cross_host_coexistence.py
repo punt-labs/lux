@@ -87,9 +87,13 @@ class TestCoexistence:
 
                 arrivals = wait_for(server, 4)
 
-                assert {a.hub for a in arrivals if isinstance(a, ClientIdentified)} == {
-                    _LOCAL_HUB,
-                    _REMOTE_HUB,
+                assert {
+                    a.hub: a.transport
+                    for a in arrivals
+                    if isinstance(a, ClientIdentified)
+                } == {
+                    _LOCAL_HUB: "Local",
+                    _REMOTE_HUB: "TLS",
                 }
                 assert {
                     a.scene.id for a in arrivals if isinstance(a, SceneArrived)

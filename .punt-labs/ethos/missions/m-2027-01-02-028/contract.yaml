@@ -1,0 +1,32 @@
+mission_id: m-2027-01-02-028
+status: closed
+type: implement
+created_at: "2027-01-02T03:01:53Z"
+updated_at: "2027-01-02T03:03:14Z"
+closed_at: "2027-01-02T03:03:14Z"
+leader: claude
+worker: opencode
+evaluator:
+    handle: gvr
+    pinned_at: "2027-01-02T03:01:53Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-2419
+write_set:
+    - docs/assets/hub-connections-before.png
+    - docs/assets/hub-connections-menu.png
+    - docs/assets/hub-connections-dark.png
+    - docs/assets/hub-connections-light.png
+    - docs/assets/hub-connections-join.png
+    - docs/assets/hub-connections-depart.png
+success_criteria:
+    - Record the native Display before and after Help menu, Dark and Light panels and client connection and departure, using the reviewed Rooms base.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Record the delivery verification performed by opencode on the isolated Display. First commit within 30 minutes.

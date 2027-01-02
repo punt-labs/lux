@@ -26,13 +26,13 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
 from punt_lux.display.menus.fonts_menu import FontsMenu
-from punt_lux.display.menus.help_menu import HelpMenu
 from punt_lux.display.menus.model import Submenu
 from punt_lux.display.menus.windows_menu import WindowsMenu
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from punt_lux.display.menus.help_menu import HelpMenu
     from punt_lux.display.menus.window_preferences import (
         NamedTheme,
         WindowPreferences,
@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from punt_lux.display.menus.windows_menu import MenuRooms
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
+    from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.display.window_chrome import WindowChromeCommands
     from punt_lux.wire.model.identity import HubId
 
@@ -75,6 +76,31 @@ class OwnMenus:
         "_windows",
     )
 
+    @classmethod
+    def for_tiles(
+        cls,
+        settings: WindowPreferences,
+        get_all_frames: Callable[[], Sequence[Frame]],
+        addressing: AddressRendering,
+        tiles: TiledFrames,
+        help_menu: HelpMenu,
+        chrome: WindowChromeCommands,
+    ) -> Self:
+        """Bind all Frames commands to the Display's current tile manager."""
+        return cls(
+            settings=settings,
+            get_all_frames=get_all_frames,
+            addressing=addressing,
+            on_tile_all=tiles.tile_all,
+            can_tile_all=lambda: tiles.can_tile_all,
+            rooms=tiles,
+            is_tiling=lambda: tiles.is_tiling,
+            on_toggle_tiling=tiles.toggle_tiling,
+            on_raise_frame=tiles.raise_frame,
+            help_menu=help_menu,
+            chrome=chrome,
+        )
+
     def __new__(
         cls,
         *,
@@ -86,8 +112,7 @@ class OwnMenus:
         is_tiling: Callable[[], bool],
         on_toggle_tiling: Callable[[], None],
         on_raise_frame: Callable[[str, HubId], None],
-        on_open_keys: Callable[[], None],
-        on_open_performance: Callable[[], None],
+        help_menu: HelpMenu,
         chrome: WindowChromeCommands,
         rooms: MenuRooms,
     ) -> Self:
@@ -102,7 +127,7 @@ class OwnMenus:
             on_raise_frame=on_raise_frame,
             rooms=rooms,
         )
-        self._help = HelpMenu(on_open_keys, on_open_performance)
+        self._help = help_menu
         self._chrome = chrome
         self._is_tiling = is_tiling
         self._on_toggle_tiling = on_toggle_tiling

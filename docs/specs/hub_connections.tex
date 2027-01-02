@@ -1,0 +1,83 @@
+\documentclass{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\section{Hub connections panel}
+Two processes share a hostname. Their HubIds are distinct (DES-090).
+The first can replace its socket once, before or after disconnect.
+Issued sockets remain possible sources of delayed callbacks. A snapshot
+records its source socket as a provenance tag for the whole client list.
+Authentication is a trusted transport verdict, independent of the claimed
+HubId. Rejected deliveries leave state unchanged and are omitted.
+
+The registry (live), last valid snapshots (expected) and last user choice
+(wanted) specify the panel independently of its rows, inventory and
+selection. The checker searches for any disagreement. Rows sort first
+before second, so inserting first can move the selected second row.
+\begin{zed}
+HUB ::= firstHub | secondHub \\
+SOCKET ::= original | replacement | peer \\
+AUTH ::= verified | untrusted
+\end{zed}
+\begin{schema}{State}
+issued : \power (HUB \cross SOCKET) \\
+live, rows, inventory, expected : \power (HUB \cross SOCKET) \\
+selected, wanted : \power HUB
+\end{schema}
+\begin{schema}{Init}
+State'
+\where
+issued'=\emptyset \\ live'=\emptyset \\ rows'=\emptyset \\
+inventory'=\emptyset \\ expected'=\emptyset \\
+selected'=\emptyset \\ wanted'=\emptyset
+\end{schema}
+\begin{schema}{Identify}
+\Delta State \\ h?:HUB \\ s?:SOCKET
+\where
+s? \notin \ran issued \\
+s?=replacement \implies original \in \ran issued \\
+h?=secondHub \iff s?=peer \\
+issued'=issued \cup \{h? \mapsto s?\} \\
+live'=live \oplus \{h? \mapsto s?\} \\
+rows'=rows \oplus \{h? \mapsto s?\} \\
+inventory'=\{h?\} \ndres inventory \\
+expected'=\{h?\} \ndres expected \\
+selected'=selected \\ wanted'=wanted
+\end{schema}
+\begin{schema}{Snapshot}
+\Delta State \\ h?, claim?:HUB \\ s?:SOCKET \\ auth?:AUTH
+\where
+auth?=verified \\ claim?=h? \\
+h? \mapsto s? \in issued \\ h? \mapsto s? \in live \\
+inventory'=inventory \oplus \{claim? \mapsto s?\} \\
+auth?=verified \implies
+ expected'=expected \oplus (live \cap \{h? \mapsto s?\}) \\
+auth?=untrusted \implies expected'=expected \\
+issued'=issued \\ live'=live \\ rows'=rows \\
+selected'=selected \\ wanted'=wanted
+\end{schema}
+\begin{schema}{SelectHub}
+\Delta State \\ h?:HUB
+\where
+h? \in \dom rows \\ selected'=\{h?\} \\ wanted'=\{h?\} \\
+issued'=issued \\ live'=live \\ rows'=rows \\
+inventory'=inventory \\ expected'=expected
+\end{schema}
+\begin{schema}{Disconnect}
+\Delta State \\ h?:HUB \\ s?:SOCKET
+\where
+h? \mapsto s? \in live \\
+issued'=issued \\ live'=live \setminus \{h? \mapsto s?\} \\
+rows'=\{h?\} \ndres rows \\
+inventory'=\{h?\} \ndres inventory \\
+expected'=\{h?\} \ndres expected \\
+selected'=selected \setminus \{h?\} \\
+wanted'=wanted \setminus \{h?\}
+\end{schema}
+Only after all three sockets have retired can another bounded run begin.
+\begin{schema}{Restart}
+\Delta State \\ Init
+\where
+\ran issued=SOCKET \\ live=\emptyset
+\end{schema}
+\end{document}
