@@ -1,13 +1,13 @@
 [project]
 name = "punt-lux-files"
-version = "0.41.0"
+version = "0.42.0"
 description = "Browse one repository in Lux."
 requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Punt Labs" }]
 dependencies = [
-    "punt-lux-client==0.41.0",
-    "punt-service==0.41.0",
+    "punt-lux-client==0.42.0",
+    "punt-service==0.42.0",
 ]
 
 [build-system]

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.42.0] - 2027-01-02
+
 ### Added
 
 - Browse connected Hubs, Rooms, frames and clients in **Help ▸ Hub connections**.
@@ -15,7 +17,7 @@
   original shell returns. The Hub checks the writer's process lifetime
   and rejects unconfirmed or conflicting placement records.
 - Hub/Display protocol **0.21** requires matching Hub and Display builds
-  across hosts. Unreleased; no deployment or release is included.
+  across hosts.
 - Publish a passive dock report from cron with `lux scene show NAME --from FILE`
   outside a Lux terminal. A private receipt per name and `LUX_REPORT_PROFILE`
   lets each update renew the report for 72 hours. After closure or expiry, use
