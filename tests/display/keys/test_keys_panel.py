@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from imgui_bundle import imgui
+
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.keys.keys_panel import KeysPanel
@@ -18,6 +20,30 @@ def test_a_shut_panel_draws_nothing() -> None:
     imgui = FakeImGui()
     _panel().render(imgui)
     assert imgui.windows == ()
+
+
+def test_shortcuts_fit_between_the_menu_and_dock_after_resize() -> None:
+    context = imgui.create_context()
+    try:
+        io = imgui.get_io()
+        io.set_ini_filename(None)
+        io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+        panel = _panel()
+        panel.open()
+        for height in (800, 420):
+            io.display_size = imgui.ImVec2(1200, height)
+            for _ in range(6):
+                imgui.new_frame()
+                panel.render(imgui)
+                imgui.render()
+            window = imgui.internal.find_window_by_name("Keyboard shortcuts###keys")
+            assert window is not None
+            assert window.pos.y >= 30
+            assert window.pos.y + window.size.y <= height - 30
+            if height == 420:
+                assert window.scroll_max.y > 0
+    finally:
+        imgui.destroy_context(context)
 
 
 def test_opening_draws_one_window_and_raises_it_only_while_settling() -> None:
